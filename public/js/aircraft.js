@@ -239,13 +239,13 @@ function paintFuselage(liv, t, yr, cosA, frame, x) {
 function glassField(d, h, zr, s, crown) {
   const cl = (v) => Math.max(0, Math.min(1, v));
   if (s.flatEngine) d /= 1.12; // 737 family: longer, flatter nose
-  const post1 = 0.58 + 0.16 * (h - 0.4);                       // windscreen | side window
-  const post2 = 0.78 + 0.08 * (h - 0.4);                       // side window | side window
-  const sill = 0.17 + 0.17 * cl((d - 0.34) / 0.5);             // bottom edge dips toward the nose
-  // the windscreen panes meet at the centre post; the side windows sit lower
-  const top = d < post1 ? Math.min(0.76, crown + 1) : Math.min(0.6, crown - 0.13);
-  const front = 0.3 + 0.14 * cl((h - 0.17) / 0.45);            // raked windscreen
-  const rear = 0.95 - 0.1 * cl((h - 0.34) / 0.26);             // raked rear edge
+  const post1 = 0.56 + 0.14 * (h - 0.4);                       // windscreen | side window
+  const post2 = 0.75 + 0.07 * (h - 0.4);                       // side window | side window
+  const sill = 0.3 + 0.08 * cl((d - 0.36) / 0.45);             // bottom edge, a touch lower at the front
+  // windscreen panes meet at the centre post; side windows are a slimmer band
+  const top = d < post1 ? 9 : Math.min(0.6, crown - 0.12);
+  const front = 0.38 + 0.12 * cl((h - 0.3) / 0.38);            // raked windscreen
+  const rear = 0.9 - 0.08 * cl((h - 0.38) / 0.22);             // raked rear edge
   return Math.min(
     Math.abs(zr) - 0.05,                                      // centre post
     h - sill, top - h, d - front, rear - d,
@@ -820,7 +820,7 @@ export function buildAircraft(ac, airline) {
     group.add(new THREE.Mesh(s.geo, m));
   }
   if (t.cockpit) {
-    const glass = material("cockpitGlass", () => new THREE.MeshPhongMaterial({ color: 0x1b242d, specular: 0x55687a, shininess: 60, polygonOffset: true, polygonOffsetFactor: -3 }));
+    const glass = material("cockpitGlass", () => new THREE.MeshPhongMaterial({ color: 0x26313b, specular: 0x7f93a6, shininess: 70, polygonOffset: true, polygonOffsetFactor: -3 }));
     group.add(new THREE.Mesh(t.cockpit, glass));
   }
   if (!winTex) winTex = windowTexture();
