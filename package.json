@@ -1,0 +1,7 @@
+{
+  "name": "tiny-bom",
+  "private": true,
+  "type": "module",
+  "description": "A small live 3D model of Mumbai airport (BOM/VABB) with real aircraft.",
+  "engines": { "node": ">=18" }
+}

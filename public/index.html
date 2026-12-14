@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Tiny BOM · a live miniature Mumbai airport</title>
+  <meta name="description" content="A small live 3D model of Mumbai airport. The planes are real. Tap one to see where it's off to." />
+  <meta property="og:title" content="Tiny BOM" />
+  <meta property="og:description" content="Real flights over a miniature Mumbai airport." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✈️</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/three.module.js", "three/addons/": "/vendor/three/addons/" } }
+  </script>
+</head>
+<body>
+  <div id="stage" aria-label="3D model of Mumbai airport with live aircraft"></div>
+  <div id="labels"></div>
+  <div id="loading"><span class="spin">✈</span> Preparing the airport…</div>
+
+  <header class="brand">
+    <div>
+      <h1>Tiny BOM</h1>
+      <p>A small live model of Mumbai airport. The planes are real. Tap one to see where it's off to.</p>
+    </div>
+    <span id="status" class="warn"><i></i>Connecting…</span>
+  </header>
+
+  <div class="tools" role="toolbar" aria-label="View options">
+    <button id="btn-labels" class="on" aria-pressed="true" title="Show or hide plane labels">Labels</button>
+    <button id="btn-turn" aria-pressed="false" title="Slowly turn the model">Turn</button>
+    <button id="btn-reset" title="Back to the full view">Reset</button>
+  </div>
+
+  <aside id="panel">
+    <button id="btn-panel" class="panel-handle">Flights</button>
+    <div class="tabs" role="tablist">
+      <button data-tab="arr" class="on">Arrivals <span id="count-arr">0</span></button>
+      <button data-tab="dep">Departures <span id="count-dep">0</span></button>
+      <button data-tab="ground">On ground <span id="count-ground">0</span></button>
+    </div>
+    <ul id="list"><li class="empty">Looking for planes…</li></ul>
+  </aside>
+
+  <section id="card" hidden>
+    <button id="card-close" aria-label="Close">×</button>
+    <div class="c-top">
+      <span class="tail"></span>
+      <div>
+        <h2 id="c-flight"></h2>
+        <p id="c-airline"></p>
+      </div>
+    </div>
+    <div id="c-route" class="route"></div>
+    <p id="c-status" class="status"></p>
+    <dl id="c-grid"></dl>
+    <div class="c-actions">
+      <button id="btn-follow">Follow</button>
+      <button id="btn-details">Details</button>
+    </div>
+  </section>
+
+  <nav class="views" aria-label="Camera views">
+    <button data-view="overview">Whole airport</button>
+    <button data-view="t2">Explore Terminal 2</button>
+    <button data-view="t1">Terminal 1</button>
+    <button data-view="runway">View main runway</button>
+    <button data-view="crossing">Runway crossing</button>
+    <button id="btn-show" class="cta">Show me a plane →</button>
+  </nav>
+
+  <footer class="foot">
+    © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · flight data <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> · <a href="#about" id="btn-about">more</a>
+  </footer>
+
+  <div id="toast" hidden></div>
+
+  <dialog id="about">
+    <button id="about-close" aria-label="Close">×</button>
+    <h2>About Tiny BOM</h2>
+    <p>A pocket-sized Chhatrapati Shivaji Maharaj International Airport (BOM / VABB), built from open map data, with real aircraft flying in and out. Positions update every few seconds from volunteer ADS-B receivers, so some planes may hop or vanish briefly.</p>
+    <h3>Credits</h3>
+    <ul>
+      <li><b>Map:</b> © OpenStreetMap contributors, ODbL.</li>
+      <li><b>Runway positions:</b> OurAirports (public domain).</li>
+      <li><b>Positions:</b> adsb.lol contributors (ODbL 1.0), with adsb.fi as a backup.</li>
+      <li><b>Routes:</b> adsbdb.com.</li>
+      <li><b>3D:</b> three.js, MIT licence.</li>
+    </ul>
+    <p class="small">Building heights are mostly guesses where the map doesn't say. Altitudes are approximate. Not affiliated with the airport, its operator or any airline. Not for navigation. No tracking, no cookies.</p>
+  </dialog>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

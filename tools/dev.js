@@ -1,0 +1,19 @@
+// Local preview server: serves public/ and the /api/flights relay.
+import http from "node:http";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { getFlights } from "../api/flights.js";
+const root = path.resolve("public");
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json" };
+http.createServer(async (req, res) => {
+  const url = new URL(req.url, "http://x");
+  if (url.pathname === "/api/flights") {
+    try { const d = await getFlights(); res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(d)); }
+    catch (e) { res.writeHead(502); res.end("{}"); }
+    return;
+  }
+  let p = path.join(root, url.pathname === "/" ? "index.html" : url.pathname);
+  if (!p.startsWith(root)) { res.writeHead(403); return res.end(); }
+  try { const b = await readFile(p); res.writeHead(200, { "content-type": types[path.extname(p)] || "application/octet-stream" }); res.end(b); }
+  catch { res.writeHead(404); res.end("not found"); }
+}).listen(process.env.PORT || 5173, () => console.log("http://localhost:" + (process.env.PORT || 5173)));

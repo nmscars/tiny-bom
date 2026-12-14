@@ -1,0 +1,534 @@
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/OrbitControls.js";
+import { buildScene } from "./scene.js";
+import { Fleet, toWorld } from "./planes.js";
+import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
+
+const $ = (s) => document.querySelector(s);
+const POLL_MS = 5000;
+const BOM = toWorld(19.0887, 72.8679);
+
+// ---------------- renderer, scene, camera ----------------
+const canvasWrap = $("#stage");
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, logarithmicDepthBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+canvasWrap.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xe7e3da, 14000, 60000);
+const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 5, 400000);
+
+const hemi = new THREE.HemisphereLight(0xfdfbf6, 0xc9c2b2, 1.7);
+scene.add(hemi);
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+const sun = new THREE.DirectionalLight(0xfff4e6, 1.9);
+sun.position.set(-3500, 5200, 2600);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+const sc = sun.shadow.camera;
+sc.left = -6500; sc.right = 6500; sc.top = 6500; sc.bottom = -6500; sc.near = 100; sc.far = 16000;
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 1.5;
+scene.add(sun, sun.target);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI * 0.47;
+controls.minDistance = 60;
+controls.maxDistance = 60000;
+controls.autoRotateSpeed = 0.5;
+controls.screenSpacePanning = false;
+
+// ---------------- state ----------------
+const state = {
+  labels: true,
+  follow: null, // hex being followed
+  selected: null,
+  tab: "arr",
+  routes: new Map(), // callsign -> route | null
+  lastData: null,
+  lastOk: 0,
+};
+const fleet = new Fleet(scene);
+
+// ---------------- camera moves ----------------
+let tween = null;
+function flyTo(target, offset, ms = 1700) {
+  const fromPos = camera.position.clone();
+  const fromTgt = controls.target.clone();
+  const toTgt = target.clone();
+  const toPos = target.clone().add(offset);
+  tween = { t0: performance.now(), ms, fromPos, fromTgt, toPos, toTgt };
+}
+function stepTween(now) {
+  if (!tween) return;
+  let k = Math.min(1, (now - tween.t0) / tween.ms);
+  const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+  camera.position.lerpVectors(tween.fromPos, tween.toPos, e);
+  controls.target.lerpVectors(tween.fromTgt, tween.toTgt, e);
+  if (k >= 1) tween = null;
+}
+
+let VIEWS = {};
+function setupViews(info) {
+  const r27 = info.runways["09/27"];
+  const r14 = info.runways["14/32"];
+  const t2 = info.places.T2 || new THREE.Vector3();
+  const t1 = info.places.T1 || new THREE.Vector3();
+  VIEWS = {
+    overview: () => flyTo(new THREE.Vector3(-300, 0, 200), new THREE.Vector3(-3600, 4200, 5600)),
+    t2: () => flyTo(t2.clone().setY(10), new THREE.Vector3(-520, 380, 640)),
+    t1: () => flyTo(t1.clone().setY(8), new THREE.Vector3(420, 300, 520)),
+    runway: () => {
+      // stand just past the 27 threshold, low, looking down the runway to the west
+      const tgt = r27.mid.clone().setY(10);
+      const off = r27.dir.clone().multiplyScalar(r27.len * 0.62).add(new THREE.Vector3(0, 70, 0)).add(new THREE.Vector3(r27.dir.z, 0, -r27.dir.x).multiplyScalar(-120));
+      flyTo(tgt, off);
+    },
+    crossing: () => {
+      const tgt = r14.mid.clone().setY(5);
+      flyTo(tgt, new THREE.Vector3(900, 750, 1300));
+    },
+  };
+}
+
+// ---------------- labels ----------------
+const labelLayer = $("#labels");
+const labelEls = new Map();
+function labelFor(hex) {
+  let el = labelEls.get(hex);
+  if (!el) {
+    el = document.createElement("button");
+    el.className = "label";
+    el.type = "button";
+    el.addEventListener("click", (e) => { e.stopPropagation(); select(hex, true); });
+    labelLayer.appendChild(el);
+    labelEls.set(hex, el);
+  }
+  return el;
+}
+const v3 = new THREE.Vector3();
+function updateLabels() {
+  const w = window.innerWidth, h = window.innerHeight;
+  for (const [hex, el] of labelEls) if (!fleet.planes.has(hex)) { el.remove(); labelEls.delete(hex); }
+  for (const p of fleet.planes.values()) {
+    const el = labelFor(p.hex);
+    const show = state.labels || p.hex === state.selected;
+    v3.copy(p.pos);
+    v3.y += 14 * p.group.scale.y;
+    v3.project(camera);
+    const dist = camera.position.distanceTo(p.pos);
+    if (!show || v3.z > 1 || v3.z < -1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.1 || dist > 70000) {
+      el.style.display = "none";
+      continue;
+    }
+    el.style.display = "";
+    const x = (v3.x * 0.5 + 0.5) * w, y = (-v3.y * 0.5 + 0.5) * h;
+    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+    el.style.zIndex = String(100000 - Math.round(dist / 10));
+    const ac = p.ac || {};
+    const name = ac.flight ? prettyFlight(ac.flight) : ac.r || ac.hex;
+    const txt = `${name}<small>${altText(p)}</small>`;
+    if (el._txt !== txt) { el.innerHTML = txt; el._txt = txt; }
+    el.classList.toggle("sel", p.hex === state.selected);
+    el.classList.toggle("far", dist > 20000 && p.hex !== state.selected);
+    el.style.setProperty("--c", p.color);
+  }
+}
+
+function altText(p) {
+  const ac = p.ac || {};
+  if (p.onGround) return (ac.gs ?? 0) > 3 ? "taxiing" : "parked";
+  const ft = typeof ac.alt_baro === "number" ? ac.alt_baro : ac.alt_geom;
+  if (ft == null) return "";
+  return ft >= 10000 ? `FL${Math.round(ft / 100)}` : `${Math.round(ft / 50) * 50} ft`;
+}
+
+// ---------------- selection & details ----------------
+const card = $("#card");
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48), new THREE.MeshBasicMaterial({ color: 0x1b1b1b, transparent: true, opacity: 0.55, depthWrite: false }));
+ring.rotation.x = -Math.PI / 2;
+ring.visible = false;
+scene.add(ring);
+const dropGeo = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0, 0, 1, 0], 3));
+const drop = new THREE.Line(dropGeo, new THREE.LineDashedMaterial({ color: 0x333333, dashSize: 12, gapSize: 10, transparent: true, opacity: 0.6 }));
+drop.visible = false;
+drop.frustumCulled = false;
+scene.add(drop);
+
+function select(hex, fly) {
+  state.selected = hex;
+  const p = fleet.planes.get(hex);
+  if (!p) return closeCard();
+  card.hidden = false;
+  card.classList.remove("more");
+  $("#btn-details").textContent = "Details";
+  renderCard();
+  if (fly) {
+    const scale = Math.max(1, p.size);
+    let off;
+    if (p.onGround) {
+      off = new THREE.Vector3(-Math.cos(p.heading), 0, Math.sin(p.heading)).multiplyScalar(180 * scale).add(new THREE.Vector3(0, 90 * scale, 0));
+    } else {
+      // stand on the far side of the plane, looking back at it with the airport behind
+      const away = new THREE.Vector3(p.pos.x - BOM.x, 0, p.pos.z - BOM.z);
+      if (away.length() < 500) away.set(-Math.cos(p.heading), 0, Math.sin(p.heading));
+      away.normalize();
+      const d = 380 * scale;
+      off = away.multiplyScalar(d).add(new THREE.Vector3(0, d * 0.45, 0));
+    }
+    flyTo(p.pos.clone(), off, 1500);
+    state.follow = hex;
+    $("#btn-follow").classList.add("on");
+  }
+  lookupRoute(p.ac && p.ac.flight).then(renderCard);
+  renderList();
+}
+
+function closeCard() {
+  state.selected = null;
+  state.follow = null;
+  card.hidden = true;
+  ring.visible = drop.visible = false;
+  $("#btn-follow").classList.remove("on");
+  renderList();
+}
+
+function kmFromBom(p) {
+  return Math.hypot(p.pos.x - BOM.x, p.pos.z - BOM.z) / 1000;
+}
+
+function place(ap) {
+  if (!ap) return null;
+  return { code: ap.iata_code || ap.icao_code, city: ap.municipality || ap.name, name: ap.name };
+}
+
+function renderCard() {
+  const p = fleet.planes.get(state.selected);
+  if (!p || card.hidden) return;
+  const ac = p.ac || {};
+  const al = airlineFor(ac.flight);
+  const route = state.routes.get(ac.flight);
+  const from = place(route?.origin), to = place(route?.destination);
+  $("#c-flight").textContent = ac.flight ? prettyFlight(ac.flight) : ac.r || "Mystery aircraft";
+  $("#c-airline").textContent = route?.airline?.name || al?.name || (isHeli(ac) ? "Helicopter" : ac.r ? `Registration ${ac.r}` : "Private or unlisted");
+  $("#card").style.setProperty("--c", p.color);
+  const rt = $("#c-route");
+  if (from && to) {
+    rt.innerHTML = `<div><b>${from.code}</b><span>${from.city}</span></div><i></i><div><b>${to.code}</b><span>${to.city}</span></div>`;
+  } else {
+    rt.innerHTML = `<div class="unknown">${ac.flight ? "Route not published — it's keeping secrets." : "No flight number, so no route. Probably a local hop."}</div>`;
+  }
+  $("#c-status").textContent = statusLine(p, route);
+  const kmh = Math.round((ac.gs ?? 0) * 1.852);
+  const rate = ac.baro_rate ?? ac.geom_rate;
+  $("#c-grid").innerHTML = [
+    ["Aircraft", typeName(ac.t)],
+    ["Registration", ac.r || "—"],
+    ["Altitude", p.onGround ? "On the ground" : `${(typeof ac.alt_baro === "number" ? ac.alt_baro : ac.alt_geom ?? 0).toLocaleString("en-IN")} ft`],
+    ["Speed", `${kmh.toLocaleString("en-IN")} km/h (${Math.round(ac.gs ?? 0)} kt)`],
+    ["Climb / descent", rate == null || p.onGround ? "—" : `${rate > 0 ? "▲" : rate < 0 ? "▼" : ""} ${Math.abs(rate).toLocaleString("en-IN")} ft/min`],
+    ["Heading", ac.track != null ? `${Math.round(ac.track)}°` : "—"],
+    ["From BOM", `${kmFromBom(p).toFixed(1)} km`],
+    ["Squawk", ac.squawk || "—"],
+  ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+}
+
+function statusLine(p, route) {
+  const kind = classify(p);
+  const km = kmFromBom(p);
+  const ac = p.ac || {};
+  if (p.onGround) return (ac.gs ?? 0) > 3 ? "Taxiing around the airfield" : "Parked and resting";
+  const mins = ac.gs ? Math.max(1, Math.round((km / ((ac.gs * 1.852) / 60)))) : null;
+  if (kind === "arr") return km < 12 ? "On final approach — wheels down soon" : `Inbound to Mumbai${mins ? `, about ${mins} min out` : ""}`;
+  if (kind === "dep") return km < 15 ? "Just took off from Mumbai" : "Climbing away from Mumbai";
+  if (isHeli(ac)) return "Buzzing about the city";
+  return "Passing overhead";
+}
+
+// arrival / departure / other
+function classify(p) {
+  const ac = p.ac || {};
+  const r = state.routes.get(ac.flight);
+  if (r) {
+    const o = r.origin?.icao_code, d = r.destination?.icao_code;
+    if (d === "VABB") return "arr";
+    if (o === "VABB") return "dep";
+    if (o && d) return "other";
+  }
+  if (p.onGround) return "ground";
+  const rate = ac.baro_rate ?? ac.geom_rate ?? 0;
+  const km = kmFromBom(p);
+  const alt = typeof ac.alt_baro === "number" ? ac.alt_baro : 99999;
+  if (km < 40 && alt < 12000 && rate < -200) return "arr";
+  if (km < 40 && alt < 15000 && rate > 200) return "dep";
+  return "other";
+}
+
+// ---------------- routes (adsbdb) ----------------
+const routeQueue = [];
+let routeBusy = 0;
+const ROUTE_KEY = "tinybom.routes.v1";
+try {
+  const saved = JSON.parse(localStorage.getItem(ROUTE_KEY) || "{}");
+  const now = Date.now();
+  for (const [cs, v] of Object.entries(saved)) if (now - v.t < (v.r ? 12 : 1) * 3600e3) state.routes.set(cs, v.r);
+} catch {}
+function saveRoutes() {
+  try {
+    const o = {};
+    const now = Date.now();
+    for (const [cs, r] of state.routes) o[cs] = { r, t: now };
+    localStorage.setItem(ROUTE_KEY, JSON.stringify(o));
+  } catch {}
+}
+const routePromises = new Map();
+function lookupRoute(cs) {
+  if (!cs || !/^[A-Z]{3}\d/.test(cs)) return Promise.resolve(null);
+  if (state.routes.has(cs)) return Promise.resolve(state.routes.get(cs));
+  if (routePromises.has(cs)) return routePromises.get(cs);
+  const pr = new Promise((resolve) => routeQueue.push({ cs, resolve }));
+  routePromises.set(cs, pr);
+  pumpRoutes();
+  return pr;
+}
+function pumpRoutes() {
+  while (routeBusy < 2 && routeQueue.length) {
+    const { cs, resolve } = routeQueue.shift();
+    routeBusy++;
+    fetch(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(cs)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d?.response?.flightroute || null)
+      .catch(() => undefined)
+      .then((route) => {
+        if (route !== undefined) { state.routes.set(cs, route); saveRoutes(); }
+        routePromises.delete(cs);
+        resolve(route || null);
+      })
+      .finally(() => { routeBusy--; setTimeout(pumpRoutes, 250); if (!state.tabChosen) autoTab(); scheduleList(); });
+  }
+}
+
+// ---------------- arrivals / departures list ----------------
+let listTimer = null;
+function scheduleList() {
+  if (listTimer) return;
+  listTimer = setTimeout(() => { listTimer = null; renderList(); }, 400);
+}
+function renderList() {
+  const ul = $("#list");
+  const items = [];
+  for (const p of fleet.planes.values()) {
+    const k = classify(p);
+    if (k !== state.tab) continue;
+    items.push(p);
+  }
+  items.sort((a, b) => (state.tab === "dep" ? kmFromBom(a) - kmFromBom(b) : kmFromBom(a) - kmFromBom(b)));
+  $("#count-arr").textContent = [...fleet.planes.values()].filter((p) => classify(p) === "arr").length;
+  $("#count-dep").textContent = [...fleet.planes.values()].filter((p) => classify(p) === "dep").length;
+  $("#count-ground").textContent = [...fleet.planes.values()].filter((p) => classify(p) === "ground").length;
+  if (!items.length) {
+    const msg = { arr: "Nobody on the way in right now. The sky is having a quiet moment.", dep: "No departures in the air just now. Give it a minute.", ground: "Nothing on the ground is broadcasting right now." }[state.tab];
+    ul.innerHTML = `<li class="empty">${state.lastOk ? msg : "Looking for planes…"}</li>`;
+    return;
+  }
+  ul.innerHTML = items.map((p) => {
+    const ac = p.ac || {};
+    const r = state.routes.get(ac.flight);
+    const other = state.tab === "arr" ? place(r?.origin) : place(r?.destination);
+    const al = airlineFor(ac.flight);
+    const where = other ? `${state.tab === "arr" ? "from" : "to"} ${other.city}` : (al?.name || typeName(ac.t));
+    return `<li><button data-hex="${p.hex}" class="${p.hex === state.selected ? "sel" : ""}" style="--c:${p.color}">
+      <span class="dot"></span>
+      <span class="f">${ac.flight ? prettyFlight(ac.flight) : ac.r || ac.hex}</span>
+      <span class="w">${where}</span>
+      <span class="a">${p.onGround ? altText(p) : `${kmFromBom(p).toFixed(0)} km`}</span></button></li>`;
+  }).join("");
+  // kick off route lookups for visible planes
+  for (const p of fleet.planes.values()) lookupRoute(p.ac?.flight);
+}
+$("#list").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-hex]");
+  if (b) { select(b.dataset.hex, true); if (window.innerWidth < 760) $("#panel").classList.remove("open"); }
+});
+document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
+  state.tab = b.dataset.tab;
+  state.tabChosen = true;
+  document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  renderList();
+}));
+
+// open on whichever list has something in it, until the visitor picks a tab
+function autoTab() {
+  const n = (k) => [...fleet.planes.values()].filter((p) => classify(p) === k).length;
+  const pick = n("arr") ? "arr" : n("dep") ? "dep" : n("ground") ? "ground" : "arr";
+  if (pick !== state.tab) {
+    state.tab = pick;
+    document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === pick));
+  }
+}
+
+// ---------------- data polling ----------------
+const pill = $("#status");
+async function poll() {
+  if (document.hidden) return;
+  try {
+    const r = await fetch("/api/flights", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    state.lastData = d;
+    state.lastOk = Date.now();
+    fleet.update(d.ac, Date.now());
+    const airborne = d.ac.filter((a) => a.alt_baro !== "ground").length;
+    pill.className = "live";
+    pill.innerHTML = `<i></i>Live · ${airborne} in the air`;
+    for (const a of d.ac) lookupRoute(a.flight);
+    if (!state.tabChosen) autoTab();
+    renderList();
+    renderCard();
+    if (state.selected && !fleet.planes.has(state.selected)) closeCard();
+  } catch (e) {
+    pill.className = "warn";
+    pill.innerHTML = `<i></i>${state.lastOk ? "Feed hiccup — retrying" : "Connecting…"}`;
+  }
+}
+setInterval(poll, POLL_MS);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+
+// ---------------- picking ----------------
+const ray = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+let downAt = null;
+renderer.domElement.addEventListener("pointerdown", (e) => { downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener("pointerup", (e) => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+  ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hits = ray.intersectObjects(fleet.hitTargets(), false);
+  if (hits.length) select(hits[0].object.userData.hex, false);
+});
+// stop following when the user drags the camera around a lot? keep following but let them orbit.
+controls.addEventListener("start", () => { tween = null; });
+
+// ---------------- buttons ----------------
+function toggle(btn, on) { btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", on); }
+$("#btn-labels").addEventListener("click", (e) => { state.labels = !state.labels; toggle(e.currentTarget, state.labels); });
+$("#btn-turn").addEventListener("click", (e) => { controls.autoRotate = !controls.autoRotate; toggle(e.currentTarget, controls.autoRotate); });
+$("#btn-reset").addEventListener("click", () => { closeCard(); VIEWS.overview(); });
+$("#card-close").addEventListener("click", closeCard);
+$("#btn-follow").addEventListener("click", (e) => {
+  state.follow = state.follow ? null : state.selected;
+  e.currentTarget.classList.toggle("on", !!state.follow);
+});
+$("#btn-details").addEventListener("click", (e) => {
+  const on = card.classList.toggle("more");
+  e.currentTarget.textContent = on ? "Less" : "Details";
+});
+document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => {
+  state.follow = null;
+  $("#btn-follow").classList.remove("on");
+  VIEWS[b.dataset.view]();
+}));
+$("#btn-show").addEventListener("click", () => {
+  const all = [...fleet.planes.values()];
+  const score = (p) => {
+    const k = classify(p);
+    const km = kmFromBom(p);
+    let s = 0;
+    if (k === "arr") s += 3; else if (k === "dep") s += 2; else if (k === "ground") s += (p.ac?.gs ?? 0) > 3 ? 1.5 : 0.2;
+    if (state.routes.get(p.ac?.flight)) s += 1;
+    s -= km / 25;
+    return s + Math.random() * 0.8;
+  };
+  const best = all.filter((p) => kmFromBom(p) < 60).sort((a, b) => score(b) - score(a))[0];
+  if (best) select(best.hex, true);
+  else toast("No planes nearby yet — try again in a moment.");
+});
+$("#btn-panel").addEventListener("click", () => $("#panel").classList.toggle("open"));
+$("#btn-about").addEventListener("click", (e) => { e.preventDefault(); $("#about").showModal(); });
+$("#about-close").addEventListener("click", () => $("#about").close());
+
+let toastT;
+function toast(msg) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastT);
+  toastT = setTimeout(() => (t.hidden = true), 3200);
+}
+
+// ---------------- resize & loop ----------------
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+let last = performance.now();
+let lastFollowPos = null;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  fleet.tick(dt, camera, state.labels);
+
+  // follow mode: carry the camera along with the plane, but let the user orbit
+  const fp = state.follow && fleet.planes.get(state.follow);
+  if (fp) {
+    if (lastFollowPos && !tween) {
+      const delta = fp.pos.clone().sub(lastFollowPos);
+      camera.position.add(delta);
+      controls.target.add(delta);
+    } else if (tween) {
+      tween.toTgt.copy(fp.pos);
+    }
+    lastFollowPos = fp.pos.clone();
+  } else lastFollowPos = null;
+
+  const sp = state.selected && fleet.planes.get(state.selected);
+  if (sp) {
+    const s = 40 * sp.group.scale.x / Math.max(sp.size, 0.5);
+    ring.visible = true;
+    ring.position.set(sp.pos.x, 1.2, sp.pos.z);
+    ring.scale.setScalar(s * 0.6);
+    drop.visible = sp.pos.y > 20;
+    const a = drop.geometry.attributes.position.array;
+    a[0] = sp.pos.x; a[1] = 0; a[2] = sp.pos.z; a[3] = sp.pos.x; a[4] = sp.pos.y; a[5] = sp.pos.z;
+    drop.geometry.attributes.position.needsUpdate = true;
+    drop.computeLineDistances();
+    drop.material.dashSize = drop.material.gapSize = Math.max(6, camera.position.distanceTo(sp.pos) / 120);
+    if (Math.floor(now / 1000) !== Math.floor((now - dt * 1000) / 1000)) renderCard();
+  }
+
+  stepTween(now);
+  controls.update();
+  // shadow camera follows the view target so shadows stay crisp where you look
+  sun.target.position.set(controls.target.x * 0.5, 0, controls.target.z * 0.5);
+  sun.position.set(sun.target.position.x - 3500, 5200, sun.target.position.z + 2600);
+  renderer.render(scene, camera);
+  updateLabels();
+  requestAnimationFrame(frame);
+}
+
+// ---------------- boot ----------------
+async function boot() {
+  camera.position.set(-9000, 11000, 14000);
+  controls.target.set(0, 0, 0);
+  const data = await fetch("/data/bom.json").then((r) => r.json());
+  await new Promise((r) => setTimeout(r, 30)); // let the loading text paint
+  const { group, info } = buildScene(data, renderer);
+  scene.add(group);
+  setupViews(info);
+  document.body.classList.add("ready");
+  requestAnimationFrame(frame);
+  VIEWS.overview();
+  poll();
+}
+boot().catch((e) => {
+  console.error(e);
+  $("#loading").textContent = "The model fell off the shelf. Please refresh.";
+});

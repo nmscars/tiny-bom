@@ -1,0 +1,126 @@
+// Airline colours (by ICAO callsign prefix) and friendly aircraft type names.
+
+export const AIRLINES = {
+  IGO: { name: "IndiGo", color: "#1f2d86" },
+  AIC: { name: "Air India", color: "#d1232a" },
+  AXB: { name: "Air India Express", color: "#e2541b" },
+  IAD: { name: "AirAsia India", color: "#e2001a" },
+  AKJ: { name: "Akasa Air", color: "#ff6b35" },
+  SEJ: { name: "SpiceJet", color: "#e3202e" },
+  VTI: { name: "Vistara", color: "#5b2c6f" },
+  LLR: { name: "Alliance Air", color: "#3c6eb4" },
+  SDG: { name: "Star Air", color: "#2d4e9a" },
+  FLG: { name: "Fly91", color: "#21a0a0" },
+  BDA: { name: "Blue Dart", color: "#1b4da0" },
+  UAE: { name: "Emirates", color: "#c8102e" },
+  ETD: { name: "Etihad", color: "#b48a3c" },
+  QTR: { name: "Qatar Airways", color: "#5c0632" },
+  FDB: { name: "flydubai", color: "#f26a21" },
+  ABY: { name: "Air Arabia", color: "#e2001a" },
+  OMA: { name: "Oman Air", color: "#1e7f86" },
+  GFA: { name: "Gulf Air", color: "#b8945a" },
+  KAC: { name: "Kuwait Airways", color: "#0d5aa7" },
+  SVA: { name: "Saudia", color: "#0f6b3b" },
+  FAD: { name: "flynas", color: "#0b8fb3" },
+  KNE: { name: "flynas", color: "#0b8fb3" },
+  SIA: { name: "Singapore Airlines", color: "#1d3c78" },
+  THA: { name: "Thai Airways", color: "#5a2a82" },
+  MAS: { name: "Malaysia Airlines", color: "#00338d" },
+  CPA: { name: "Cathay Pacific", color: "#005d63" },
+  BAW: { name: "British Airways", color: "#073590" },
+  VIR: { name: "Virgin Atlantic", color: "#c8102e" },
+  DLH: { name: "Lufthansa", color: "#0a1d3d" },
+  AFR: { name: "Air France", color: "#0b2f6b" },
+  KLM: { name: "KLM", color: "#00a1de" },
+  SWR: { name: "Swiss", color: "#d52b1e" },
+  UAL: { name: "United", color: "#0b2c5d" },
+  AAL: { name: "American", color: "#9da6ab" },
+  DAL: { name: "Delta", color: "#003366" },
+  ALK: { name: "SriLankan", color: "#1f3d7a" },
+  ETH: { name: "Ethiopian", color: "#007a3d" },
+  KQA: { name: "Kenya Airways", color: "#b5121b" },
+  THY: { name: "Turkish Airlines", color: "#c8102e" },
+  RJA: { name: "Royal Jordanian", color: "#2b2b2b" },
+  MSR: { name: "EgyptAir", color: "#00265d" },
+  UBG: { name: "US-Bangla", color: "#1f5aa6" },
+  BBC: { name: "Biman", color: "#00704a" },
+  RNA: { name: "Nepal Airlines", color: "#c8102e" },
+  AAR: { name: "Asiana", color: "#7a5f43" },
+  KAL: { name: "Korean Air", color: "#7ab6dc" },
+  JAL: { name: "Japan Airlines", color: "#cc0000" },
+  ANA: { name: "ANA", color: "#13448f" },
+  CCA: { name: "Air China", color: "#c8102e" },
+  CSN: { name: "China Southern", color: "#2a6eb7" },
+  CES: { name: "China Eastern", color: "#1f3f87" },
+  SAA: { name: "South African", color: "#0a8a3a" },
+  AUA: { name: "Austrian", color: "#d81e05" },
+  FIN: { name: "Finnair", color: "#0b1560" },
+  VJT: { name: "VistaJet", color: "#9a9a9a" },
+  FDX: { name: "FedEx", color: "#4d148c" },
+  UPS: { name: "UPS", color: "#4a2c16" },
+  DHK: { name: "DHL", color: "#ffcc00" },
+  CLX: { name: "Cargolux", color: "#c8102e" },
+  ABW: { name: "AirBridgeCargo", color: "#1f5aa6" },
+  QFA: { name: "Qantas", color: "#e0001b" },
+  ACA: { name: "Air Canada", color: "#d22630" },
+  AZG: { name: "Silk Way West", color: "#00804a" },
+  IAW: { name: "Iraqi Airways", color: "#0c6f3b" },
+  IRA: { name: "Iran Air", color: "#0b4ea2" },
+  PIA: { name: "PIA", color: "#0b6b3a" },
+  MDV: { name: "Maldivian", color: "#e85a1d" },
+  JZR: { name: "Jazeera Airways", color: "#ffc72c" },
+  SXS: { name: "SunExpress", color: "#f7a800" },
+  VOZ: { name: "Virgin Australia", color: "#c8102e" },
+};
+
+const TYPES = {
+  A20N: "Airbus A320neo", A21N: "Airbus A321neo", A320: "Airbus A320", A321: "Airbus A321", A319: "Airbus A319",
+  A332: "Airbus A330-200", A333: "Airbus A330-300", A339: "Airbus A330-900neo", A343: "Airbus A340-300",
+  A359: "Airbus A350-900", A35K: "Airbus A350-1000", A388: "Airbus A380", A306: "Airbus A300-600",
+  B737: "Boeing 737-700", B738: "Boeing 737-800", B739: "Boeing 737-900", B38M: "Boeing 737 MAX 8", B39M: "Boeing 737 MAX 9",
+  B744: "Boeing 747-400", B748: "Boeing 747-8", B752: "Boeing 757-200", B763: "Boeing 767-300",
+  B772: "Boeing 777-200", B77L: "Boeing 777-200LR", B77W: "Boeing 777-300ER", B788: "Boeing 787-8", B789: "Boeing 787-9", B78X: "Boeing 787-10",
+  AT72: "ATR 72", AT75: "ATR 72-500", AT76: "ATR 72-600", DH8D: "Dash 8 Q400", E190: "Embraer E190", E195: "Embraer E195", E75L: "Embraer E175",
+  CRJ7: "Bombardier CRJ700", C208: "Cessna Caravan", B350: "Beechcraft King Air 350", B200: "Beechcraft King Air 200",
+  GLEX: "Bombardier Global Express", GL7T: "Bombardier Global 7500", GLF5: "Gulfstream G550", GLF6: "Gulfstream G650",
+  CL60: "Bombardier Challenger 600", F2TH: "Dassault Falcon 2000", FA7X: "Dassault Falcon 7X", F900: "Dassault Falcon 900",
+  LJ45: "Learjet 45", C56X: "Cessna Citation Excel", C68A: "Cessna Citation Latitude", PC12: "Pilatus PC-12", PC24: "Pilatus PC-24",
+  B412: "Bell 412 (helicopter)", B429: "Bell 429 (helicopter)", AS65: "Dauphin (helicopter)", EC35: "Airbus H135 (helicopter)",
+  EC45: "Airbus H145 (helicopter)", A139: "Leonardo AW139 (helicopter)", S76: "Sikorsky S-76 (helicopter)", AS50: "Airbus H125 (helicopter)",
+  MI17: "Mil Mi-17 (helicopter)", P8: "Boeing P-8I", C17: "Boeing C-17", C130: "Lockheed C-130", IL76: "Ilyushin Il-76",
+};
+
+export function typeName(t) {
+  if (!t) return "Unknown type";
+  return TYPES[t] || t;
+}
+
+export function isHeli(ac) {
+  if (ac.category === "A7") return true;
+  return /helicopter/.test(TYPES[ac.t] || "");
+}
+
+// Rough size class from type code, used to scale the little model.
+export function sizeClass(t) {
+  if (!t) return 1;
+  if (/^(A38|B74|B77|A35|A34|B78|A33|A30|B76|IL76|C17)/.test(t)) return 1.6;
+  if (/^(A2|A3[12]|B73|B3|B75|E19|E17|E75|A31)/.test(t)) return 1;
+  if (/^(AT|DH8|CRJ|E1)/.test(t)) return 0.75;
+  return 0.55; // bizjets, small props
+}
+
+export function airlineFor(callsign) {
+  if (!callsign) return null;
+  const p = callsign.slice(0, 3).toUpperCase();
+  if (!/^[A-Z]{3}\d/.test(callsign.toUpperCase())) return null;
+  return AIRLINES[p] ? { code: p, ...AIRLINES[p] } : { code: p, name: null, color: "#6b7785" };
+}
+
+// Turn ICAO callsign (IGO6045) into IATA-style (6E 6045) when we know it, purely cosmetic.
+const IATA = { IGO: "6E", AIC: "AI", AXB: "IX", AKJ: "QP", SEJ: "SG", VTI: "UK", UAE: "EK", ETD: "EY", QTR: "QR", FDB: "FZ", ABY: "G9", OMA: "WY", GFA: "GF", KAC: "KU", SVA: "SV", SIA: "SQ", THA: "TG", MAS: "MH", CPA: "CX", BAW: "BA", VIR: "VS", DLH: "LH", AFR: "AF", KLM: "KL", SWR: "LX", UAL: "UA", ALK: "UL", ETH: "ET", KQA: "KQ", THY: "TK", LLR: "9I", SDG: "S5", JZR: "J9", FAD: "XY", KNE: "XY", AAL: "AA", DAL: "DL", ACA: "AC", QFA: "QF", MSR: "MS", RJA: "RJ", BBC: "BG", UBG: "BS" };
+export function prettyFlight(callsign) {
+  if (!callsign) return "";
+  const m = callsign.toUpperCase().match(/^([A-Z]{3})(\d[0-9A-Z]*)$/);
+  if (m && IATA[m[1]]) return `${IATA[m[1]]} ${m[2]}`;
+  return callsign.toUpperCase();
+}
