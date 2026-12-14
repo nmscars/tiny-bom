@@ -12,6 +12,7 @@ http.createServer(async (req, res) => {
     catch (e) { res.writeHead(502); res.end("{}"); }
     return;
   }
+  if (url.pathname === "/gallery") { res.writeHead(200, { "content-type": "text/html" }); return res.end(await readFile(path.resolve("tools/gallery.html"))); }
   let p = path.join(root, url.pathname === "/" ? "index.html" : url.pathname);
   if (!p.startsWith(root)) { res.writeHead(403); return res.end(); }
   try { const b = await readFile(p); res.writeHead(200, { "content-type": types[path.extname(p)] || "application/octet-stream" }); res.end(b); }

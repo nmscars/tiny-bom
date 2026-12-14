@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Tiny BOM hangar (test page)</title>
+<style>html,body{margin:0;height:100%;background:#ece8df;overflow:hidden}</style>
+<script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js", "three/addons/": "/vendor/three/addons/" } }</script>
+</head><body>
+<script type="module">
+import * as THREE from "three";
+import { buildAircraft } from "/js/aircraft.js";
+import { airlineFor } from "/js/info.js";
+const q = new URLSearchParams(location.search);
+const list = (q.get("list") || "A20N:IGO1,A21N:AIC1,B38M:AKJ1,B738:SEJ1,A21N:AXB1,B77W:UAE1,A388:UAE1,B789:AIC1,A359:QTR1,B744:BAW1,B788:ETD1,A333:THA1,AT76:IGO1,DH8D:SEJ1,E190:XXX1,CL60:,B412:,C208:").split(",");
+const r = new THREE.WebGLRenderer({ antialias: true });
+r.setPixelRatio(devicePixelRatio); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true;
+document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xece8df);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xc9c2b2, 1.7), new THREE.AmbientLight(0xffffff, 0.55));
+const sun = new THREE.DirectionalLight(0xfff4e6, 1.9); sun.position.set(-150, 260, 180); sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -300, right: 300, top: 300, bottom: -300, far: 1000 }); sun.shadow.mapSize.set(4096, 4096);
+scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.MeshLambertMaterial({ color: 0xd8d3c6 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const cols = +(q.get("cols") || 6), gap = +(q.get("gap") || 95);
+list.forEach((item, i) => {
+  const [t, cs] = item.split(":");
+  const ac = { t, flight: cs || "", r: "VT-ABC", category: t.startsWith("B4") && t.length === 4 && !/B4[0-9]{2}/.test(t) ? "A7" : "A3" };
+  if (t === "B412") ac.category = "A7";
+  const m = buildAircraft(ac, airlineFor(ac.flight));
+  m.group.rotation.y = +(q.get("rot") || 0.5);
+  m.group.position.set((i % cols - (cols - 1) / 2) * gap, 0, Math.floor(i / cols) * gap * 0.9 - 80);
+  scene.add(m.group);
+});
+const cam = new THREE.PerspectiveCamera(+(q.get("fov") || 30), innerWidth / innerHeight, 1, 5000);
+const p = (q.get("cam") || "0,330,420").split(",").map(Number); cam.position.set(...p);
+const tg = (q.get("look") || "0,0,0").split(",").map(Number); cam.lookAt(...tg);
+r.render(scene, cam); document.body.dataset.ready = 1;
+</script></body></html>

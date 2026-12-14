@@ -2,10 +2,12 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/OrbitControls.js";
 import { buildScene } from "./scene.js";
 import { Fleet, toWorld } from "./planes.js";
+import { Airport } from "./ground.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
 
 const $ = (s) => document.querySelector(s);
 const POLL_MS = 5000;
+window.__timeScale = +new URLSearchParams(location.search).get("timescale") || 1; // testing aid: fast-forward estimated movement
 const BOM = toWorld(19.0887, 72.8679);
 
 // ---------------- renderer, scene, camera ----------------
@@ -51,10 +53,12 @@ const state = {
   selected: null,
   tab: "arr",
   routes: new Map(), // callsign -> route | null
+  gone: new Set(), // departures we've waved off above 5,000 ft ("hex|callsign")
   lastData: null,
   lastOk: 0,
 };
 const fleet = new Fleet(scene);
+window.__fleet = fleet; // handy for debugging in the browser console
 
 // ---------------- camera moves ----------------
 let tween = null;
@@ -120,7 +124,7 @@ function updateLabels() {
     const el = labelFor(p.hex);
     const show = state.labels || p.hex === state.selected;
     v3.copy(p.pos);
-    v3.y += 14 * p.group.scale.y;
+    v3.y += ((p.height || 12) + 3) * p.group.scale.y;
     v3.project(camera);
     const dist = camera.position.distanceTo(p.pos);
     if (!show || v3.z > 1 || v3.z < -1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.1 || dist > 70000) {
@@ -143,6 +147,7 @@ function updateLabels() {
 
 function altText(p) {
   const ac = p.ac || {};
+  if (p.mover) return { approach: "landing · est.", rollout: "landing · est.", taxi: "taxiing · est.", parked: "at gate · est." }[p.mover.phase];
   if (p.onGround) return (ac.gs ?? 0) > 3 ? "taxiing" : "parked";
   const ft = typeof ac.alt_baro === "number" ? ac.alt_baro : ac.alt_geom;
   if (ft == null) return "";
@@ -225,13 +230,15 @@ function renderCard() {
     rt.innerHTML = `<div class="unknown">${ac.flight ? "Route not published — it's keeping secrets." : "No flight number, so no route. Probably a local hop."}</div>`;
   }
   $("#c-status").textContent = statusLine(p, route);
-  const kmh = Math.round((ac.gs ?? 0) * 1.852);
-  const rate = ac.baro_rate ?? ac.geom_rate;
+  const kt = p.mover ? p.mover.speed / 0.514444 : ac.gs ?? 0;
+  const kmh = Math.round(kt * 1.852);
+  const rate = p.mover ? null : ac.baro_rate ?? ac.geom_rate;
+  const altNow = p.mover ? Math.max(0, Math.round((p.pos.y - 25) / 0.3048 / 50) * 50) : typeof ac.alt_baro === "number" ? ac.alt_baro : ac.alt_geom ?? 0;
   $("#c-grid").innerHTML = [
     ["Aircraft", typeName(ac.t)],
     ["Registration", ac.r || "—"],
-    ["Altitude", p.onGround ? "On the ground" : `${(typeof ac.alt_baro === "number" ? ac.alt_baro : ac.alt_geom ?? 0).toLocaleString("en-IN")} ft`],
-    ["Speed", `${kmh.toLocaleString("en-IN")} km/h (${Math.round(ac.gs ?? 0)} kt)`],
+    ["Altitude", p.onGround ? "On the ground" : `${altNow.toLocaleString("en-IN")} ft${p.mover ? " (est.)" : ""}`],
+    ["Speed", `${kmh.toLocaleString("en-IN")} km/h (${Math.round(kt)} kt)${p.mover ? " est." : ""}`],
     ["Climb / descent", rate == null || p.onGround ? "—" : `${rate > 0 ? "▲" : rate < 0 ? "▼" : ""} ${Math.abs(rate).toLocaleString("en-IN")} ft/min`],
     ["Heading", ac.track != null ? `${Math.round(ac.track)}°` : "—"],
     ["From BOM", `${kmFromBom(p).toFixed(1)} km`],
@@ -240,6 +247,16 @@ function renderCard() {
 }
 
 function statusLine(p, route) {
+  if (p.mover) {
+    const rw = p.plan?.runway ? `runway ${p.plan.runway}` : "the runway";
+    const term = p.plan?.gate ? `a ${p.plan.gate.term} gate` : "the apron";
+    return {
+      approach: `Transponder's gone quiet, so we're estimating: lining up for ${rw}`,
+      rollout: `Touched down on ${rw} (estimated)`,
+      taxi: `Taxiing to ${term} (estimated)`,
+      parked: `Parked at ${term} (estimated). Welcome to Mumbai!`,
+    }[p.mover.phase];
+  }
   const kind = classify(p);
   const km = kmFromBom(p);
   const ac = p.ac || {};
@@ -254,6 +271,7 @@ function statusLine(p, route) {
 // arrival / departure / other
 function classify(p) {
   const ac = p.ac || {};
+  if (p.mover) return p.mover.phase === "approach" ? "arr" : "ground";
   const r = state.routes.get(ac.flight);
   if (r) {
     const o = r.origin?.icao_code, d = r.destination?.icao_code;
@@ -310,7 +328,7 @@ function pumpRoutes() {
         routePromises.delete(cs);
         resolve(route || null);
       })
-      .finally(() => { routeBusy--; setTimeout(pumpRoutes, 250); if (!state.tabChosen) autoTab(); scheduleList(); });
+      .finally(() => { routeBusy--; setTimeout(pumpRoutes, 250); pruneDepartures(); if (!state.tabChosen) autoTab(); scheduleList(); });
   }
 }
 
@@ -333,7 +351,7 @@ function renderList() {
   $("#count-dep").textContent = [...fleet.planes.values()].filter((p) => classify(p) === "dep").length;
   $("#count-ground").textContent = [...fleet.planes.values()].filter((p) => classify(p) === "ground").length;
   if (!items.length) {
-    const msg = { arr: "Nobody on the way in right now. The sky is having a quiet moment.", dep: "No departures in the air just now. Give it a minute.", ground: "Nothing on the ground is broadcasting right now." }[state.tab];
+    const msg = { arr: "Nobody on the way in right now. The sky is having a quiet moment.", dep: "No departures climbing out right now. We wave them off at 5,000 ft.", ground: "Nothing on the ground is broadcasting right now." }[state.tab];
     ul.innerHTML = `<li class="empty">${state.lastOk ? msg : "Looking for planes…"}</li>`;
     return;
   }
@@ -363,6 +381,26 @@ document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("cli
   renderList();
 }));
 
+// ---------------- waving off departures ----------------
+// Once a flight leaving Mumbai climbs through 5,000 ft we stop tracking it.
+const WAVE_OFF_FT = 5000;
+const goneKey = (ac) => `${ac.hex}|${ac.flight || ""}`;
+function altFt(ac) {
+  return typeof ac.alt_baro === "number" ? ac.alt_baro : typeof ac.alt_geom === "number" ? ac.alt_geom : 0;
+}
+function pruneDepartures() {
+  for (const p of [...fleet.planes.values()]) {
+    const ac = p.ac || {};
+    if (p.onGround || altFt(ac) < WAVE_OFF_FT || classify(p) !== "dep") continue;
+    state.gone.add(goneKey(ac));
+    if (state.selected === p.hex) {
+      closeCard();
+      toast(`${ac.flight ? prettyFlight(ac.flight) : "That plane"} has climbed past 5,000 ft. Off it goes. Bon voyage! ✈`);
+    }
+    fleet.remove(p.hex);
+  }
+}
+
 // open on whichever list has something in it, until the visitor picks a tab
 function autoTab() {
   const n = (k) => [...fleet.planes.values()].filter((p) => classify(p) === k).length;
@@ -383,8 +421,9 @@ async function poll() {
     const d = await r.json();
     state.lastData = d;
     state.lastOk = Date.now();
-    fleet.update(d.ac, Date.now());
-    const airborne = d.ac.filter((a) => a.alt_baro !== "ground").length;
+    fleet.update(d.ac, Date.now(), (ac) => state.gone.has(goneKey(ac)));
+    pruneDepartures();
+    const airborne = [...fleet.planes.values()].filter((p) => !p.onGround).length;
     pill.className = "live";
     pill.innerHTML = `<i></i>Live · ${airborne} in the air`;
     for (const a of d.ac) lookupRoute(a.flight);
@@ -491,10 +530,9 @@ function frame(now) {
 
   const sp = state.selected && fleet.planes.get(state.selected);
   if (sp) {
-    const s = 40 * sp.group.scale.x / Math.max(sp.size, 0.5);
     ring.visible = true;
     ring.position.set(sp.pos.x, 1.2, sp.pos.z);
-    ring.scale.setScalar(s * 0.6);
+    ring.scale.setScalar(((sp.span || 36) * 0.65 + 4) * (sp.zoom || 1));
     drop.visible = sp.pos.y > 20;
     const a = drop.geometry.attributes.position.array;
     a[0] = sp.pos.x; a[1] = 0; a[2] = sp.pos.z; a[3] = sp.pos.x; a[4] = sp.pos.y; a[5] = sp.pos.z;
@@ -522,6 +560,8 @@ async function boot() {
   await new Promise((r) => setTimeout(r, 30)); // let the loading text paint
   const { group, info } = buildScene(data, renderer);
   scene.add(group);
+  fleet.airport = new Airport(data);
+  fleet.isArrival = (p) => classify(p) === "arr";
   setupViews(info);
   document.body.classList.add("ready");
   requestAnimationFrame(frame);

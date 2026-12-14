@@ -1,8 +1,12 @@
 // Little aircraft models and the bookkeeping that moves them smoothly
 // between the (roughly 5-second) position updates.
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/BufferGeometryUtils.js";
-import { airlineFor, isHeli, sizeClass } from "./info.js";
+import { airlineFor } from "./info.js";
+import { buildAircraft } from "./aircraft.js";
+import { Mover } from "./ground.js";
+
+const STALE_MS = 10000; // no fresh position for this long = transponder has gone quiet
+const PARKED_KEEP_MS = 5 * 60000;
 
 const LAT0 = 19.0887, LON0 = 72.8679;
 const MLAT = 110574.0;
@@ -14,110 +18,23 @@ export function toWorld(lat, lon) {
   return { x: (lon - LON0) * MLON, z: -(lat - LAT0) * MLAT };
 }
 
-// ---------- shared geometry ----------
-function wingShape(rootX0, rootX1, span, sweep, tipChord) {
-  const s = new THREE.Shape();
-  s.moveTo(rootX1, 0);
-  s.lineTo(rootX1 - sweep, span);
-  s.lineTo(rootX1 - sweep - tipChord, span);
-  s.lineTo(rootX0, 0);
-  s.lineTo(rootX1, 0);
-  return s;
-}
-
-function buildJetGeometries() {
-  // Body (nose points +x). Units ~ metres for an A320-sized airliner.
-  const fus = new THREE.CylinderGeometry(2, 2, 30, 14);
-  fus.rotateZ(Math.PI / 2);
-  const nose = new THREE.SphereGeometry(2, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2);
-  nose.scale(1, 2.2, 1);
-  nose.rotateZ(-Math.PI / 2);
-  nose.translate(15, 0, 0);
-  const tail = new THREE.ConeGeometry(2, 8, 14);
-  tail.rotateZ(Math.PI / 2);
-  tail.translate(-19, 0.6, 0);
-
-  const wing = (sign) => {
-    const g = new THREE.ExtrudeGeometry(wingShape(-4, 4, 17, 8, 2.2), { depth: 0.5, bevelEnabled: false });
-    g.rotateX(Math.PI / 2 * sign);
-    g.translate(0, -0.9, 0);
-    return g;
-  };
-  const stab = (sign) => {
-    const g = new THREE.ExtrudeGeometry(wingShape(-20.5, -16, 6.5, 3.5, 1.6), { depth: 0.3, bevelEnabled: false });
-    g.rotateX(Math.PI / 2 * sign);
-    g.translate(0, 0.8, 0);
-    return g;
-  };
-  const body = mergeGeometries([fus, nose, tail, wing(1), wing(-1), stab(1), stab(-1)].map((g) => (g.index ? g.toNonIndexed() : g)));
-
-  const finShape = new THREE.Shape();
-  finShape.moveTo(-14, 1.5);
-  finShape.lineTo(-19.5, 8.5);
-  finShape.lineTo(-22.5, 8.5);
-  finShape.lineTo(-22.5, 1.5);
-  finShape.lineTo(-14, 1.5);
-  const fin = new THREE.ExtrudeGeometry(finShape, { depth: 0.4, bevelEnabled: false });
-  fin.translate(0, 0, -0.2);
-
-  const eng = (z) => {
-    const g = new THREE.CylinderGeometry(1.1, 0.9, 4.2, 12);
-    g.rotateZ(Math.PI / 2);
-    g.translate(2.5, -2.2, z);
-    return g;
-  };
-  const engines = mergeGeometries([eng(5.8), eng(-5.8)]);
-
-  // lift so the wheels (bottom of fuselage) sit at y = 0
-  for (const g of [body, fin, engines]) g.translate(0, 3.4, 0);
-  return { body, fin, engines };
-}
-
-function buildHeliGeometries() {
-  const cabin = new THREE.SphereGeometry(1, 14, 10);
-  cabin.scale(3.2, 1.7, 1.6);
-  const boom = new THREE.CylinderGeometry(0.35, 0.6, 8, 8);
-  boom.rotateZ(Math.PI / 2);
-  boom.translate(-6, 0.4, 0);
-  const body = mergeGeometries([cabin, boom].map((g) => (g.index ? g.toNonIndexed() : g)));
-  const finS = new THREE.Shape();
-  finS.moveTo(-9, 0.4); finS.lineTo(-10.6, 2.6); finS.lineTo(-11, 2.6); finS.lineTo(-10.4, 0.4); finS.lineTo(-9, 0.4);
-  const fin = new THREE.ExtrudeGeometry(finS, { depth: 0.2, bevelEnabled: false });
-  const rotor = mergeGeometries([new THREE.BoxGeometry(14, 0.12, 0.5), new THREE.BoxGeometry(0.5, 0.12, 14)]);
-  rotor.translate(0, 2.2, 0);
-  for (const g of [body, fin]) g.translate(0, 1.8, 0);
-  rotor.translate(0, 1.8, 0);
-  return { body, fin, rotor };
-}
-
-const JET = buildJetGeometries();
-const HELI = buildHeliGeometries();
-const bodyMat = new THREE.MeshLambertMaterial({ color: 0xfbfbf8 });
-const engineMat = new THREE.MeshLambertMaterial({ color: 0xc9ced3 });
-const rotorMat = new THREE.MeshLambertMaterial({ color: 0x3b3f45 });
-const finMats = new Map();
-function finMat(color) {
-  if (!finMats.has(color)) finMats.set(color, new THREE.MeshLambertMaterial({ color }));
-  return finMats.get(color);
-}
-const hitGeo = new THREE.SphereGeometry(22, 8, 6);
+const hitGeo = new THREE.SphereGeometry(1, 8, 6);
 const hitMat = new THREE.MeshBasicMaterial({ visible: false });
 
 // ---------- one aircraft ----------
 class Plane {
-  constructor(ac, scene) {
+  constructor(ac, scene, fleet) {
     this.hex = ac.hex;
+    this.fleet = fleet;
     this.scene = scene;
-    this.heli = isHeli(ac);
-    this.size = this.heli ? 0.9 : sizeClass(ac.t);
     this.group = new THREE.Group();
     this.model = new THREE.Group();
     this.group.add(this.model);
     this.applyLivery(ac);
     const hit = new THREE.Mesh(hitGeo, hitMat);
     hit.userData.hex = ac.hex;
-    hit.position.y = 4;
     this.hit = hit;
+    this.fitHitTarget();
     this.group.add(hit);
     scene.add(this.group);
 
@@ -140,32 +57,51 @@ class Plane {
     this.lastSeen = performance.now();
   }
 
+  // (Re)build the model whenever the aircraft type or operator becomes known or changes.
   applyLivery(ac) {
     const al = airlineFor(ac.flight);
-    const color = al ? al.color : "#7d8894";
-    if (color === this.color && this.model.children.length) return;
-    this.color = color;
+    const key = `${ac.t || ""}|${ac.category || ""}|${al ? al.code : ac.r || ""}`;
+    if (key === this.modelKey) return;
+    this.modelKey = key;
+    this.color = al ? al.color : "#7d8894";
+    this.airline = al ? al.code : null;
     this.model.clear();
-    if (this.heli) {
-      this.model.add(new THREE.Mesh(HELI.body, finMat(color)));
-      this.model.add(new THREE.Mesh(HELI.fin, finMat(color)));
-      this.rotor = new THREE.Mesh(HELI.rotor, rotorMat);
-      this.model.add(this.rotor);
-    } else {
-      this.model.add(new THREE.Mesh(JET.body, bodyMat));
-      this.model.add(new THREE.Mesh(JET.fin, finMat(color)));
-      this.model.add(new THREE.Mesh(JET.engines, engineMat));
-    }
-    this.model.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    if (this.trail) this.trail.material.color.set(color);
+    const m = buildAircraft(ac, al);
+    this.model.add(m.group);
+    this.rotor = m.rotor;
+    this.gear = m.gear;
+    this.props = m.props;
+    this.heli = m.heli;
+    this.len = m.L;
+    this.span = m.span;
+    this.height = m.top;
+    this.size = Math.max(m.L, m.span) / 38; // relative to an A320
+    if (this.trail) this.trail.material.color.set(this.color);
+    if (this.hit) this.fitHitTarget();
+  }
+
+  fitHitTarget() {
+    const r = Math.max(this.len || 38, this.span || 36) * 0.6 + 6;
+    this.hit.scale.setScalar(r);
+    this.hit.position.y = (this.height || 10) / 2;
   }
 
   // New position report from the feed.
   setFix(ac, receivedAt) {
-    this.ac = ac;
     this.lastSeen = performance.now();
+    const fixTime0 = receivedAt - (ac.seen_pos ?? 0) * 1000;
+    if (this.mover) {
+      // keep the estimate going until a genuinely new position arrives
+      if (fixTime0 <= this.synthSince + 1000) { this.ac = { ...ac, _est: true }; return; }
+      this.exitEstimate();
+      const w0 = toWorld(ac.lat, ac.lon);
+      if (Math.hypot(w0.x - this.pos.x, w0.z - this.pos.z) > 500) this.first = true; // too far: jump, don't slide
+    }
+    if (fixTime0 > (this.lastFixT || 0) + 500) { this.noEstimate = false; this.lastFixT = fixTime0; }
+    this.ac = ac;
     const w = toWorld(ac.lat, ac.lon);
     const onGround = ac.alt_baro === "ground" || ((ac.gs ?? 0) < 45 && typeof ac.alt_baro === "number" && ac.alt_baro < 200);
+    if (onGround && this.onGround === false) this.landedHere = true;
     this.onGround = onGround;
     let y = 0;
     if (!onGround) {
@@ -197,11 +133,36 @@ class Plane {
     return new THREE.Vector3(f.x + f.vx * dt, Math.max(0, f.y + f.vy * dt), f.z + f.vz * dt);
   }
 
+  // Transponder went quiet: hand over to the planned landing / taxi.
+  startEstimate(mover) {
+    this.mover = mover;
+    this.synthSince = Date.now();
+    this.offset.set(0, 0, 0);
+  }
+
+  exitEstimate() {
+    if (this.fleet.airport) this.fleet.airport.release(this.hex);
+    this.mover = null;
+    this.parkedAt = null;
+    this.noEstimate = false;
+  }
+
   tick(now, dt, camera, labelsOn) {
     if (!this.fix) return;
-    const p = this.extrapolate(now);
-    this.offset.multiplyScalar(Math.exp(-dt * 1.6));
-    this.pos.copy(p).add(this.offset);
+    if (!this.mover && !this.noEstimate && now - this.fix.t > STALE_MS) this.fleet.tryEstimate(this);
+    if (this.mover) {
+      this.mover.step(dt * (window.__timeScale || 1));
+      this.mover.position(this.pos);
+      this.trackDeg = this.mover.track();
+      const ph = this.mover.phase;
+      this.onGround = ph !== "approach";
+      this.targetPitch = ph === "approach" ? this.mover.slope() : 0;
+      if (ph === "parked" && !this.parkedAt) this.parkedAt = now;
+    } else {
+      const p = this.extrapolate(now);
+      this.offset.multiplyScalar(Math.exp(-dt * 1.6));
+      this.pos.copy(p).add(this.offset);
+    }
     this.group.position.copy(this.pos);
 
     // heading (shortest way round) and a little bank into turns
@@ -220,9 +181,13 @@ class Plane {
     // stay visible from far away: scale up with distance
     const dist = camera.position.distanceTo(this.pos);
     const zoom = THREE.MathUtils.clamp(dist / 650, 1, 10);
-    this.group.scale.setScalar(this.size * zoom);
+    this.zoom = zoom;
+    this.group.scale.setScalar(zoom);
+    // wheels down near the ground, up once properly airborne
+    if (this.gear) this.gear.visible = this.onGround || this.pos.y < 700;
 
     if (this.rotor) this.rotor.rotation.y += dt * 25;
+    if (this.props) for (const d of this.props) d.rotation.x += dt * 30;
 
     // trail
     if (now - this.lastTrailAt > 1500 && !this.onGround) {
@@ -254,25 +219,56 @@ export class Fleet {
     this.planes = new Map();
   }
 
-  update(list, receivedAt) {
+  remove(hex) {
+    const p = this.planes.get(hex);
+    if (p) { p.dispose(); this.planes.delete(hex); }
+  }
+
+  update(list, receivedAt, skip) {
     const seen = new Set();
     for (const ac of list) {
       if (!ac.hex) continue;
+      if (skip && skip(ac)) continue;
       seen.add(ac.hex);
       let p = this.planes.get(ac.hex);
       if (!p) {
-        p = new Plane(ac, this.scene);
+        p = new Plane(ac, this.scene, this);
         this.planes.set(ac.hex, p);
       }
       p.setFix(ac, receivedAt);
     }
     const now = performance.now();
     for (const [hex, p] of this.planes) {
-      if (!seen.has(hex) && now - p.lastSeen > 60000) {
+      const parkedLong = p.parkedAt && Date.now() - p.parkedAt > PARKED_KEEP_MS;
+      const estimating = p.mover && !p.parkedAt;
+      // quiet in the air and not landing here (overflight, helicopter): let it go after 30 s
+      const lostInAir = !p.mover && !p.onGround && p.fix && Date.now() - p.fix.t > 30000;
+      if (parkedLong || lostInAir || (!estimating && !p.parkedAt && !seen.has(hex) && now - p.lastSeen > 60000)) {
+        if (this.airport) this.airport.release(hex);
         p.dispose();
         this.planes.delete(hex);
       }
     }
+  }
+
+  // Decide whether a quiet aircraft is landing / taxiing in, and plan it.
+  tryEstimate(p) {
+    const ap = this.airport;
+    const ac = p.ac || {};
+    p.noEstimate = true; // only try once per quiet spell
+    if (!ap || p.heli) return;
+    const ft = typeof ac.alt_baro === "number" ? ac.alt_baro : typeof ac.alt_geom === "number" ? ac.alt_geom : 0;
+    const km = Math.hypot(p.pos.x, p.pos.z) / 1000;
+    const arrival = this.isArrival ? this.isArrival(p) : false;
+    const rate = ac.baro_rate ?? ac.geom_rate ?? 0;
+    let plan = null;
+    if (!p.onGround) {
+      const landing = km < 40 && ft < 7000 && (arrival || (rate < -150 && ft < 4000));
+      if (landing) plan = ap.planLanding(p.pos.clone(), p.trackDeg || 0, Math.max(60, (ac.gs ?? 140) * KT), p);
+    } else if ((ac.gs ?? 0) > 4 && (arrival || p.landedHere)) {
+      plan = ap.planTaxiIn(p.pos.clone(), p);
+    }
+    if (plan) { p.startEstimate(new Mover(plan)); p.plan = plan; }
   }
 
   tick(dt, camera, labelsOn) {

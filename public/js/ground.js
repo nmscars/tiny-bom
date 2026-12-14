@@ -1,0 +1,363 @@
+// Airport "brain": runways, the taxiway network and gates, used to finish the
+// story for arrivals whose transponder goes quiet: glide down to the right runway,
+// roll out, turn off at a real exit, and taxi along real taxiways to a gate.
+// World coordinates: x = east, z = south (-north), y = up (metres).
+import * as THREE from "three";
+
+// Terminal guess by airline. Gate allocations at BOM aren't in any free data feed,
+// so this is a plausible assumption, not the real schedule.
+const T1_AIRLINES = new Set(["AKJ", "SEJ"]);
+
+const W = (x, north) => new THREE.Vector2(x, -north); // (x, z)
+
+class Heap {
+  constructor() { this.a = []; }
+  push(k, v) { const a = this.a; a.push([k, v]); let i = a.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } }
+  pop() { const a = this.a; const top = a[0]; const last = a.pop(); if (a.length) { a[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < a.length && a[l][0] < a[m][0]) m = l; if (r < a.length && a[r][0] < a[m][0]) m = r; if (m === i) break; [a[m], a[i]] = [a[i], a[m]]; i = m; } } return top; }
+  get size() { return this.a.length; }
+}
+
+function distToSeg(p, a, b) {
+  const ab = b.clone().sub(a), t = THREE.MathUtils.clamp(p.clone().sub(a).dot(ab) / ab.lengthSq(), 0, 1);
+  return p.distanceTo(a.clone().addScaledVector(ab, t));
+}
+function distToPoly(p, flat) {
+  let d = Infinity;
+  for (let i = 0; i < flat.length; i += 2) {
+    const j = (i + 2) % flat.length;
+    d = Math.min(d, distToSeg(p, W(flat[i], flat[i + 1]), W(flat[j], flat[j + 1])));
+  }
+  return d;
+}
+function closestOnPoly(p, flat) {
+  let best = null, bd = Infinity;
+  for (let i = 0; i < flat.length; i += 2) {
+    const j = (i + 2) % flat.length;
+    const a = W(flat[i], flat[i + 1]), b = W(flat[j], flat[j + 1]);
+    const ab = b.clone().sub(a), t = THREE.MathUtils.clamp(p.clone().sub(a).dot(ab) / ab.lengthSq(), 0, 1);
+    const q = a.clone().addScaledVector(ab, t);
+    const d = p.distanceTo(q);
+    if (d < bd) { bd = d; best = q; }
+  }
+  return best;
+}
+
+export class Airport {
+  constructor(data) {
+    // ---- runways: each physical runway gives two landing directions
+    this.ends = [];
+    for (const rw of data.runways) {
+      const a = W(rw.a[0], rw.a[1]), b = W(rw.b[0], rw.b[1]);
+      const len = a.distanceTo(b);
+      const ab = b.clone().sub(a).normalize();
+      this.ends.push({ name: rw.ends[0], thr: a, dir: ab, len, rw });
+      this.ends.push({ name: rw.ends[1], thr: b, dir: ab.clone().negate(), len, rw });
+    }
+    for (const e of this.ends) e.hdg = (Math.atan2(e.dir.x, -e.dir.y) * 180) / Math.PI; // track in degrees
+
+    // ---- taxiway graph (OSM ways share nodes at junctions, so equal coordinates join up)
+    this.nodes = []; // Vector2
+    this.adj = []; // [[j, dist]]
+    const id = new Map();
+    const node = (x, n) => {
+      const k = `${x},${n}`;
+      if (!id.has(k)) { id.set(k, this.nodes.length); this.nodes.push(W(x, n)); this.adj.push([]); }
+      return id.get(k);
+    };
+    for (const t of data.taxiways) {
+      const p = t.p;
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const u = node(p[i], p[i + 1]), v = node(p[i + 2], p[i + 3]);
+        const d = this.nodes[u].distanceTo(this.nodes[v]);
+        this.adj[u].push([v, d]);
+        this.adj[v].push([u, d]);
+      }
+    }
+    // keep only the main connected network
+    const comp = new Array(this.nodes.length).fill(-1);
+    let best = -1, bestSize = 0;
+    for (let s = 0, c = 0; s < this.nodes.length; s++) {
+      if (comp[s] !== -1) continue;
+      let size = 0; const st = [s]; comp[s] = c;
+      while (st.length) { const u = st.pop(); size++; for (const [v] of this.adj[u]) if (comp[v] === -1) { comp[v] = c; st.push(v); } }
+      if (size > bestSize) { bestSize = size; best = c; }
+      c++;
+    }
+    this.main = comp.map((c) => c === best);
+
+    // ---- runway exits: network nodes lying on a runway centreline
+    for (const e of this.ends) {
+      e.exits = [];
+      this.nodes.forEach((p, i) => {
+        if (!this.main[i]) return;
+        const rel = p.clone().sub(e.thr);
+        const along = rel.dot(e.dir);
+        const lat = Math.abs(rel.x * e.dir.y - rel.y * e.dir.x);
+        if (lat < 30 && along > 0 && along < e.len) e.exits.push({ node: i, along });
+      });
+      e.exits.sort((a, b) => a.along - b.along);
+    }
+
+    // ---- gates: the aircraft end of each jet bridge, merged when close together
+    const terms = data.terminals.map((t) => ({ name: /2/.test(t.name) ? "T2" : /1/.test(t.name) ? "T1" : "GA", p: t.p }));
+    const gates = [];
+    for (const br of data.bridges) {
+      const s = W(br[0], br[1]), e = W(br[br.length - 2], br[br.length - 1]);
+      let term = null, dS = Infinity, dE = Infinity;
+      for (const t of terms) {
+        const a = distToPoly(s, t.p), b = distToPoly(e, t.p);
+        if (Math.min(a, b) < Math.min(dS, dE)) { term = t; dS = a; dE = b; }
+      }
+      if (!term || Math.min(dS, dE) > 120) continue;
+      const door = dS < dE ? e : s;
+      const face = closestOnPoly(door, term.p); // nearest wall of the terminal
+      const out = door.clone().sub(face);
+      if (out.length() < 1) continue;
+      out.normalize();
+      if (gates.some((g) => g.door.distanceTo(door) < 28)) continue;
+      gates.push({ door, out, term: term.name, busy: null });
+    }
+    // access point: the taxiway node in front of each gate
+    for (const g of gates) {
+      const front = g.door.clone().addScaledVector(g.out, 70);
+      let bi = -1, bd = Infinity;
+      this.nodes.forEach((p, i) => { if (!this.main[i]) return; const d = p.distanceTo(front); if (d < bd) { bd = d; bi = i; } });
+      g.access = bi;
+      g.accessDist = bd;
+    }
+    this.gates = gates.filter((g) => g.access >= 0 && g.accessDist < 260);
+  }
+
+  // Which runway is this aircraft lining up for? Returns the runway end or null.
+  matchRunway(pos2, trackDeg) {
+    let best = null, bestScore = Infinity;
+    for (const e of this.ends) {
+      let dh = Math.abs(((trackDeg - e.hdg + 540) % 360) - 180);
+      const rel = pos2.clone().sub(e.thr);
+      const along = rel.dot(e.dir); // negative = still before the threshold
+      const lat = Math.abs(rel.x * e.dir.y - rel.y * e.dir.x);
+      if (along > e.len * 0.5 || along < -30000) continue;
+      const score = dh * 60 + lat + (along > 0 ? along : 0);
+      if (dh < 40 && lat < 2500 + 0.15 * Math.abs(along) && score < bestScore) { best = e; bestScore = score; }
+    }
+    return best;
+  }
+
+  // Fallback: the runway end most nearly ahead of the plane, for planes on a base turn.
+  anyRunway(pos2, trackDeg) {
+    let best = null, bd = Infinity;
+    for (const e of this.ends) {
+      const dh = Math.abs(((trackDeg - e.hdg + 540) % 360) - 180);
+      const toThr = e.thr.clone().sub(pos2);
+      const before = -toThr.dot(e.dir) < 0 ? 0 : 3000; // prefer approaching from the right side
+      const s = dh * 40 + toThr.length() * 0.3 + before;
+      if (s < bd) { bd = s; best = e; }
+    }
+    return best;
+  }
+
+  route(from, to) {
+    const n = this.nodes.length;
+    const dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1);
+    const h = new Heap();
+    dist[from] = 0; h.push(0, from);
+    while (h.size) {
+      const [d, u] = h.pop();
+      if (u === to) break;
+      if (d > dist[u]) continue;
+      for (const [v, w] of this.adj[u]) {
+        const nd = d + w;
+        if (nd < dist[v]) { dist[v] = nd; prev[v] = u; h.push(nd, v); }
+      }
+    }
+    if (!isFinite(dist[to])) return null;
+    const path = [];
+    for (let u = to; u !== -1; u = prev[u]) path.push(this.nodes[u]);
+    return path.reverse();
+  }
+
+  nearestNode(p) {
+    let bi = -1, bd = Infinity;
+    this.nodes.forEach((q, i) => { if (!this.main[i]) return; const d = q.distanceTo(p); if (d < bd) { bd = d; bi = i; } });
+    return bi;
+  }
+
+  pickGate(airlineCode, near, span) {
+    const want = airlineCode && T1_AIRLINES.has(airlineCode) ? "T1" : "T2";
+    const free = this.gates.filter((g) => !g.busy);
+    const pool = free.filter((g) => g.term === want).length ? free.filter((g) => g.term === want) : free;
+    if (!pool.length) return null;
+    // a little randomness so not every flight heads to the same pier
+    pool.sort((a, b) => a.door.distanceTo(near) - b.door.distanceTo(near));
+    return pool[Math.floor(Math.random() * Math.min(4, pool.length))];
+  }
+
+  // ---------- planning ----------
+  // Build a full path: approach (in the air), touchdown, rollout, exit, taxi, park.
+  // Each waypoint: {x, y, z, v} with v = target speed in m/s at that point.
+  planLanding(pos, trackDeg, speed, plane) {
+    const p2 = new THREE.Vector2(pos.x, pos.z);
+    const e = this.matchRunway(p2, trackDeg) || this.anyRunway(p2, trackDeg);
+    if (!e) return null;
+    const pts = [];
+    const vApp = THREE.MathUtils.clamp(speed, 60, 95);
+    const vTd = 68;
+    const td = e.thr.clone().addScaledVector(e.dir, 380);
+    const rel = p2.clone().sub(e.thr);
+    const along = rel.dot(e.dir);
+    const lat = Math.abs(rel.x * e.dir.y - rel.y * e.dir.x);
+    pts.push({ x: pos.x, y: pos.y, z: pos.z, v: vApp });
+    const fwd = new THREE.Vector2(Math.sin((trackDeg * Math.PI) / 180), -Math.cos((trackDeg * Math.PI) / 180));
+    if (lat > 150 || along > -1500) {
+      // not yet lined up: keep flying a moment, then join a 4 km final
+      const lead = p2.clone().addScaledVector(fwd, Math.min(1800, Math.max(600, speed * 12)));
+      const fin = e.thr.clone().addScaledVector(e.dir, -Math.max(3500, Math.min(7000, Math.abs(along) * 0.5)));
+      pts.push({ x: lead.x, z: lead.y, v: vApp });
+      pts.push({ x: fin.x, z: fin.y, v: vApp });
+    }
+    pts.push({ x: e.thr.x, z: e.thr.y, v: vTd + 4, ground: false });
+    pts.push({ x: td.x, z: td.y, y: 0, v: vTd, touchdown: true });
+    // altitude: steady descent to the threshold (15 m) then touchdown
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+    let acc = 0;
+    for (let i = 1; i < pts.length; i++) {
+      acc += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+      if (pts[i].y === undefined) pts[i].y = Math.max(15, pos.y * (1 - acc / total));
+    }
+    pts[pts.length - 2].y = 15;
+
+    // rollout to an exit 1.2 – 2.6 km down the runway (shorter for small aircraft)
+    const minRoll = plane.span < 30 ? 700 : 1300;
+    const exits = e.exits.filter((x) => x.along > 380 + minRoll && x.along < e.len - 200);
+    const gate = this.pickGate(plane.airline, e.thr, plane.span);
+    let taxi = null, exitUsed = null;
+    for (const ex of exits.slice(0, 6)) {
+      if (!gate) break;
+      const r = this.route(ex.node, gate.access);
+      if (r) { taxi = r; exitUsed = ex; break; }
+    }
+    if (!taxi || !gate) {
+      // no route: roll out and stop on the runway
+      const stop = e.thr.clone().addScaledVector(e.dir, Math.min(e.len - 300, 380 + minRoll + 600));
+      pts.push({ x: stop.x, z: stop.y, y: 0, v: 0 });
+      return { pts, runway: e.name, gate: null };
+    }
+    gate.busy = plane.hex;
+    const exitOnRwy = e.thr.clone().addScaledVector(e.dir, exitUsed.along - 60);
+    pts.push({ x: exitOnRwy.x, z: exitOnRwy.y, y: 0, v: 14 });
+    this.appendTaxi(pts, taxi, gate);
+    return { pts, runway: e.name, gate };
+  }
+
+  // Taxi from wherever the plane is on the ground to a gate.
+  planTaxiIn(pos, plane) {
+    const p2 = new THREE.Vector2(pos.x, pos.z);
+    const start = this.nearestNode(p2);
+    if (start < 0 || this.nodes[start].distanceTo(p2) > 400) return null;
+    const gate = this.pickGate(plane.airline, p2, plane.span);
+    if (!gate) return null;
+    const r = this.route(start, gate.access);
+    if (!r) return null;
+    gate.busy = plane.hex;
+    const pts = [{ x: pos.x, y: 0, z: pos.z, v: 6 }];
+    this.appendTaxi(pts, r, gate);
+    return { pts, runway: null, gate };
+  }
+
+  appendTaxi(pts, path, gate) {
+    const TAXI = 9, TURN = 4;
+    for (let i = 0; i < path.length; i++) {
+      const p = path[i];
+      let v = TAXI;
+      if (i > 0 && i < path.length - 1) {
+        const a = p.clone().sub(path[i - 1]).normalize(), b = path[i + 1].clone().sub(p).normalize();
+        if (a.dot(b) < 0.75) v = TURN;
+      }
+      pts.push({ x: p.x, z: p.y, y: 0, v });
+    }
+    // lead-in: line up in front of the stand, then roll in nose-first and stop
+    const L = 38;
+    const stand = gate.door.clone().addScaledVector(gate.out, L * 0.32);
+    const lineUp = gate.door.clone().addScaledVector(gate.out, L * 0.32 + 45);
+    pts.push({ x: lineUp.x, z: lineUp.y, y: 0, v: 3 });
+    pts.push({ x: stand.x, z: stand.y, y: 0, v: 0, park: true });
+  }
+
+  release(hex) {
+    for (const g of this.gates) if (g.busy === hex) g.busy = null;
+  }
+}
+
+// Follows a planned path with a smooth speed profile.
+export class Mover {
+  constructor(plan) {
+    this.plan = plan;
+    const pts = plan.pts;
+    this.pts = pts.map((p) => new THREE.Vector3(p.x, p.y, p.z));
+    this.v = pts.map((p) => p.v);
+    this.cum = [0];
+    for (let i = 1; i < this.pts.length; i++) this.cum.push(this.cum[i - 1] + this.pts[i].distanceTo(this.pts[i - 1]));
+    this.total = this.cum[this.cum.length - 1];
+    this.touch = pts.findIndex((p) => p.touchdown);
+    this.s = 0;
+    this.speed = pts[0].v;
+    this.done = false;
+  }
+
+  seg() {
+    let i = 1;
+    while (i < this.cum.length - 1 && this.cum[i] < this.s) i++;
+    return i;
+  }
+
+  step(dt) {
+    if (this.done) return;
+    const i = this.seg();
+    const segLen = Math.max(1e-3, this.cum[i] - this.cum[i - 1]);
+    const k = THREE.MathUtils.clamp((this.s - this.cum[i - 1]) / segLen, 0, 1);
+    let target = THREE.MathUtils.lerp(this.v[i - 1], this.v[i], k);
+    // look ahead: brake early for slow points coming up
+    for (let j = i; j < this.v.length; j++) {
+      const dist = this.cum[j] - this.s;
+      if (dist > 1500) break;
+      const vmax = Math.sqrt(this.v[j] * this.v[j] + 2 * 1.6 * Math.max(0, dist));
+      target = Math.min(target, vmax);
+    }
+    const acc = target > this.speed ? 1.2 : 2.2;
+    this.speed += THREE.MathUtils.clamp(target - this.speed, -acc * dt, acc * dt);
+    this.speed = Math.max(this.speed, this.s < this.total - 2 ? 1.2 : 0);
+    this.s = Math.min(this.total, this.s + this.speed * dt);
+    if (this.s >= this.total - 0.05) { this.done = true; this.speed = 0; }
+  }
+
+  position(out) {
+    const i = this.seg();
+    const segLen = Math.max(1e-3, this.cum[i] - this.cum[i - 1]);
+    const k = THREE.MathUtils.clamp((this.s - this.cum[i - 1]) / segLen, 0, 1);
+    return out.lerpVectors(this.pts[i - 1], this.pts[i], k);
+  }
+
+  // direction of travel in degrees (0 = north, clockwise)
+  track() {
+    let i = this.seg();
+    let a = this.pts[i - 1], b = this.pts[i];
+    if (this.done && this.pts.length > 1) { a = this.pts[this.pts.length - 2]; b = this.pts[this.pts.length - 1]; }
+    return (Math.atan2(b.x - a.x, -(b.z - a.z)) * 180) / Math.PI;
+  }
+
+  // climb angle for the nose attitude
+  slope() {
+    const i = this.seg();
+    const a = this.pts[i - 1], b = this.pts[i];
+    const d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    return Math.atan2(b.y - a.y, d);
+  }
+
+  get phase() {
+    if (this.done) return "parked";
+    if (this.touch >= 0 && this.s < this.cum[this.touch]) return "approach";
+    const i = this.seg();
+    return this.v[i] >= 14 && this.speed > 16 ? "rollout" : "taxi";
+  }
+}
