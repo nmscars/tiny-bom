@@ -203,7 +203,7 @@ function fuselageFrame(s) {
     if (x > xNose) {
       const u = (x - xNose) / noseLen;
       const k = Math.sqrt(Math.max(0, 1 - u * u));
-      rTop *= k; rBot *= k; rz *= k; cy = -R * 0.22 * u * u;
+      rTop *= k * (1 - 0.45 * u * u); rBot *= k; rz *= k; cy = -R * 0.22 * u * u; // upper nose slopes up to the windscreen
       if (s.hump && s.hump !== 1) rTop = R * k * (1 + 0.15 * (1 - u)); // 747 cockpit bulge
     } else if (x < xTail) {
       const u = (xTail - x) / tailLen;
@@ -236,20 +236,19 @@ function paintFuselage(liv, t, yr, cosA, frame, x) {
 // d = distance back from the nose tip in fuselage diameters, h = height above
 // the body axis in radii.
 // --------------------------------------------------------------------------
-function glassField(d, h, zr, s, crown) {
+function glassField(d, h, zr, s, ang) {
+  // ang = angle round the body from the top (degrees)
   const cl = (v) => Math.max(0, Math.min(1, v));
-  if (s.flatEngine) d /= 1.12; // 737 family: longer, flatter nose
-  const post1 = 0.56 + 0.14 * (h - 0.4);                       // windscreen | side window
-  const post2 = 0.75 + 0.07 * (h - 0.4);                       // side window | side window
-  const sill = 0.3 + 0.08 * cl((d - 0.36) / 0.45);             // bottom edge, a touch lower at the front
-  // windscreen panes meet at the centre post; side windows are a slimmer band
-  const top = d < post1 ? 9 : Math.min(0.6, crown - 0.12);
-  const front = 0.38 + 0.12 * cl((h - 0.3) / 0.38);            // raked windscreen
-  const rear = 0.9 - 0.08 * cl((h - 0.38) / 0.22);             // raked rear edge
+  if (s.flatEngine) d /= 1.12; // 737 family: longer nose
+  const sill = 0.25 + 0.1 * cl((d - 0.35) / 0.45);               // bottom edge of the band
+  const top = 0.55 + 0.07 * cl((d - 0.45) / 0.4);                // top edge of the band
+  const post2 = 0.8 + 0.06 * (h - 0.45);                       // side window | rear window
+  const rear = 1.0 - 0.08 * cl((h - 0.4) / 0.2);
   return Math.min(
-    Math.abs(zr) - 0.05,                                      // centre post
-    h - sill, top - h, d - front, rear - d,
-    Math.abs(d - post1) - 0.02, Math.abs(d - post2) - 0.018,
+    h - sill, top - h, rear - d, d - 0.12,
+    Math.abs(zr) - 0.035,                                      // centre post
+    Math.abs(ang - 37) - 2.2,                                  // windscreen | side window
+    Math.abs(d - post2) - 0.02,
   );
 }
 
@@ -281,7 +280,7 @@ function cockpitGeometry(s, f) {
       const k = 1.012;
       const y = r.cy + (ca >= 0 ? r.rTop : r.rBot) * ca;
       row.push([x, r.cy + (y - r.cy) * k + 0.003 * D, r.rz * sa * k]);
-      frow.push(glassField((f.L / 2 - x) / D, y / f.R, (r.rz * sa) / f.R, s, (r.cy + r.rTop) / f.R));
+      frow.push(glassField((f.L / 2 - x) / D, y / f.R, (r.rz * sa) / f.R, s, ((a <= Math.PI ? a : 2 * Math.PI - a) * 180) / Math.PI));
     }
     P.push(row); F.push(frow);
   }
