@@ -265,13 +265,16 @@ export class Fleet {
     const ac = p.ac || {};
     p.noEstimate = true; // only try once per quiet spell
     if (!ap || p.heli) return;
+    if (this.isOverflight && this.isOverflight(p) && !p.onGround) return; // passing over, not landing here
     const ft = typeof ac.alt_baro === "number" ? ac.alt_baro : typeof ac.alt_geom === "number" ? ac.alt_geom : 0;
     const km = Math.hypot(p.pos.x, p.pos.z) / 1000;
     const arrival = this.isArrival ? this.isArrival(p) : false;
     const rate = ac.baro_rate ?? ac.geom_rate ?? 0;
     let plan = null;
     if (!p.onGround) {
-      const landing = km < 40 && ft < 7000 && (arrival || (rate < -150 && ft < 4000));
+      // without a known route, only finish the landing if it is really lined up with a runway
+      const lined = ap.matchRunway(new THREE.Vector2(p.pos.x, p.pos.z), p.trackDeg || 0);
+      const landing = km < 40 && ft < 7000 && (arrival || (rate < -150 && ft < 4000 && lined));
       if (landing) plan = ap.planLanding(p.pos.clone(), p.trackDeg || 0, Math.max(60, (ac.gs ?? 140) * KT), p);
     } else if ((ac.gs ?? 0) > 4 && (arrival || p.landedHere)) {
       plan = ap.planTaxiIn(p.pos.clone(), p);

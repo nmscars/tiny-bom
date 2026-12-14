@@ -208,6 +208,44 @@ function kmFromBom(p) {
   return Math.hypot(p.pos.x - BOM.x, p.pos.z - BOM.z) / 1000;
 }
 
+// The free route database maps flight numbers to routes, and airlines reuse
+// numbers, so a route can be stale. Only believe it when it fits what the
+// plane is actually doing over Mumbai.
+const BOM_LL = [19.0887, 72.8679];
+function gcKm(a, b) {
+  const r = Math.PI / 180, dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r;
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) ** 2;
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+// how far a point is from the straight (great-circle) path between two airports
+function offPathKm(o, d, p) {
+  const R = 6371, r = Math.PI / 180;
+  const brg = (a, b) => Math.atan2(Math.sin((b[1] - a[1]) * r) * Math.cos(b[0] * r), Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r));
+  const d13 = gcKm(o, p) / R;
+  const xt = Math.abs(Math.asin(Math.sin(d13) * Math.sin(brg(o, p) - brg(o, d)))) * R;
+  const along = Math.acos(Math.max(-1, Math.min(1, Math.cos(d13) / Math.cos(xt / R)))) * R;
+  if (along > gcKm(o, d)) return Math.min(gcKm(o, p), gcKm(d, p));
+  return xt;
+}
+function routeFor(p) {
+  const ac = p.ac || {};
+  const r = state.routes.get(ac.flight);
+  if (!r || !r.origin || !r.destination) return null;
+  const o = r.origin.icao_code, d = r.destination.icao_code;
+  const alt = altFt(ac), rate = ac.baro_rate ?? ac.geom_rate ?? 0;
+  const km = kmFromBom(p);
+  const descendingIn = !p.onGround && km < 60 && alt < 12000 && rate < -300;
+  const climbingOut = !p.onGround && km < 60 && alt < 15000 && rate > 300;
+  const lowNear = !p.onGround && km < 30 && alt < 8000;
+  if (d === "VABB") return climbingOut ? null : r;
+  if (o === "VABB") return descendingIn ? null : r;
+  // a route that doesn't touch Mumbai: only believable for a plane high up and on that path
+  if (p.onGround || lowNear || descendingIn || climbingOut) return null;
+  if (typeof ac.lat !== "number" || r.origin.latitude == null || r.destination.latitude == null) return null;
+  const off = offPathKm([r.origin.latitude, r.origin.longitude], [r.destination.latitude, r.destination.longitude], [ac.lat, ac.lon]);
+  return off < 120 ? r : null;
+}
+
 function place(ap) {
   if (!ap) return null;
   return { code: ap.iata_code || ap.icao_code, city: ap.municipality || ap.name, name: ap.name };
@@ -218,10 +256,17 @@ function renderCard() {
   if (!p || card.hidden) return;
   const ac = p.ac || {};
   const al = airlineFor(ac.flight);
-  const route = state.routes.get(ac.flight);
-  const from = place(route?.origin), to = place(route?.destination);
+  const route = routeFor(p);
+  let from = place(route?.origin), to = place(route?.destination);
+  if (!route) {
+    // route unknown or out of date: say what we can be sure of
+    const k = classify(p);
+    const here = { code: "BOM", city: "Mumbai" }, unk = { code: "?", city: "Not known" };
+    if (k === "arr" || (k === "ground" && p.landedHere) || p.mover) { from = unk; to = here; }
+    else if (k === "dep") { from = here; to = unk; }
+  }
   $("#c-flight").textContent = ac.flight ? prettyFlight(ac.flight) : ac.r || "Mystery aircraft";
-  $("#c-airline").textContent = route?.airline?.name || al?.name || (isHeli(ac) ? "Helicopter" : ac.r ? `Registration ${ac.r}` : "Private or unlisted");
+  $("#c-airline").textContent = state.routes.get(ac.flight)?.airline?.name || al?.name || (isHeli(ac) ? "Helicopter" : ac.r ? `Registration ${ac.r}` : "Private or unlisted");
   $("#card").style.setProperty("--c", p.color);
   const rt = $("#c-route");
   if (from && to) {
@@ -272,19 +317,20 @@ function statusLine(p, route) {
 function classify(p) {
   const ac = p.ac || {};
   if (p.mover) return p.mover.phase === "approach" ? "arr" : "ground";
-  const r = state.routes.get(ac.flight);
+  if (p.onGround) return "ground";
+  const r = routeFor(p);
   if (r) {
-    const o = r.origin?.icao_code, d = r.destination?.icao_code;
+    const o = r.origin.icao_code, d = r.destination.icao_code;
     if (d === "VABB") return "arr";
     if (o === "VABB") return "dep";
-    if (o && d) return "other";
+    return "other"; // genuinely passing over
   }
-  if (p.onGround) return "ground";
   const rate = ac.baro_rate ?? ac.geom_rate ?? 0;
   const km = kmFromBom(p);
   const alt = typeof ac.alt_baro === "number" ? ac.alt_baro : 99999;
   if (km < 40 && alt < 12000 && rate < -200) return "arr";
   if (km < 40 && alt < 15000 && rate > 200) return "dep";
+  if (km < 15 && alt < 4000) return "arr"; // low and close: in the circuit for Mumbai
   return "other";
 }
 
@@ -357,7 +403,7 @@ function renderList() {
   }
   ul.innerHTML = items.map((p) => {
     const ac = p.ac || {};
-    const r = state.routes.get(ac.flight);
+    const r = routeFor(p);
     const other = state.tab === "arr" ? place(r?.origin) : place(r?.destination);
     const al = airlineFor(ac.flight);
     const where = other ? `${state.tab === "arr" ? "from" : "to"} ${other.city}` : (al?.name || typeName(ac.t));
@@ -393,7 +439,13 @@ function kmToRunway(p) {
 }
 function inRange(p) {
   if (p.onGround || (p.mover && p.mover.phase !== "approach")) return true;
-  if (classify(p) === "dep") return true; // departures leave at 5,000 ft instead
+  const c = classify(p);
+  if (c === "other") {
+    // neither landing nor taking off here (overflights): not part of the model
+    if (p.mover) p.exitEstimate();
+    return false;
+  }
+  if (c === "dep") return true; // departures leave at 5,000 ft instead
   return kmToRunway(p) < (p.shown ? KEEP_KM : SHOW_KM);
 }
 function applyRange() {
@@ -505,7 +557,7 @@ $("#btn-show").addEventListener("click", () => {
     const km = kmFromBom(p);
     let s = 0;
     if (k === "arr") s += 3; else if (k === "dep") s += 2; else if (k === "ground") s += (p.ac?.gs ?? 0) > 3 ? 1.5 : 0.2;
-    if (state.routes.get(p.ac?.flight)) s += 1;
+    if (routeFor(p)) s += 1;
     s -= km / 25;
     return s + Math.random() * 0.8;
   };
@@ -587,6 +639,7 @@ async function boot() {
   scene.add(group);
   fleet.airport = new Airport(data);
   fleet.isArrival = (p) => classify(p) === "arr";
+  fleet.isOverflight = (p) => classify(p) === "other";
   setupViews(info);
   document.body.classList.add("ready");
   requestAnimationFrame(frame);
