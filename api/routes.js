@@ -1,0 +1,60 @@
+// Today's arrivals and departures board for Mumbai (VABB), from AeroDataBox.
+// This is where the site gets each flight's real origin / destination.
+//
+// The key lives only in the server setting AERODATABOX_KEY (never in the page).
+// The free plan allows 400 units a month and one board costs 2 units, so the
+// board is fetched at most once every 6 hours and shared with every visitor.
+
+const KEY = process.env.AERODATABOX_KEY;
+const HOST = "aerodatabox.p.rapidapi.com";
+const SIX_HOURS = 6 * 3600;
+let memo = null; // { t, body } while this server instance stays warm
+
+function slimAirport(a) {
+  if (!a) return null;
+  return { icao: a.icao || null, iata: a.iata || null, name: a.name || null, lat: a.location?.lat ?? null, lon: a.location?.lon ?? null };
+}
+
+function slim(list, dir) {
+  return (list || []).map((f) => {
+    const other = dir === "arr" ? f.departure?.airport : f.arrival?.airport;
+    const digits = (f.number || "").replace(/^\S+\s*/, "");
+    return {
+      dir,
+      hex: (f.aircraft?.modeS || "").toLowerCase() || null,
+      reg: f.aircraft?.reg || null,
+      cs: f.callSign || null,
+      num: f.airline?.icao && digits ? f.airline.icao + digits : null,
+      label: f.number || null,
+      airline: f.airline?.name || null,
+      ap: slimAirport(other),
+      status: f.status || null,
+    };
+  }).filter((f) => f.ap && (f.hex || f.cs || f.num));
+}
+
+export async function getRoutes() {
+  if (memo && Date.now() - memo.t < SIX_HOURS * 1000) return memo.body;
+  if (!KEY) return { flights: [], note: "no key" };
+  const qs = "offsetMinutes=-180&durationMinutes=720&withLeg=false&direction=Both&withCancelled=false&withCodeshared=false&withCargo=true&withPrivate=false&withLocation=false";
+  const r = await fetch(`https://${HOST}/flights/airports/icao/VABB?${qs}`, { headers: { "X-RapidAPI-Key": KEY, "X-RapidAPI-Host": HOST } });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const d = await r.json();
+  const body = { t: Date.now(), flights: [...slim(d.arrivals, "arr"), ...slim(d.departures, "dep")] };
+  memo = { t: Date.now(), body };
+  return body;
+}
+
+export default async function handler(req, res) {
+  res.setHeader("Content-Type", "application/json");
+  try {
+    const body = await getRoutes();
+    // shared copy for everyone for 6 hours
+    res.setHeader("Cache-Control", `public, s-maxage=${SIX_HOURS}, stale-while-revalidate=1800`);
+    res.status(200).send(JSON.stringify(body));
+  } catch (e) {
+    // out of allowance or the service is down: the page falls back to its own guesses
+    res.setHeader("Cache-Control", "public, s-maxage=1800");
+    res.status(200).send(JSON.stringify({ flights: [], note: String(e.message || e) }));
+  }
+}

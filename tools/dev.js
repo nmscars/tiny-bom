@@ -3,6 +3,7 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { getFlights } from "../api/flights.js";
+import { getRoutes } from "../api/routes.js";
 const root = path.resolve("public");
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json" };
 http.createServer(async (req, res) => {
@@ -10,6 +11,11 @@ http.createServer(async (req, res) => {
   if (url.pathname === "/api/flights") {
     try { const d = await getFlights(); res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(d)); }
     catch (e) { res.writeHead(502); res.end("{}"); }
+    return;
+  }
+  if (url.pathname === "/api/routes") {
+    try { const d = await getRoutes(); res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(d)); }
+    catch (e) { res.writeHead(200); res.end('{"flights":[]}'); }
     return;
   }
   if (url.pathname === "/gallery") { res.writeHead(200, { "content-type": "text/html" }); return res.end(await readFile(path.resolve("tools/gallery.html"))); }

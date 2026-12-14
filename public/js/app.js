@@ -227,8 +227,44 @@ function offPathKm(o, d, p) {
   if (along > gcKm(o, d)) return Math.min(gcKm(o, p), gcKm(d, p));
   return xt;
 }
+// Mumbai's real arrivals/departures board (AeroDataBox, via /api/routes)
+const MUMBAI = { icao_code: "VABB", iata_code: "BOM", municipality: "Mumbai", latitude: 19.0887, longitude: 72.8679 };
+state.board = { byHex: new Map(), byCs: new Map() };
+async function loadBoard() {
+  try {
+    const r = await fetch("/api/routes");
+    const d = await r.json();
+    const byHex = new Map(), byCs = new Map();
+    const push = (m, k, f) => { if (!k) return; if (!m.has(k)) m.set(k, []); m.get(k).push(f); };
+    for (const f of d.flights || []) {
+      push(byHex, f.hex, f);
+      push(byCs, f.cs, f);
+      if (f.num !== f.cs) push(byCs, f.num, f);
+    }
+    state.board = { byHex, byCs };
+    scheduleList();
+  } catch {}
+}
+function boardRoute(p) {
+  const ac = p.ac || {};
+  const b = state.board;
+  let c = (ac.flight && b.byCs.get(ac.flight)) || (ac.hex && b.byHex.get(ac.hex));
+  if (!c || !c.length) return null;
+  let f = c[0];
+  if (c.length > 1) {
+    // same aircraft or number both arriving and leaving: pick by what it's doing
+    const rate = ac.baro_rate ?? ac.geom_rate ?? 0;
+    const want = p.mover || p.landedHere || (!p.onGround && rate < -200) ? "arr" : !p.onGround && rate > 200 ? "dep" : null;
+    f = (want && c.find((x) => x.dir === want)) || c.find((x) => x.dir === "dep" && !/departed/i.test(x.status || "")) || c[0];
+  }
+  const other = { icao_code: f.ap.icao, iata_code: f.ap.iata, municipality: f.ap.name, latitude: f.ap.lat, longitude: f.ap.lon };
+  return { board: true, label: f.label, airline: { name: f.airline }, origin: f.dir === "arr" ? other : MUMBAI, destination: f.dir === "arr" ? MUMBAI : other };
+}
+
 function routeFor(p) {
   const ac = p.ac || {};
+  const fromBoard = boardRoute(p);
+  if (fromBoard) return fromBoard;
   const r = state.routes.get(ac.flight);
   if (!r || !r.origin || !r.destination) return null;
   const o = r.origin.icao_code, d = r.destination.icao_code;
@@ -266,7 +302,7 @@ function renderCard() {
     else if (k === "dep") { from = here; to = unk; }
   }
   $("#c-flight").textContent = ac.flight ? prettyFlight(ac.flight) : ac.r || "Mystery aircraft";
-  $("#c-airline").textContent = state.routes.get(ac.flight)?.airline?.name || al?.name || (isHeli(ac) ? "Helicopter" : ac.r ? `Registration ${ac.r}` : "Private or unlisted");
+  $("#c-airline").textContent = route?.airline?.name || state.routes.get(ac.flight)?.airline?.name || al?.name || (isHeli(ac) ? "Helicopter" : ac.r ? `Registration ${ac.r}` : "Private or unlisted");
   $("#card").style.setProperty("--c", p.color);
   const rt = $("#c-route");
   if (from && to) {
@@ -645,6 +681,8 @@ async function boot() {
   requestAnimationFrame(frame);
   VIEWS.overview();
   poll();
+  loadBoard();
+  setInterval(loadBoard, 30 * 60 * 1000);
 }
 boot().catch((e) => {
   console.error(e);
