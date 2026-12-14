@@ -236,17 +236,18 @@ function paintFuselage(liv, t, yr, cosA, frame, x) {
 // d = distance back from the nose tip in fuselage diameters, h = height above
 // the body axis in radii.
 // --------------------------------------------------------------------------
-function glassField(d, h, zr, s) {
+function glassField(d, h, zr, s, crown) {
   const cl = (v) => Math.max(0, Math.min(1, v));
   if (s.flatEngine) d /= 1.12; // 737 family: longer, flatter nose
-  const sill = 0.22 + 0.13 * cl((d - 0.34) / 0.5);               // bottom edge dips toward the nose
-  const top = 0.74 - 0.08 * cl((d - 0.5) / 0.4);              // top edge
-  const front = 0.3 + 0.2 * cl((h - 0.22) / 0.5);             // raked windscreen
-  const rear = 0.95 - 0.13 * cl((h - 0.36) / 0.3);             // raked rear edge
   const post1 = 0.58 + 0.16 * (h - 0.4);                       // windscreen | side window
   const post2 = 0.78 + 0.08 * (h - 0.4);                       // side window | side window
+  const sill = 0.17 + 0.17 * cl((d - 0.34) / 0.5);             // bottom edge dips toward the nose
+  // the windscreen panes meet at the centre post; the side windows sit lower
+  const top = d < post1 ? Math.min(0.76, crown + 1) : Math.min(0.6, crown - 0.13);
+  const front = 0.3 + 0.14 * cl((h - 0.17) / 0.45);            // raked windscreen
+  const rear = 0.95 - 0.1 * cl((h - 0.34) / 0.26);             // raked rear edge
   return Math.min(
-    Math.abs(zr) - 0.045,                                      // centre post
+    Math.abs(zr) - 0.05,                                      // centre post
     h - sill, top - h, d - front, rear - d,
     Math.abs(d - post1) - 0.02, Math.abs(d - post2) - 0.018,
   );
@@ -280,7 +281,7 @@ function cockpitGeometry(s, f) {
       const k = 1.012;
       const y = r.cy + (ca >= 0 ? r.rTop : r.rBot) * ca;
       row.push([x, r.cy + (y - r.cy) * k + 0.003 * D, r.rz * sa * k]);
-      frow.push(glassField((f.L / 2 - x) / D, y / f.R, (r.rz * sa) / f.R, s));
+      frow.push(glassField((f.L / 2 - x) / D, y / f.R, (r.rz * sa) / f.R, s, (r.cy + r.rTop) / f.R));
     }
     P.push(row); F.push(frow);
   }
