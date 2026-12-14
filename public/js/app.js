@@ -232,7 +232,7 @@ const MUMBAI = { icao_code: "VABB", iata_code: "BOM", municipality: "Mumbai", la
 state.board = { byHex: new Map(), byCs: new Map() };
 async function loadBoard() {
   try {
-    const r = await fetch("/api/routes");
+    const r = await fetch("/api/routes?v=2");
     const d = await r.json();
     const byHex = new Map(), byCs = new Map();
     const push = (m, k, f) => { if (!k) return; if (!m.has(k)) m.set(k, []); m.get(k).push(f); };

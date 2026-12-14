@@ -36,11 +36,12 @@ function slim(list, dir) {
 export async function getRoutes() {
   if (memo && Date.now() - memo.t < SIX_HOURS * 1000) return memo.body;
   if (!KEY) return { flights: [], note: "no key" };
-  const qs = "offsetMinutes=-180&durationMinutes=720&withLeg=false&direction=Both&withCancelled=false&withCodeshared=false&withCargo=true&withPrivate=false&withLocation=false";
+  const qs = "offsetMinutes=-180&durationMinutes=720&withLeg=true&direction=Both&withCancelled=false&withCodeshared=false&withCargo=true&withPrivate=false&withLocation=false";
   const r = await fetch(`https://${HOST}/flights/airports/icao/VABB?${qs}`, { headers: { "X-RapidAPI-Key": KEY, "X-RapidAPI-Host": HOST } });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const d = await r.json();
   const body = { t: Date.now(), flights: [...slim(d.arrivals, "arr"), ...slim(d.departures, "dep")] };
+  if (!body.flights.length) throw new Error("empty board");
   memo = { t: Date.now(), body };
   return body;
 }
