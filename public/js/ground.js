@@ -4,9 +4,8 @@
 // World coordinates: x = east, z = south (-north), y = up (metres).
 import * as THREE from "three";
 
-// Terminal guess by airline. Gate allocations at BOM aren't in any free data feed,
-// so this is a plausible assumption, not the real schedule.
-const T1_AIRLINES = new Set(["AKJ", "SEJ"]);
+// Gate allocations at BOM aren't in any free data feed, so arrivals simply head
+// for a free gate near where they leave the runway.
 
 const W = (x, north) => new THREE.Vector2(x, -north); // (x, z)
 
@@ -183,9 +182,7 @@ export class Airport {
   }
 
   pickGate(airlineCode, near, span) {
-    const want = airlineCode && T1_AIRLINES.has(airlineCode) ? "T1" : "T2";
-    const free = this.gates.filter((g) => !g.busy);
-    const pool = free.filter((g) => g.term === want).length ? free.filter((g) => g.term === want) : free;
+    const pool = this.gates.filter((g) => !g.busy);
     if (!pool.length) return null;
     // a little randomness so not every flight heads to the same pier
     pool.sort((a, b) => a.door.distanceTo(near) - b.door.distanceTo(near));
@@ -230,7 +227,8 @@ export class Airport {
     // rollout to an exit 1.2 – 2.6 km down the runway (shorter for small aircraft)
     const minRoll = plane.span < 30 ? 700 : 1300;
     const exits = e.exits.filter((x) => x.along > 380 + minRoll && x.along < e.len - 200);
-    const gate = this.pickGate(plane.airline, e.thr, plane.span);
+    const firstExit = exits[0] ? this.nodes[exits[0].node] : e.thr;
+    const gate = this.pickGate(plane.airline, firstExit, plane.span);
     let taxi = null, exitUsed = null;
     for (const ex of exits.slice(0, 6)) {
       if (!gate) break;

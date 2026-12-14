@@ -226,10 +226,76 @@ function paintFuselage(liv, t, yr, cosA, frame, x) {
   for (const ch of liv.cheat || []) {
     if (yr >= ch.y0 && yr <= ch.y1 && t >= (ch.t0 ?? 0.08) && t <= (ch.t1 ?? 0.96)) c = ch.c;
   }
-  // radome and cockpit windows
-  const noseU = (x - frame.xNose) / frame.noseLen;
-  if (noseU > 0.36 && noseU < 0.56 && cosA > 0.42 && cosA < 0.78) c = "#1f252b";
   return c;
+}
+
+// --------------------------------------------------------------------------
+// Cockpit glazing: a thin dark shell laid over the nose, cut into panes the
+// way a real airliner's windscreen is (two front panes with a centre post,
+// then two side windows that wrap round, with a sill that dips at the front).
+// d = distance back from the nose tip in fuselage diameters, h = height above
+// the body axis in radii.
+// --------------------------------------------------------------------------
+function glassField(d, h, zr, s) {
+  const cl = (v) => Math.max(0, Math.min(1, v));
+  if (s.flatEngine) d /= 1.12; // 737 family: longer, flatter nose
+  const sill = 0.22 + 0.13 * cl((d - 0.34) / 0.5);               // bottom edge dips toward the nose
+  const top = 0.74 - 0.08 * cl((d - 0.5) / 0.4);              // top edge
+  const front = 0.3 + 0.2 * cl((h - 0.22) / 0.5);             // raked windscreen
+  const rear = 0.95 - 0.13 * cl((h - 0.36) / 0.3);             // raked rear edge
+  const post1 = 0.58 + 0.16 * (h - 0.4);                       // windscreen | side window
+  const post2 = 0.78 + 0.08 * (h - 0.4);                       // side window | side window
+  return Math.min(
+    Math.abs(zr) - 0.045,                                      // centre post
+    h - sill, top - h, d - front, rear - d,
+    Math.abs(d - post1) - 0.02, Math.abs(d - post2) - 0.018,
+  );
+}
+
+// keep the part of a triangle where the field is positive (linear clip)
+function clipTri(P, F, out) {
+  const poly = [];
+  for (let i = 0; i < 3; i++) {
+    const j = (i + 1) % 3, a = P[i], b = P[j], fa = F[i], fb = F[j];
+    if (fa >= 0) poly.push(a);
+    if ((fa >= 0) !== (fb >= 0)) {
+      const t = fa / (fa - fb);
+      poly.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+    }
+  }
+  for (let i = 1; i + 1 < poly.length; i++) out.push(...poly[0], ...poly[i], ...poly[i + 1]);
+}
+
+function cockpitGeometry(s, f) {
+  const D = f.R * 2;
+  const NX = 48, NA = 96;
+  const xa = f.L / 2 - D * 1.15;
+  const xs = [];
+  for (let i = 0; i <= NX; i++) xs.push(Math.min(f.L / 2 - 0.02, xa + ((f.L / 2 - xa) * i) / NX));
+  const P = [], F = [];
+  for (const x of xs) {
+    const r = f.at(x), row = [], frow = [];
+    for (let j = 0; j <= NA; j++) {
+      const a = (j / NA) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      const k = 1.012;
+      const y = r.cy + (ca >= 0 ? r.rTop : r.rBot) * ca;
+      row.push([x, r.cy + (y - r.cy) * k + 0.003 * D, r.rz * sa * k]);
+      frow.push(glassField((f.L / 2 - x) / D, y / f.R, (r.rz * sa) / f.R, s));
+    }
+    P.push(row); F.push(frow);
+  }
+  const pos = [];
+  for (let i = 0; i < NX; i++) for (let j = 0; j < NA; j++) {
+    const a = P[i][j], b = P[i][j + 1], c = P[i + 1][j], e = P[i + 1][j + 1];
+    const fa = F[i][j], fb = F[i][j + 1], fc = F[i + 1][j], fe = F[i + 1][j + 1];
+    if (Math.max(fa, fb, fc, fe) < 0) continue;
+    clipTri([a, b, c], [fa, fb, fc], pos);
+    clipTri([b, e, c], [fb, fe, fc], pos);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
 }
 
 function buildFuselage(s, liv) {
@@ -701,7 +767,9 @@ function template(spec, liv, typeKey) {
     // titles & windows along the body
     const x0 = f.xTail + f.L * 0.02, x1 = f.xNose - f.L * 0.02;
     const nameLen = Math.min((x1 - x0) * 0.55, f.R * 2 * (liv.name || "").length * 0.33 + 2);
-    const nx1 = f.xNose - f.L * 0.06, nx0 = nx1 - nameLen;
+    let nx1 = f.xNose - f.L * 0.06;
+    if (spec.hump && spec.hump !== 1) nx1 = Math.min(nx1, f.L / 2 - f.L * spec.hump - f.L * 0.015); // keep titles off the 747 upper deck
+    const nx0 = nx1 - nameLen;
     const strips = [];
     if (liv.name) for (const side of [1, -1]) {
       const g = bodyStrip(f, nx0, nx1, 0.42, 1.12, side, 0.012);
@@ -714,7 +782,9 @@ function template(spec, liv, typeKey) {
       g.translate(0, lift, 0);
       winStrips.push({ geo: g, len: f.xNose - f.noseLen * 0.15 - (x0 + f.L * 0.02) });
     }
-    t = { body, fin: fin.geo, gear, strips, winStrips, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
+    const cockpit = cockpitGeometry(spec, f);
+    cockpit.translate(0, lift, 0);
+    t = { body, fin: fin.geo, gear, strips, winStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
   }
   cache.set(key, t);
   return t;
@@ -747,6 +817,10 @@ export function buildAircraft(ac, airline) {
   for (const s of t.strips) {
     const m = material(`title${s.side}${lk}`, () => new THREE.MeshLambertMaterial({ map: titleTexture(liv, s.side < 0), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     group.add(new THREE.Mesh(s.geo, m));
+  }
+  if (t.cockpit) {
+    const glass = material("cockpitGlass", () => new THREE.MeshPhongMaterial({ color: 0x1b242d, specular: 0x55687a, shininess: 60, polygonOffset: true, polygonOffsetFactor: -3 }));
+    group.add(new THREE.Mesh(t.cockpit, glass));
   }
   if (!winTex) winTex = windowTexture();
   for (const s of t.winStrips) {

@@ -122,7 +122,7 @@ function updateLabels() {
   for (const [hex, el] of labelEls) if (!fleet.planes.has(hex)) { el.remove(); labelEls.delete(hex); }
   for (const p of fleet.planes.values()) {
     const el = labelFor(p.hex);
-    const show = state.labels || p.hex === state.selected;
+    const show = p.shown !== false && (state.labels || p.hex === state.selected);
     v3.copy(p.pos);
     v3.y += ((p.height || 12) + 3) * p.group.scale.y;
     v3.project(camera);
@@ -249,7 +249,7 @@ function renderCard() {
 function statusLine(p, route) {
   if (p.mover) {
     const rw = p.plan?.runway ? `runway ${p.plan.runway}` : "the runway";
-    const term = p.plan?.gate ? `a ${p.plan.gate.term} gate` : "the apron";
+    const term = p.plan?.gate ? "the gate" : "the apron";
     return {
       approach: `Transponder's gone quiet, so we're estimating: lining up for ${rw}`,
       rollout: `Touched down on ${rw} (estimated)`,
@@ -341,17 +341,17 @@ function scheduleList() {
 function renderList() {
   const ul = $("#list");
   const items = [];
-  for (const p of fleet.planes.values()) {
+  for (const p of visiblePlanes()) {
     const k = classify(p);
     if (k !== state.tab) continue;
     items.push(p);
   }
   items.sort((a, b) => (state.tab === "dep" ? kmFromBom(a) - kmFromBom(b) : kmFromBom(a) - kmFromBom(b)));
-  $("#count-arr").textContent = [...fleet.planes.values()].filter((p) => classify(p) === "arr").length;
-  $("#count-dep").textContent = [...fleet.planes.values()].filter((p) => classify(p) === "dep").length;
-  $("#count-ground").textContent = [...fleet.planes.values()].filter((p) => classify(p) === "ground").length;
+  $("#count-arr").textContent = visiblePlanes().filter((p) => classify(p) === "arr").length;
+  $("#count-dep").textContent = visiblePlanes().filter((p) => classify(p) === "dep").length;
+  $("#count-ground").textContent = visiblePlanes().filter((p) => classify(p) === "ground").length;
   if (!items.length) {
-    const msg = { arr: "Nobody on the way in right now. The sky is having a quiet moment.", dep: "No departures climbing out right now. We wave them off at 5,000 ft.", ground: "Nothing on the ground is broadcasting right now." }[state.tab];
+    const msg = { arr: "Nobody within 10 km of landing right now. The sky is having a quiet moment.", dep: "No departures climbing out right now. We wave them off at 5,000 ft.", ground: "Nothing on the ground is broadcasting right now." }[state.tab];
     ul.innerHTML = `<li class="empty">${state.lastOk ? msg : "Looking for planes…"}</li>`;
     return;
   }
@@ -381,6 +381,30 @@ document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("cli
   renderList();
 }));
 
+// ---------------- how far out we track ----------------
+// Arrivals (and anything just passing by) appear once they're within 10 km of a
+// runway; once shown they stay until 20 km so circling planes don't flicker.
+const SHOW_KM = 10, KEEP_KM = 20;
+function kmToRunway(p) {
+  const ends = fleet.airport ? fleet.airport.ends : [];
+  let d = Infinity;
+  for (const e of ends) d = Math.min(d, Math.hypot(p.pos.x - e.thr.x, p.pos.z - e.thr.y));
+  return (isFinite(d) ? d : Math.hypot(p.pos.x, p.pos.z)) / 1000;
+}
+function inRange(p) {
+  if (p.onGround || (p.mover && p.mover.phase !== "approach")) return true;
+  if (classify(p) === "dep") return true; // departures leave at 5,000 ft instead
+  return kmToRunway(p) < (p.shown ? KEEP_KM : SHOW_KM);
+}
+function applyRange() {
+  for (const p of fleet.planes.values()) {
+    const v = inRange(p);
+    if (v !== p.shown) p.setShown(v);
+    if (!v && state.selected === p.hex) closeCard();
+  }
+}
+const visiblePlanes = () => [...fleet.planes.values()].filter((p) => p.shown !== false);
+
 // ---------------- waving off departures ----------------
 // Once a flight leaving Mumbai climbs through 5,000 ft we stop tracking it.
 const WAVE_OFF_FT = 5000;
@@ -403,7 +427,7 @@ function pruneDepartures() {
 
 // open on whichever list has something in it, until the visitor picks a tab
 function autoTab() {
-  const n = (k) => [...fleet.planes.values()].filter((p) => classify(p) === k).length;
+  const n = (k) => visiblePlanes().filter((p) => classify(p) === k).length;
   const pick = n("arr") ? "arr" : n("dep") ? "dep" : n("ground") ? "ground" : "arr";
   if (pick !== state.tab) {
     state.tab = pick;
@@ -423,7 +447,8 @@ async function poll() {
     state.lastOk = Date.now();
     fleet.update(d.ac, Date.now(), (ac) => state.gone.has(goneKey(ac)));
     pruneDepartures();
-    const airborne = [...fleet.planes.values()].filter((p) => !p.onGround).length;
+    applyRange();
+    const airborne = visiblePlanes().filter((p) => !p.onGround).length;
     pill.className = "live";
     pill.innerHTML = `<i></i>Live · ${airborne} in the air`;
     for (const a of d.ac) lookupRoute(a.flight);
@@ -474,7 +499,7 @@ document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("clic
   VIEWS[b.dataset.view]();
 }));
 $("#btn-show").addEventListener("click", () => {
-  const all = [...fleet.planes.values()];
+  const all = visiblePlanes();
   const score = (p) => {
     const k = classify(p);
     const km = kmFromBom(p);

@@ -205,6 +205,14 @@ class Plane {
     }
   }
 
+  // Hidden planes keep being tracked (so they appear smoothly) but aren't drawn.
+  setShown(v) {
+    if (v && this.shown === false) { this.trailPts = []; this.trailGeo.setDrawRange(0, 0); }
+    this.shown = v;
+    this.group.visible = v;
+    this.trail.visible = v;
+  }
+
   dispose() {
     this.scene.remove(this.group);
     this.scene.remove(this.trail);
@@ -277,6 +285,6 @@ export class Fleet {
   }
 
   hitTargets() {
-    return [...this.planes.values()].map((p) => p.hit);
+    return [...this.planes.values()].filter((p) => p.shown !== false).map((p) => p.hit);
   }
 }
