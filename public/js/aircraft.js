@@ -31,14 +31,14 @@ export const TYPE_SPECS = {
   A21N: { ...NB, L: 44.5 }, A321: { ...NB, L: 44.5, tip: "fence" },
   B737: { ...B737, L: 33.6 }, B738: B737, B739: { ...B737, L: 42.1 },
   B37M: { ...B737, L: 35.6, tip: "scimitar" }, B38M: { ...B737, tip: "scimitar", engR: 1.1, engL: 4.6 }, B39M: { ...B737, L: 42.2, tip: "scimitar", engR: 1.1 },
-  B752: { ...NB, L: 47.3, D: 3.76, span: 38.05, sweep: 25, engR: 1.2, engL: 5.2, tip: "blended", nose: 1.4 },
-  B763: { ...WB, L: 54.9, D: 5.03, span: 47.6, engR: 1.5, tip: "blended", nose: 1.35 },
+  B752: { ...NB, L: 47.3, D: 3.76, span: 38.05, sweep: 25, engR: 1.2, engL: 5.2, tip: "blended", nose: 1.4, gearAxles: 2 },
+  B763: { ...WB, L: 54.9, D: 5.03, span: 47.6, engR: 1.5, tip: "blended", nose: 1.35, gearAxles: 2 },
   A306: { ...WB, L: 54.1, D: 5.64, span: 44.84, sweep: 28, tip: "fence" },
   A332: { ...WB, gearAxles: 2 }, A333: { ...WB, L: 63.7, gearAxles: 2 }, A339: { ...WB, L: 63.7, span: 64, engR: 1.75, engL: 7, gearAxles: 2 }, A343: { ...WB, L: 63.6, eng: 4, engR: 1.2, engZ: 0.32, engZ2: 0.6, tip: "winglet", gearAxles: 2 },
-  A359: A35, A35K: { ...A35, L: 73.8 },
-  B788: B78, B789: { ...B78, L: 62.8 }, B78X: { ...B78, L: 68.3 },
-  B772: { ...B77, L: 63.7, span: 60.9, engR: 1.75, gearAxles: 3 }, B77L: { ...B77, L: 63.7, gearAxles: 3 }, B77W: { ...B77, gearAxles: 3 }, B779: { ...B77, L: 76.7, span: 71.8, tip: "none", gearAxles: 3 },
-  B744: { ...QUAD, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }] }, B748: { ...QUAD, L: 76.3, span: 68.4, tip: "raked", engR: 1.4, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }] }, A388: { ...A380, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }] },
+  A359: { ...A35, gearAxles: 3 }, A35K: { ...A35, L: 73.8, gearAxles: 3 },
+  B788: { ...B78, gearAxles: 2 }, B789: { ...B78, L: 62.8, gearAxles: 2 }, B78X: { ...B78, L: 68.3, gearAxles: 3 },
+  B772: { ...B77, L: 63.7, span: 60.9, engR: 1.75, gearAxles: 3 }, B77L: { ...B77, L: 63.7, gearAxles: 3 }, B77W: { ...B77, gearAxles: 3 }, B779: { ...B77, L: 76.7, span: 71.8, tip: "raked", gearAxles: 3 },
+  B744: { ...QUAD, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }] }, B748: { ...QUAD, L: 76.3, span: 68.4, tip: "raked", engR: 1.4, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }] }, A388: { ...A380, gearUnits: [{ z: 0.045, x: 0, axles: 3 }, { z: 0.145, x: 0, axles: 2 }] },
   AT72: TPROP, AT75: { ...TPROP, propBlades: 4 }, AT76: TPROP, AT45: { ...TPROP, L: 22.7, span: 24.6, propBlades: 4 }, AT46: { ...TPROP, L: 22.7, span: 24.6, propBlades: 4 },
   DH8D: { ...TPROP, L: 32.8, D: 2.7, span: 28.4, engL: 6.2, prop: 2.05, nose: 1.4, propBlades: 6, windowPitch: 0.72 },
   E190: RJ, E195: { ...RJ, L: 38.7 }, E75L: { ...RJ, L: 31.7, span: 26 }, E75S: { ...RJ, L: 31.7, span: 26 }, E290: { ...RJ, L: 36.2, span: 33.7, tip: "raked" },
@@ -76,9 +76,9 @@ export function specFor(ac) {
 const W = "#fdfdfb";
 export const LIVERIES = {
   IGO: { top: W, belly: "#1d2b80", bellyLine: -0.42, sweep: [0.3, 0.9], fin: { style: "dots", c: ["#1d2b80", "#ffffff"] }, engine: "#1d2b80", winglet: "#1d2b80", name: "IndiGo", nameColor: "#1d2b80", font: "600" },
-  AIC: { top: W, belly: "#8b1838", bellyLine: -0.68, cheat: [{ c: "#c9a14a", y0: -0.47, y1: -0.405 }], fin: { style: "window", c: ["#b8173c", "#d5ad55", "#52213e"] }, engine: "#bd1738", winglet: "#8b1838", name: "AIR INDIA", nameColor: "#b8173c", font: "700" },
+  AIC: { top: W, belly: "#8b1838", bellyLine: -0.68, cheat: [{ c: "#c9a14a", y0: -0.47, y1: -0.405 }], fin: { style: "airindia", c: ["#b8173c", "#d5ad55", "#52213e"] }, engine: "#bd1738", winglet: "#8b1838", name: "AIR INDIA", nameColor: "#b8173c", font: "700" },
   AXB: { top: W, belly: "#e85d24", bellyLine: -0.5, sweep: [0.25, 0.8], fin: { style: "diag", c: ["#e85d24", "#14a3a5", "#ffffff"] }, engine: "#14a3a5", winglet: "#e85d24", name: "Air India Express", nameColor: "#e85d24", font: "700" },
-  AKJ: { top: W, belly: W, fin: { style: "sun", c: ["#ff6b35", "#ffb38f", "#6b2c91"] }, engine: "#ff6b35", winglet: "#ff6b35", name: "akasa air", nameColor: "#6b2c91", font: "600" },
+  AKJ: { top: W, belly: W, fin: { style: "akasa", c: ["#552064", "#f36b35", "#ffffff"] }, engine: "#f36b35", winglet: "#552064", name: "akasa air", nameColor: "#552064", font: "600" },
   SEJ: { top: W, belly: "#d71920", bellyLine: -0.4, sweep: [0.28, 1.2], fin: { style: "diag", c: ["#d71920", "#f7a823", "#d71920"] }, engine: "#d71920", winglet: "#d71920", name: "SpiceJet", nameColor: "#d71920", font: "700 italic" },
   VTI: { top: W, belly: "#5b2c6f", bellyLine: -0.5, cheat: [{ c: "#b8975a", y0: -0.52, y1: -0.47 }], fin: { style: "bands", c: ["#5b2c6f", "#5b2c6f", "#b8975a", "#5b2c6f"] }, engine: "#5b2c6f", winglet: "#5b2c6f", name: "VISTARA", nameColor: "#5b2c6f", font: "500" },
   LLR: { top: W, belly: W, cheat: [{ c: "#e8792b", y0: -0.25, y1: -0.15 }], fin: { style: "diag", c: ["#2d5fa8", "#e8792b", "#ffffff"] }, engine: W, name: "Alliance Air", nameColor: "#2d5fa8", font: "700" },
@@ -639,6 +639,40 @@ function drawFin(liv) {
         g.fillStyle = i % 2 ? c[1] : c[0];
         g.beginPath(); g.arc(S * 0.75, S * 1.0, i * 34, Math.PI, 0); g.fill();
       }
+      break;
+    }
+    case "akasa": {
+      g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
+      // Sun disc and tapered rays, biased toward the leading edge like the fin mark.
+      g.fillStyle = c[1];
+      g.beginPath(); g.arc(S * 0.68, S * 0.52, S * 0.19, 0, Math.PI * 2); g.fill();
+      for (let i = 0; i < 13; i++) {
+        const a = -Math.PI * 0.88 + (i / 12) * Math.PI * 1.25;
+        const r0 = S * 0.23, r1 = S * 0.49;
+        g.beginPath();
+        g.moveTo(S * 0.68 + Math.cos(a - 0.035) * r0, S * 0.52 + Math.sin(a - 0.035) * r0);
+        g.lineTo(S * 0.68 + Math.cos(a) * r1, S * 0.52 + Math.sin(a) * r1);
+        g.lineTo(S * 0.68 + Math.cos(a + 0.035) * r0, S * 0.52 + Math.sin(a + 0.035) * r0);
+        g.closePath(); g.fill();
+      }
+      g.strokeStyle = c[2]; g.lineWidth = 7;
+      g.beginPath(); g.moveTo(S * 0.1, S * 0.83); g.quadraticCurveTo(S * 0.48, S * 0.75, S * 0.9, S * 0.9); g.stroke();
+      break;
+    }
+    case "airindia": {
+      g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
+      // Repeating gold architectural/fan arcs over the aubergine-red base.
+      g.strokeStyle = c[1]; g.lineWidth = 6;
+      for (let row = 0; row < 4; row++) {
+        const y = S * (0.22 + row * 0.2);
+        for (let col = 0; col < 4; col++) {
+          const x = S * (0.1 + col * 0.27) + (row % 2) * 10;
+          g.beginPath(); g.arc(x, y, S * 0.14, Math.PI, Math.PI * 2); g.stroke();
+          g.beginPath(); g.arc(x, y, S * 0.09, Math.PI, Math.PI * 2); g.stroke();
+        }
+      }
+      g.fillStyle = c[2];
+      g.beginPath(); g.moveTo(S * 0.02, S); g.lineTo(S * 0.38, S * 0.64); g.lineTo(S * 0.5, S); g.fill();
       break;
     }
     case "window": {
