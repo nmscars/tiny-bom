@@ -270,9 +270,8 @@ export class Fleet {
     if (!ap || this.planes.has(ac.hex)) return false;
     const al = airlineFor(ac.flight);
     const term = ap.terminalFor(al ? al.code : null, ac.intl);
-    let free = ap.gates.filter((g) => !g.busy && g.term === term);
-    if (!free.length) free = ap.gates.filter((g) => !g.busy && g.term !== "GA");
-    if (!free.length) return false;
+    const free = ap.gates.filter((g) => !g.busy && g.term === term);
+    if (!free.length) return false; // terminal full: leave it off rather than park it at the wrong one
     const gate = free[Math.floor(Math.random() * free.length)];
     gate.busy = ac.hex;
     const stand = gate.door.clone().addScaledVector(gate.out, 38 * 0.32);

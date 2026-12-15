@@ -192,8 +192,12 @@ export class Airport {
   pickGate(airlineCode, near, span, intl) {
     const term = this.terminalFor(airlineCode, intl);
     let pool = this.gates.filter((g) => !g.busy && g.term === term);
-    if (!pool.length) pool = this.gates.filter((g) => !g.busy && g.term !== "GA");
-    if (!pool.length) pool = this.gates.filter((g) => !g.busy);
+    // terminal full: a live plane takes the spot of one we only placed from the schedule
+    if (!pool.length && this.evict) {
+      const g = this.gates.find((x) => x.term === term && x.busy && this.evict(x.busy));
+      if (g) { g.busy = null; pool = [g]; }
+    }
+    if (!pool.length && term === "T2") pool = this.gates.filter((g) => !g.busy && g.term !== "T1");
     if (!pool.length) return null;
     // a little randomness so not every flight heads to the same pier
     pool.sort((a, b) => a.door.distanceTo(near) - b.door.distanceTo(near));

@@ -852,6 +852,14 @@ async function boot() {
   const { group, info } = buildScene(data, renderer);
   scene.add(group);
   fleet.airport = new Airport(data);
+  // a parked plane placed from the schedule can make room for a live arrival
+  fleet.airport.evict = (hex) => {
+    const q = fleet.planes.get(hex);
+    if (!q || !q.scheduled || q.departing) return false;
+    fleet.remove(hex);
+    if (state.selected === hex) closeCard();
+    return true;
+  };
   fleet.isArrival = (p) => classify(p) === "arr";
   fleet.isOverflight = (p) => classify(p) === "other";
   fleet.onDeparted = (p) => {
