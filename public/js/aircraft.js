@@ -34,7 +34,7 @@ export const TYPE_SPECS = {
   B752: { ...NB, L: 47.3, D: 3.76, span: 38.05, sweep: 25, engR: 1.2, engL: 5.2, tip: "blended", nose: 1.4, gearAxles: 2 },
   B763: { ...WB, L: 54.9, D: 5.03, span: 47.6, engR: 1.5, tip: "blended", nose: 1.35, gearAxles: 2 },
   A306: { ...WB, L: 54.1, D: 5.64, span: 44.84, sweep: 28, tip: "fence" },
-  A332: { ...WB, gearAxles: 2 }, A333: { ...WB, L: 63.7, gearAxles: 2 }, A339: { ...WB, L: 63.7, span: 64, engR: 1.75, engL: 7, gearAxles: 2 }, A343: { ...WB, L: 63.6, eng: 4, engR: 1.2, engZ: 0.32, engZ2: 0.6, tip: "winglet", gearAxles: 2 },
+  A332: { ...WB, gearAxles: 2 }, A333: { ...WB, L: 63.7, gearAxles: 2 }, A339: { ...WB, L: 63.7, span: 64, engR: 1.75, engL: 7, gearAxles: 2 }, A343: { ...WB, L: 63.6, eng: 4, engR: 1.2, engZ: 0.32, engZ2: 0.6, tip: "winglet", gearAxles: 2 }, A346: { ...WB, L: 75.36, D: 5.64, span: 63.45, eng: 4, engR: 1.4, engL: 6, engZ: 0.32, engZ2: 0.6, tip: "winglet", finH: 0.18, gearAxles: 3 },
   A359: { ...A35, gearAxles: 3 }, A35K: { ...A35, L: 73.8, gearAxles: 3 },
   B788: { ...B78, gearAxles: 2 }, B789: { ...B78, L: 62.8, gearAxles: 2 }, B78X: { ...B78, L: 68.3, gearAxles: 3 },
   B772: { ...B77, L: 63.7, span: 60.9, engR: 1.75, gearAxles: 3 }, B77L: { ...B77, L: 63.7, gearAxles: 3 }, B77W: { ...B77, gearAxles: 3 }, B779: { ...B77, L: 76.7, span: 71.8, tip: "raked", gearAxles: 3 },
