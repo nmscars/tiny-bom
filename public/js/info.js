@@ -23,6 +23,7 @@ export const AIRLINES = {
   SVA: { name: "Saudia", color: "#0f6b3b" },
   FAD: { name: "flynas", color: "#0b8fb3" },
   KNE: { name: "flynas", color: "#0b8fb3" },
+  AFL: { name: "Aeroflot", color: "#0b3d91" },
   SIA: { name: "Singapore Airlines", color: "#1d3c78" },
   THA: { name: "Thai Airways", color: "#5a2a82" },
   MAS: { name: "Malaysia Airlines", color: "#00338d" },

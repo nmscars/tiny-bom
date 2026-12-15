@@ -136,7 +136,7 @@ function updateLabels() {
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     el.style.zIndex = String(100000 - Math.round(dist / 10));
     const ac = p.ac || {};
-    const name = ac.flight ? prettyFlight(ac.flight) : ac.r || ac.hex;
+    const name = ac.flight ? flightLabel(p) : ac.r || ac.hex;
     const txt = `${name}<small>${altText(p)}</small>`;
     if (el._txt !== txt) { el.innerHTML = txt; el._txt = txt; }
     el.classList.toggle("sel", p.hex === state.selected);
@@ -261,10 +261,71 @@ function boardRoute(p) {
   return { board: true, label: f.label, airline: { name: f.airline }, origin: f.dir === "arr" ? other : MUMBAI, destination: f.dir === "arr" ? MUMBAI : other };
 }
 
+// Flightradar24 answers for planes the board doesn't cover (via /api/fr24)
+state.fr24 = window.__fr24 = new Map(); // call-sign -> answer (or null while waiting / not found)
+let fr24Busy = false;
+const fr24Queue = [];
+function wantFr24(p) {
+  const cs = p.ac?.flight;
+  if (!cs || state.fr24.has(cs) || boardRoute(p)) return;
+  // only planes that matter here: on the ground, or low and close
+  const km = kmFromBom(p), alt = altFt(p.ac || {});
+  if (!(p.onGround || p.mover || (km < 30 && alt < 15000))) return;
+  state.fr24.set(cs, null);
+  fr24Queue.push(cs);
+  pumpFr24();
+}
+function pumpFr24() {
+  if (fr24Busy || !fr24Queue.length) return;
+  fr24Busy = true;
+  const cs = fr24Queue.shift();
+  fetch(`/api/fr24?cs=${encodeURIComponent(cs)}`)
+    .then((r) => r.json())
+    .then((d) => {
+      if (!d.found) return;
+      state.fr24.set(cs, d);
+      for (const p of fleet.planes.values()) if (p.ac?.flight === cs) { p.fr24 = d; p.applyLivery(p.ac); }
+      scheduleList();
+    })
+    .catch(() => {})
+    .finally(() => { fr24Busy = false; setTimeout(pumpFr24, 300); });
+}
+// the printed flight number, e.g. "AI 2618", even when the radio call-sign is "AIC3AM"
+function flightLabel(p) {
+  const ac = p.ac || {};
+  if (!ac.flight) return null;
+  const d = state.fr24.get(ac.flight);
+  if (d?.flight) return d.flight.replace(/^([A-Z0-9]{2})(\d+[A-Z]?)$/, "$1 $2");
+  const b = boardRoute(p);
+  if (b?.label) return b.label;
+  return prettyFlight(ac.flight);
+}
+const TWO_WORD = /^(New|Port|Kuala|Abu|Hong|Sao|São|San|Los|Ras|Al|Ho|Sharm|Addis|Dar|Kota|Bandar|Phnom|Siem|Cape)\s/;
+function cityOf(ap) {
+  if (!ap) return null;
+  if (ap.icao === "VABB") return "Mumbai";
+  for (const list of state.board.byCs.values()) for (const f of list) if (f.ap?.icao === ap.icao && f.ap.name) return f.ap.name;
+  const n = (ap.name || "").trim();
+  if (!n) return ap.iata || ap.icao;
+  const w = n.split(/\s+/);
+  return TWO_WORD.test(n) ? w.slice(0, 2).join(" ") : w[0];
+}
+function fr24Route(p) {
+  const d = p.ac?.flight && state.fr24.get(p.ac.flight);
+  if (!d || !d.orig || !d.dest) return null;
+  if (p.fr24 !== d) { p.fr24 = d; p.applyLivery(p.ac); }
+  const al = airlineFor(p.ac.flight);
+  const ap = (a) => ({ icao_code: a.icao, iata_code: a.iata, municipality: cityOf(a) });
+  return { fr24: true, airline: { name: al?.name || null }, origin: ap(d.orig), destination: ap(d.dest) };
+}
+
 function routeFor(p) {
   const ac = p.ac || {};
   const fromBoard = boardRoute(p);
   if (fromBoard) return fromBoard;
+  const fromFr24 = fr24Route(p);
+  if (fromFr24) return fromFr24;
+  wantFr24(p);
   const r = state.routes.get(ac.flight);
   if (!r || !r.origin || !r.destination) return null;
   const o = r.origin.icao_code, d = r.destination.icao_code;
@@ -301,7 +362,7 @@ function renderCard() {
     if (k === "arr" || (k === "ground" && p.landedHere) || p.mover) { from = unk; to = here; }
     else if (k === "dep") { from = here; to = unk; }
   }
-  $("#c-flight").textContent = ac.flight ? prettyFlight(ac.flight) : ac.r || "Mystery aircraft";
+  $("#c-flight").textContent = ac.flight ? flightLabel(p) : ac.r || "Mystery aircraft";
   $("#c-airline").textContent = route?.airline?.name || state.routes.get(ac.flight)?.airline?.name || al?.name || (isHeli(ac) ? "Helicopter" : ac.r ? `Registration ${ac.r}` : "Private or unlisted");
   $("#card").style.setProperty("--c", p.color);
   const rt = $("#c-route");
@@ -445,7 +506,7 @@ function renderList() {
     const where = other ? `${state.tab === "arr" ? "from" : "to"} ${other.city}` : (al?.name || typeName(ac.t));
     return `<li><button data-hex="${p.hex}" class="${p.hex === state.selected ? "sel" : ""}" style="--c:${p.color}">
       <span class="dot"></span>
-      <span class="f">${ac.flight ? prettyFlight(ac.flight) : ac.r || ac.hex}</span>
+      <span class="f">${ac.flight ? flightLabel(p) : ac.r || ac.hex}</span>
       <span class="w">${where}</span>
       <span class="a">${p.onGround ? altText(p) : `${kmFromBom(p).toFixed(0)} km`}</span></button></li>`;
   }).join("");
@@ -507,7 +568,7 @@ function pruneDepartures() {
     state.gone.add(goneKey(ac));
     if (state.selected === p.hex) {
       closeCard();
-      toast(`${ac.flight ? prettyFlight(ac.flight) : "That plane"} has climbed past 5,000 ft. Off it goes. Bon voyage! ✈`);
+      toast(`${ac.flight ? flightLabel(p) : "That plane"} has climbed past 5,000 ft. Off it goes. Bon voyage! ✈`);
     }
     fleet.remove(p.hex);
   }
