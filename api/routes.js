@@ -10,6 +10,23 @@ const HOST = "aerodatabox.p.rapidapi.com";
 const SIX_HOURS = 6 * 3600;
 let memo = null; // { t, body } while this server instance stays warm
 
+// The board sometimes files an airline under the wrong company when two share an
+// IATA code (Akasa "QP" shows up as "Starlight Airline", Star Air "S5" as "Shuttle America").
+// For carriers that fly from Mumbai, trust the IATA code.
+const FIX_AIRLINE = {
+  QP: { icao: "AKJ", name: "Akasa Air" },
+  S5: { icao: "SDG", name: "Star Air" },
+  "6E": { icao: "IGO", name: "IndiGo" },
+  AI: { icao: "AIC", name: "Air India" },
+  IX: { icao: "AXB", name: "Air India Express" },
+  SG: { icao: "SEJ", name: "SpiceJet" },
+  "9I": { icao: "LLR", name: "Alliance Air" },
+  IC: { icao: "FLG", name: "fly91" },
+};
+function icaoOf(a) {
+  return FIX_AIRLINE[a?.iata]?.icao || a?.icao || null;
+}
+
 function slimAirport(a) {
   if (!a) return null;
   return { icao: a.icao || null, iata: a.iata || null, name: a.name || null, lat: a.location?.lat ?? null, lon: a.location?.lon ?? null };
@@ -27,9 +44,9 @@ function slim(list, dir) {
       hex: (f.aircraft?.modeS || "").toLowerCase() || null,
       reg: f.aircraft?.reg || null,
       cs: f.callSign || null,
-      num: f.airline?.icao && digits ? f.airline.icao + digits : null,
+      num: icaoOf(f.airline) && digits ? icaoOf(f.airline) + digits : null,
       label: f.number || null,
-      airline: f.airline?.name || null,
+      airline: FIX_AIRLINE[f.airline?.iata]?.name || f.airline?.name || null,
       ap: slimAirport(other),
       status: f.status || null,
       time,

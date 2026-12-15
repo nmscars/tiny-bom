@@ -268,7 +268,10 @@ export class Fleet {
   addParked(ac) {
     const ap = this.airport;
     if (!ap || this.planes.has(ac.hex)) return false;
-    const free = ap.gates.filter((g) => !g.busy);
+    const al = airlineFor(ac.flight);
+    const term = ap.terminalFor(al ? al.code : null, ac.intl);
+    let free = ap.gates.filter((g) => !g.busy && g.term === term);
+    if (!free.length) free = ap.gates.filter((g) => !g.busy && g.term !== "GA");
     if (!free.length) return false;
     const gate = free[Math.floor(Math.random() * free.length)];
     gate.busy = ac.hex;
@@ -303,6 +306,7 @@ export class Fleet {
     const arrival = this.isArrival ? this.isArrival(p) : false;
     const rate = ac.baro_rate ?? ac.geom_rate ?? 0;
     let plan = null;
+    p.intl = this.isIntl ? this.isIntl(p) : false; // picks the terminal
     if (!p.onGround) {
       // without a known route, only finish the landing if it is really lined up with a runway
       const lined = ap.matchRunway(new THREE.Vector2(p.pos.x, p.pos.z), p.trackDeg || 0);

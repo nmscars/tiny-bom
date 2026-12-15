@@ -41,6 +41,8 @@ function closestOnPoly(p, flat) {
   return best;
 }
 
+const T1_AIRLINES = new Set(["IGO", "AKJ"]);
+
 export class Airport {
   constructor(data) {
     // ---- runways: each physical runway gives two landing directions
@@ -181,8 +183,17 @@ export class Airport {
     return bi;
   }
 
-  pickGate(airlineCode, near, span) {
-    const pool = this.gates.filter((g) => !g.busy);
+  // Terminal 1 is used only by IndiGo and Akasa (domestic). Everyone else, and their
+  // international flights, use Terminal 2. Nothing on screen names the terminal.
+  terminalFor(airlineCode, intl) {
+    return T1_AIRLINES.has(airlineCode) && !intl ? "T1" : "T2";
+  }
+
+  pickGate(airlineCode, near, span, intl) {
+    const term = this.terminalFor(airlineCode, intl);
+    let pool = this.gates.filter((g) => !g.busy && g.term === term);
+    if (!pool.length) pool = this.gates.filter((g) => !g.busy && g.term !== "GA");
+    if (!pool.length) pool = this.gates.filter((g) => !g.busy);
     if (!pool.length) return null;
     // a little randomness so not every flight heads to the same pier
     pool.sort((a, b) => a.door.distanceTo(near) - b.door.distanceTo(near));
@@ -229,7 +240,7 @@ export class Airport {
     const minRoll = plane.span < 30 ? 700 : 1300;
     const exits = e.exits.filter((x) => x.along > 380 + minRoll && x.along < e.len - 200);
     const firstExit = exits[0] ? this.nodes[exits[0].node] : e.thr;
-    const gate = this.pickGate(plane.airline, firstExit, plane.span);
+    const gate = this.pickGate(plane.airline, firstExit, plane.span, plane.intl);
     let taxi = null, exitUsed = null;
     for (const ex of exits.slice(0, 6)) {
       if (!gate) break;
@@ -254,7 +265,7 @@ export class Airport {
     const p2 = new THREE.Vector2(pos.x, pos.z);
     const start = this.nearestNode(p2);
     if (start < 0 || this.nodes[start].distanceTo(p2) > 400) return null;
-    const gate = this.pickGate(plane.airline, p2, plane.span);
+    const gate = this.pickGate(plane.airline, p2, plane.span, plane.intl);
     if (!gate) return null;
     const r = this.route(start, gate.access);
     if (!r) return null;

@@ -1,6 +1,42 @@
 // Airline colours (by ICAO callsign prefix) and friendly aircraft type names.
 
 export const AIRLINES = {
+  RXI: { name: "Riyadh Air", color: "#4a2a6f" },
+  HVN: { name: "Vietnam Airlines", color: "#006885" },
+  VJC: { name: "VietJet", color: "#e31b23" },
+  TVJ: { name: "Thai Vietjet", color: "#e31b23" },
+  MXD: { name: "Batik Air Malaysia", color: "#b0131e" },
+  BTK: { name: "Batik Air", color: "#b0131e" },
+  AHY: { name: "Azerbaijan Airlines", color: "#00b5e2" },
+  PAL: { name: "Philippine Airlines", color: "#0038a8" },
+  OMS: { name: "SalamAir", color: "#5b2d82" },
+  ADY: { name: "Air Arabia Abu Dhabi", color: "#e2001a" },
+  TGW: { name: "Scoot", color: "#d4b000" },
+  AXM: { name: "AirAsia", color: "#e3000f" },
+  XAX: { name: "AirAsia X", color: "#e3000f" },
+  AIQ: { name: "Thai AirAsia", color: "#e3000f" },
+  TLM: { name: "Thai Lion Air", color: "#d5172a" },
+  MAU: { name: "Air Mauritius", color: "#c8102e" },
+  SEY: { name: "Air Seychelles", color: "#003f87" },
+  UZB: { name: "Uzbekistan Airways", color: "#0099b5" },
+  DRK: { name: "Drukair", color: "#e8641c" },
+  BTN: { name: "Bhutan Airlines", color: "#e86f1c" },
+  ELY: { name: "El Al", color: "#0a3a8c" },
+  IYE: { name: "Yemenia", color: "#0b4ea2" },
+  GIA: { name: "Garuda Indonesia", color: "#00586b" },
+  RBA: { name: "Royal Brunei", color: "#b08a20" },
+  LOT: { name: "LOT Polish Airlines", color: "#0b2d6b" },
+  ITY: { name: "ITA Airways", color: "#0a4fa3" },
+  IBE: { name: "Iberia", color: "#d7192d" },
+  SAS: { name: "SAS", color: "#000f61" },
+  KZR: { name: "Air Astana", color: "#7a2132" },
+  MGL: { name: "MIAT Mongolian", color: "#0066b3" },
+  SQC: { name: "Singapore Airlines Cargo", color: "#1d3c78" },
+  GTI: { name: "Atlas Air", color: "#1b3e8a" },
+  CKS: { name: "Kalitta Air", color: "#c8102e" },
+  CKK: { name: "China Cargo Airlines", color: "#0b4ea2" },
+  MPH: { name: "Martinair Cargo", color: "#0b4ea2" },
+  ICV: { name: "Cargolux Italia", color: "#00a3e0" },
   IGO: { name: "IndiGo", color: "#1f2d86" },
   AIC: { name: "Air India", color: "#d1232a" },
   AXB: { name: "Air India Express", color: "#e2541b" },
@@ -21,7 +57,7 @@ export const AIRLINES = {
   GFA: { name: "Gulf Air", color: "#b8945a" },
   KAC: { name: "Kuwait Airways", color: "#0d5aa7" },
   SVA: { name: "Saudia", color: "#0f6b3b" },
-  FAD: { name: "flynas", color: "#0b8fb3" },
+  FAD: { name: "flyadeal", color: "#4b2c6e" },
   KNE: { name: "flynas", color: "#0b8fb3" },
   AFL: { name: "Aeroflot", color: "#0b3d91" },
   SIA: { name: "Singapore Airlines", color: "#1d3c78" },
@@ -119,7 +155,7 @@ export function airlineFor(callsign) {
 }
 
 // Turn ICAO callsign (IGO6045) into IATA-style (6E 6045) when we know it, purely cosmetic.
-const IATA = { IGO: "6E", AIC: "AI", AXB: "IX", AKJ: "QP", SEJ: "SG", VTI: "UK", UAE: "EK", ETD: "EY", QTR: "QR", FDB: "FZ", ABY: "G9", OMA: "WY", GFA: "GF", KAC: "KU", SVA: "SV", SIA: "SQ", THA: "TG", MAS: "MH", CPA: "CX", BAW: "BA", VIR: "VS", DLH: "LH", AFR: "AF", KLM: "KL", SWR: "LX", UAL: "UA", ALK: "UL", ETH: "ET", KQA: "KQ", THY: "TK", LLR: "9I", SDG: "S5", JZR: "J9", FAD: "XY", KNE: "XY", AAL: "AA", DAL: "DL", ACA: "AC", QFA: "QF", MSR: "MS", RJA: "RJ", BBC: "BG", UBG: "BS" };
+const IATA = { IGO: "6E", AIC: "AI", AXB: "IX", AKJ: "QP", SEJ: "SG", VTI: "UK", UAE: "EK", ETD: "EY", QTR: "QR", FDB: "FZ", ABY: "G9", OMA: "WY", GFA: "GF", KAC: "KU", SVA: "SV", SIA: "SQ", THA: "TG", MAS: "MH", CPA: "CX", BAW: "BA", VIR: "VS", DLH: "LH", AFR: "AF", KLM: "KL", SWR: "LX", UAL: "UA", ALK: "UL", ETH: "ET", KQA: "KQ", THY: "TK", LLR: "9I", SDG: "S5", JZR: "J9", FAD: "F3", KNE: "XY", AAL: "AA", DAL: "DL", ACA: "AC", QFA: "QF", MSR: "MS", RJA: "RJ", BBC: "BG", UBG: "BS" , RXI: "RX", HVN: "VN", VJC: "VJ", TVJ: "VZ", MXD: "OD", AHY: "J2", PAL: "PR", OMS: "OV", ADY: "3L", TGW: "TR", AXM: "AK", XAX: "D7", AIQ: "FD", TLM: "SL", MAU: "MK", SEY: "HM", UZB: "HY", DRK: "KB", BTN: "B3", ELY: "LY", IYE: "IY", GIA: "GA", KZR: "KC", FLG: "IC", AFL: "SU", JAL: "JL", ANA: "NH", KAL: "KE"};
 export function prettyFlight(callsign) {
   if (!callsign) return "";
   const m = callsign.toUpperCase().match(/^([A-Z]{3})(\d[0-9A-Z]*)$/);

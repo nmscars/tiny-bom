@@ -238,7 +238,7 @@ const MUMBAI = { icao_code: "VABB", iata_code: "BOM", municipality: "Mumbai", la
 state.board = { byHex: new Map(), byCs: new Map() };
 async function loadBoard() {
   try {
-    const r = await fetch("/api/routes?v=3");
+    const r = await fetch("/api/routes?v=4");
     const d = await r.json();
     const byHex = new Map(), byCs = new Map();
     const push = (m, k, f) => { if (!k) return; if (!m.has(k)) m.set(k, []); m.get(k).push(f); };
@@ -300,7 +300,7 @@ function syncScheduled() {
   for (const [key, { f }] of want) {
     if (fleet.planes.has(key) || n >= 60) continue;
     const t = boardType(f.model);
-    const ac = { hex: key, flight: f.cs || f.num || undefined, r: f.reg || undefined, t, category: t ? undefined : "A3", alt_baro: "ground", gs: 0 };
+    const ac = { hex: key, flight: f.cs || f.num || undefined, r: f.reg || undefined, t, category: t ? undefined : "A3", alt_baro: "ground", gs: 0, intl: isForeign(f.ap?.icao) };
     if (fleet.addParked(ac)) {
       const p = fleet.planes.get(key);
       p.board = f;
@@ -405,6 +405,17 @@ function fr24Route(p) {
   const ap = (a) => ({ icao_code: a.icao, iata_code: a.iata, municipality: cityOf(a) });
   return { fr24: true, airline: { name: al?.name || null }, origin: ap(d.orig), destination: ap(d.dest) };
 }
+
+// India's airports all have ICAO codes starting VA, VE, VI or VO
+function isForeign(icao) { return !!icao && !/^V[AEIO]/.test(icao); }
+
+// international flights use Terminal 2, even for IndiGo
+fleet.isIntl = (p) => {
+  const r = routeFor(p);
+  if (!r) return false;
+  const other = r.origin?.icao_code === "VABB" ? r.destination : r.origin;
+  return isForeign(other?.icao_code);
+};
 
 function routeFor(p) {
   const ac = p.ac || {};
