@@ -19,6 +19,9 @@ function slim(list, dir) {
   return (list || []).map((f) => {
     const other = dir === "arr" ? f.departure?.airport : f.arrival?.airport;
     const digits = (f.number || "").replace(/^\S+\s*/, "");
+    const here = dir === "arr" ? f.arrival : f.departure; // the Mumbai end of the flight
+    const ts = here?.runwayTime?.utc || here?.revisedTime?.utc || here?.scheduledTime?.utc;
+    const time = ts ? Date.parse(ts.replace(" ", "T")) || null : null;
     return {
       dir,
       hex: (f.aircraft?.modeS || "").toLowerCase() || null,
@@ -29,6 +32,8 @@ function slim(list, dir) {
       airline: f.airline?.name || null,
       ap: slimAirport(other),
       status: f.status || null,
+      time,
+      model: f.aircraft?.model || null,
     };
   }).filter((f) => f.ap && (f.hex || f.cs || f.num));
 }

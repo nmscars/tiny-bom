@@ -150,7 +150,7 @@ class Plane {
   }
 
   tick(now, dt, camera, labelsOn) {
-    if (!this.fix) return;
+    if (!this.fix && !this.scheduled) return;
     if (!this.mover && !this.noEstimate && now - this.fix.t > STALE_MS) this.fleet.tryEstimate(this);
     if (this.mover) {
       this.mover.step(dt * (window.__timeScale || 1));
@@ -250,6 +250,7 @@ export class Fleet {
     }
     const now = performance.now();
     for (const [hex, p] of this.planes) {
+      if (p.scheduled) continue; // parked from the airport board: app.js decides when it goes
       const parkedLong = p.parkedAt && Date.now() - p.parkedAt > PARKED_KEEP_MS;
       const estimating = p.mover && !p.parkedAt;
       // quiet in the air and not landing here (overflight, helicopter): let it go after 30 s
@@ -260,6 +261,34 @@ export class Fleet {
         this.planes.delete(hex);
       }
     }
+  }
+
+  // A plane the airport board says has landed and not left yet, though no receiver
+  // hears it (transponders are usually off at the gate): park it at a free gate.
+  addParked(ac) {
+    const ap = this.airport;
+    if (!ap || this.planes.has(ac.hex)) return false;
+    const free = ap.gates.filter((g) => !g.busy);
+    if (!free.length) return false;
+    const gate = free[Math.floor(Math.random() * free.length)];
+    gate.busy = ac.hex;
+    const stand = gate.door.clone().addScaledVector(gate.out, 38 * 0.32);
+    const lineUp = gate.door.clone().addScaledVector(gate.out, 38 * 0.32 + 45);
+    const plan = { pts: [{ x: lineUp.x, y: 0, z: lineUp.y, v: 1 }, { x: stand.x, y: 0, z: stand.y, v: 0, park: true }], runway: null, gate };
+    const m = new Mover(plan);
+    m.s = m.total; m.done = true; m.speed = 0;
+    const p = new Plane(ac, this.scene, this);
+    p.scheduled = true;
+    p.ac = ac;
+    p.onGround = true;
+    p.startEstimate(m);
+    p.plan = plan;
+    m.position(p.pos);
+    p.trackDeg = m.track();
+    p.heading = p.targetHeading();
+    p.first = false;
+    this.planes.set(ac.hex, p);
+    return true;
   }
 
   // Decide whether a quiet aircraft is landing / taxiing in, and plan it.

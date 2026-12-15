@@ -147,6 +147,7 @@ function updateLabels() {
 
 function altText(p) {
   const ac = p.ac || {};
+  if (p.scheduled) return "at gate · sched.";
   if (p.mover) return { approach: "landing · est.", rollout: "landing · est.", taxi: "taxiing · est.", parked: "at gate · est." }[p.mover.phase];
   if (p.onGround) return (ac.gs ?? 0) > 3 ? "taxiing" : "parked";
   const ft = typeof ac.alt_baro === "number" ? ac.alt_baro : ac.alt_geom;
@@ -232,7 +233,7 @@ const MUMBAI = { icao_code: "VABB", iata_code: "BOM", municipality: "Mumbai", la
 state.board = { byHex: new Map(), byCs: new Map() };
 async function loadBoard() {
   try {
-    const r = await fetch("/api/routes?v=2");
+    const r = await fetch("/api/routes?v=3");
     const d = await r.json();
     const byHex = new Map(), byCs = new Map();
     const push = (m, k, f) => { if (!k) return; if (!m.has(k)) m.set(k, []); m.get(k).push(f); };
@@ -242,9 +243,57 @@ async function loadBoard() {
       if (f.num !== f.cs) push(byCs, f.num, f);
     }
     state.board = { byHex, byCs };
+    state.boardList = d.flights || [];
+    syncScheduled();
     scheduleList();
   } catch {}
 }
+// ---- planes the board says have landed and are still at the gate ----
+// Most aircraft switch their transponders off once parked, so receivers stop hearing them.
+const BOARD_TYPES = [
+  [/A320\s*NEO|A320N/i, "A20N"], [/A321\s*NEO|A321N/i, "A21N"], [/A320/i, "A320"], [/A321/i, "A321"], [/A319/i, "A319"],
+  [/737 MAX 8|737-8 MAX|737 MAX/i, "B38M"], [/737/i, "B738"], [/777-300ER|777-300/i, "B77W"], [/777-200/i, "B772"], [/777/i, "B77W"],
+  [/787-10/i, "B78X"], [/787-8/i, "B788"], [/787/i, "B789"], [/A350-1000/i, "A35K"], [/A350/i, "A359"], [/A380/i, "A388"],
+  [/A330-200/i, "A332"], [/A330/i, "A333"], [/A340/i, "A346"], [/747-8/i, "B748"], [/747/i, "B744"], [/Embraer 17|E17/i, "E75L"],
+  [/Embraer 19|E19/i, "E190"], [/ATR 72|ATR72/i, "AT76"], [/Q400|Dash 8/i, "DH8D"],
+];
+const boardType = (model) => (BOARD_TYPES.find(([re]) => re.test(model || "")) || [])[1];
+function syncScheduled() {
+  const ap = fleet.airport;
+  if (!ap) return;
+  const now = Date.now();
+  const list = state.boardList || [];
+  const deps = list.filter((f) => f.dir === "dep");
+  const live = [...fleet.planes.values()].filter((p) => !p.scheduled);
+  const want = new Map();
+  for (const f of list) {
+    if (f.dir !== "arr" || !f.time) continue;
+    const age = now - f.time;
+    if (age < 5 * 60e3 || age > 3 * 3600e3) continue; // landed 5 min to 3 h ago
+    const d = (f.reg || f.hex) && deps.find((x) => (f.reg && x.reg === f.reg) || (f.hex && x.hex === f.hex));
+    // still here? until its next departure if we know the aircraft, else assume a ~75 min turnaround
+    if (d && d.time ? d.time < now : age > 75 * 60e3) continue;
+    const cs = f.cs || f.num;
+    if (live.some((p) => (f.hex && p.hex === f.hex) || (cs && (p.ac?.flight === f.cs || p.ac?.flight === f.num)))) continue;
+    want.set("sched-" + (f.reg || f.hex || f.label || cs), f);
+  }
+  for (const [hex, p] of fleet.planes) if (p.scheduled && !want.has(hex)) { ap.release(hex); fleet.remove(hex); if (state.selected === hex) closeCard(); }
+  let n = [...fleet.planes.values()].filter((p) => p.scheduled).length;
+  for (const [key, f] of want) {
+    if (fleet.planes.has(key) || n >= 60) continue;
+    const t = boardType(f.model);
+    const ac = { hex: key, flight: f.cs || f.num || undefined, r: f.reg || undefined, t, category: t ? undefined : "A3", alt_baro: "ground", gs: 0 };
+    if (fleet.addParked(ac)) {
+      const p = fleet.planes.get(key);
+      p.board = f;
+      p.setShown?.(true);
+      n++;
+    }
+  }
+  scheduleList();
+}
+setInterval(syncScheduled, 60 * 1000);
+
 function boardRoute(p) {
   const ac = p.ac || {};
   const b = state.board;
@@ -389,6 +438,10 @@ function renderCard() {
 }
 
 function statusLine(p, route) {
+  if (p.scheduled) {
+    const t = p.board?.time ? new Date(p.board.time).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : null;
+    return `At the gate. The airport's board says it landed${t ? ` at ${t}` : ""}. Its transponder is off, so the gate is our guess.`;
+  }
   if (p.mover) {
     const rw = p.plan?.runway ? `runway ${p.plan.runway}` : "the runway";
     const term = p.plan?.gate ? "the gate" : "the apron";
@@ -501,9 +554,10 @@ function renderList() {
   ul.innerHTML = items.map((p) => {
     const ac = p.ac || {};
     const r = routeFor(p);
-    const other = state.tab === "arr" ? place(r?.origin) : place(r?.destination);
+    const inbound = state.tab === "arr" || r?.destination?.icao_code === "VABB";
+    const other = inbound ? place(r?.origin) : place(r?.destination);
     const al = airlineFor(ac.flight);
-    const where = other ? `${state.tab === "arr" ? "from" : "to"} ${other.city}` : (al?.name || typeName(ac.t));
+    const where = other ? `${inbound ? "from" : "to"} ${other.city}` : (al?.name || typeName(ac.t));
     return `<li><button data-hex="${p.hex}" class="${p.hex === state.selected ? "sel" : ""}" style="--c:${p.color}">
       <span class="dot"></span>
       <span class="f">${ac.flight ? flightLabel(p) : ac.r || ac.hex}</span>
