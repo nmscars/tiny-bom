@@ -276,15 +276,38 @@ export class Airport {
     const lat = Math.abs(rel.x * e.dir.y - rel.y * e.dir.x);
     pts.push({ x: pos.x, y: pos.y, z: pos.z, v: vApp });
     const fwd = new THREE.Vector2(Math.sin((trackDeg * Math.PI) / 180), -Math.cos((trackDeg * Math.PI) / 180));
-    if (lat > 150 || along > -1500) {
-      // not yet lined up: keep flying a moment, then join a 4 km final
-      const lead = p2.clone().addScaledVector(fwd, Math.min(1800, Math.max(600, speed * 12)));
-      const fin = e.thr.clone().addScaledVector(e.dir, -Math.max(3500, Math.min(7000, Math.abs(along) * 0.5)));
-      pts.push({ x: lead.x, z: lead.y, v: vApp });
+    const dh = Math.abs(((trackDeg - e.hdg + 540) % 360) - 180);
+    if (along > -300) return null; // already over the runway or past it: nothing sensible to draw
+    if (dh > 120) return null; // heading away from this runway (downwind): don't fake the circuit
+    if (lat < 450 && dh < 35) {
+      // on final (or near enough): carry straight on to the threshold
+    } else if (along < -2500) {
+      // not yet lined up: carry on briefly, then join the final approach at a point that is
+      // always ahead of the plane, never behind it
+      const finAlong = Math.max(along * 0.55, -9000);
+      const fin = e.thr.clone().addScaledVector(e.dir, Math.min(finAlong, -1800));
+      if (dh > 30) {
+        const lead = p2.clone().addScaledVector(fwd, Math.min(900, Math.max(400, speed * 6)));
+        if (lead.clone().sub(e.thr).dot(e.dir) < finAlong) pts.push({ x: lead.x, z: lead.y, v: vApp });
+      }
       pts.push({ x: fin.x, z: fin.y, v: vApp });
+    } else {
+      return null; // close in but well off the centreline: we can't honestly guess its path
     }
     pts.push({ x: e.thr.x, z: e.thr.y, v: vTd + 4, ground: false });
     pts.push({ x: td.x, z: td.y, y: 0, v: vTd, touchdown: true });
+    // A real approach never doubles back: no leg may turn more than ~100 degrees from the
+    // one before (starting from the plane's own heading). If ours would, don't draw it.
+    {
+      const hd = (a, b) => (Math.atan2(b.x - a.x, -(b.z - a.z)) * 180) / Math.PI;
+      const diff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+      let prev = trackDeg;
+      for (let i = 1; i < pts.length; i++) {
+        const h = hd(pts[i - 1], pts[i]);
+        if (diff(h, prev) > 100) return null;
+        prev = h;
+      }
+    }
     // altitude: steady descent to the threshold (15 m) then touchdown
     let total = 0;
     for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);

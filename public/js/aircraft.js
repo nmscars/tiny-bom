@@ -115,7 +115,7 @@ export const LIVERIES = {
   KQA: { top: W, belly: W, cheat: [{ c: "#b5121b", y0: -0.3, y1: -0.15 }], fin: { style: "solid", c: ["#b5121b"] }, engine: W, name: "Kenya Airways", nameColor: "#b5121b", font: "700" },
   MSR: { top: W, belly: W, fin: { style: "solid", c: ["#00265d"] }, engine: W, name: "EGYPTAIR", nameColor: "#00265d", font: "700" },
   RJA: { top: W, belly: "#2b2b2b", bellyLine: -0.55, fin: { style: "solid", c: ["#2b2b2b"] }, engine: "#2b2b2b", name: "ROYAL JORDANIAN", nameColor: "#2b2b2b", font: "500" },
-  JZR: { top: W, belly: W, fin: { style: "diag", c: ["#0b3d91", "#ffc72c", "#ffffff"] }, engine: "#ffc72c", name: "Jazeera", nameColor: "#0b3d91", font: "700" },
+  JZR: { top: W, belly: W, rear: { t: 0.24, slant: 0.05, c: ["#1aa7e0", "#47bfee", "#0d6fc4", "#1c4fa8", "#7fd3f5"] }, fin: { style: "mosaic", c: ["#1aa7e0", "#47bfee", "#0d6fc4", "#1c4fa8", "#7fd3f5"] }, engine: "#1a8fd6", winglet: "#47bfee", name: "Jazeera", nameColor: "#1a8fd6", font: "700" },
   UBG: { top: W, belly: "#1f5aa6", bellyLine: -0.5, fin: { style: "diag", c: ["#1f5aa6", "#e2231a", "#ffffff"] }, engine: W, name: "US-BANGLA", nameColor: "#1f5aa6", font: "700" },
   BBC: { top: W, belly: W, cheat: [{ c: "#00704a", y0: -0.3, y1: -0.15 }], fin: { style: "solid", c: ["#d4202a"] }, engine: W, name: "BIMAN", nameColor: "#00704a", font: "700" },
   QFA: { top: W, belly: W, fin: { style: "solid", c: ["#e0001b"] }, engine: W, name: "QANTAS", nameColor: "#111111", font: "700" },
@@ -283,6 +283,15 @@ function paintFuselage(liv, t, yr, cosA, frame, x) {
   let line = liv.bellyLine ?? -2;
   if (liv.sweep && t < liv.sweep[0]) line += ((liv.sweep[0] - t) / liv.sweep[0]) * liv.sweep[1];
   if (yr < line) c = liv.belly;
+  if (liv.rear) {
+    // patchwork across the rear fuselage, its front edge slanting back towards the bottom
+    const edge = liv.rear.t + (liv.rear.slant || 0) * yr;
+    if (t < edge) {
+      const i = Math.floor(t * 40), j = Math.floor((yr + 2) * 3);
+      const h = Math.abs(Math.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1;
+      c = liv.rear.c[Math.floor(h * liv.rear.c.length)];
+    }
+  }
   for (const ch of liv.cheat || []) {
     if (yr >= ch.y0 && yr <= ch.y1 && t >= (ch.t0 ?? 0.08) && t <= (ch.t1 ?? 0.96)) c = ch.c;
   }
@@ -735,6 +744,15 @@ function drawFin(liv) {
     case "stroke": {
       g.strokeStyle = c[1]; g.lineWidth = 16; g.lineCap = "round";
       g.beginPath(); g.moveTo(S * 0.2, S * 0.75); g.quadraticCurveTo(S * 0.55, S * 0.2, S * 0.9, S * 0.35); g.stroke();
+      break;
+    }
+    case "mosaic": {
+      // overlapping triangles in several shades (Jazeera's tail)
+      for (let k = 0; k < 26; k++) {
+        g.fillStyle = c[Math.floor(r() * c.length)];
+        const x = r() * S, y = r() * S, w = 40 + r() * 90;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y + (r() - 0.5) * w); g.lineTo(x + (r() - 0.5) * w, y + w); g.fill();
+      }
       break;
     }
     case "tricolor": {
