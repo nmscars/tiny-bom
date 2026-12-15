@@ -337,12 +337,22 @@ function boardRoute(p) {
   const b = state.board;
   let c = (ac.flight && b.byCs.get(ac.flight)) || (ac.hex && b.byHex.get(ac.hex));
   if (!c || !c.length) return null;
-  let f = c[0];
-  if (c.length > 1) {
-    // same aircraft or number both arriving and leaving: pick by what it's doing
-    const rate = ac.baro_rate ?? ac.geom_rate ?? 0;
-    const want = p.mover || p.landedHere || (!p.onGround && rate < -200) ? "arr" : !p.onGround && rate > 200 ? "dep" : null;
-    f = (want && c.find((x) => x.dir === want)) || c.find((x) => x.dir === "dep" && !/departed/i.test(x.status || "")) || c[0];
+  // What is the plane actually doing? The board lists an aircraft's flight in and its
+  // next flight out, so a landing plane can match only its next departure (and vice
+  // versa). Never show a route that contradicts what the plane is doing.
+  const rate = ac.baro_rate ?? ac.geom_rate ?? 0;
+  const alt = typeof ac.alt_baro === "number" ? ac.alt_baro : null;
+  const km = kmFromBom(p);
+  const landing = (p.mover && !p.departing) || p.landedHere ||
+    (!p.onGround && ((km < 60 && rate < -200) || (km < 15 && alt != null && alt < 4000 && rate <= 200)));
+  const leaving = (p.mover && p.departing) || (!p.onGround && km < 60 && rate > 200);
+  const want = landing ? "arr" : leaving ? "dep" : null;
+  let f;
+  if (want) {
+    f = c.find((x) => x.dir === want);
+    if (!f) return null; // only the other leg is on the board: don't guess
+  } else {
+    f = c.find((x) => x.dir === "dep" && !/departed/i.test(x.status || "")) || c[0];
   }
   const other = { icao_code: f.ap.icao, iata_code: f.ap.iata, municipality: f.ap.name, latitude: f.ap.lat, longitude: f.ap.lon };
   return { board: true, label: f.label, airline: { name: f.airline }, origin: f.dir === "arr" ? other : MUMBAI, destination: f.dir === "arr" ? MUMBAI : other };
