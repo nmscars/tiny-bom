@@ -196,6 +196,7 @@ export class Airport {
     const p2 = new THREE.Vector2(pos.x, pos.z);
     const e = this.matchRunway(p2, trackDeg) || this.anyRunway(p2, trackDeg);
     if (!e) return null;
+    this.lastLanding = e.name; // departures use the same direction (into the wind)
     const pts = [];
     const vApp = THREE.MathUtils.clamp(speed, 60, 95);
     const vTd = 68;
@@ -263,6 +264,41 @@ export class Airport {
     return { pts, runway: null, gate };
   }
 
+  // Departure from a gate: push back, taxi to the runway in use, take off and climb out.
+  planTaxiOut(gate, runwayName) {
+    const e = this.ends.find((x) => x.name === runwayName) || this.ends.find((x) => x.name === "27") || this.ends[0];
+    const entry = [...e.exits].sort((a, b) => a.along - b.along)[0];
+    if (!e || !entry) return null;
+    const r = this.route(gate.access, entry.node);
+    if (!r) return null;
+    const stand = gate.door.clone().addScaledVector(gate.out, 38 * 0.32);
+    const back = gate.door.clone().addScaledVector(gate.out, 38 * 0.32 + 55);
+    const pts = [
+      { x: stand.x, y: 0, z: stand.y, v: 1.5 },
+      { x: back.x, y: 0, z: back.y, v: 1, rev: true }, // pushback: moving tail-first
+    ];
+    const TAXI = 9, TURN = 4;
+    r.forEach((p, i) => {
+      let v = TAXI;
+      if (i > 0 && i < r.length - 1) {
+        const a = p.clone().sub(r[i - 1]).normalize(), b = r[i + 1].clone().sub(p).normalize();
+        if (a.dot(b) < 0.75) v = TURN;
+      }
+      if (i === 0) v = 3;
+      pts.push({ x: p.x, y: 0, z: p.y, v });
+    });
+    const at = (d) => e.thr.clone().addScaledVector(e.dir, d);
+    const a0 = Math.max(entry.along, 0);
+    const lineUp = at(a0 + 40), rot = at(Math.min(e.len - 400, a0 + 1700));
+    pts.push({ x: lineUp.x, y: 0, z: lineUp.y, v: 4 });
+    pts.push({ x: rot.x, y: 0, z: rot.y, v: 80, liftoff: true });
+    const c1 = at(a0 + 4200), c2 = at(a0 + 11000), c3 = at(a0 + 24000);
+    pts.push({ x: c1.x, y: 160, z: c1.y, v: 88 });
+    pts.push({ x: c2.x, y: 950, z: c2.y, v: 115 });
+    pts.push({ x: c3.x, y: 1800, z: c3.y, v: 135 });
+    return { pts, runway: e.name, gate, depart: true };
+  }
+
   appendTaxi(pts, path, gate) {
     const TAXI = 9, TURN = 4;
     for (let i = 0; i < path.length; i++) {
@@ -298,6 +334,10 @@ export class Mover {
     for (let i = 1; i < this.pts.length; i++) this.cum.push(this.cum[i - 1] + this.pts[i].distanceTo(this.pts[i - 1]));
     this.total = this.cum[this.cum.length - 1];
     this.touch = pts.findIndex((p) => p.touchdown);
+    this.rev = pts.map((p) => !!p.rev);
+    const lo = pts.findIndex((p) => p.liftoff);
+    this.liftoffS = lo >= 0 ? this.cum[lo] : Infinity;
+    this.depart = !!plan.depart;
     this.s = 0;
     this.speed = pts[0].v;
     this.done = false;
@@ -322,7 +362,7 @@ export class Mover {
       const vmax = Math.sqrt(this.v[j] * this.v[j] + 2 * 1.6 * Math.max(0, dist));
       target = Math.min(target, vmax);
     }
-    const acc = target > this.speed ? 1.2 : 2.2;
+    const acc = target > this.speed ? (target > 30 ? 2.0 : 1.2) : 2.2;
     this.speed += THREE.MathUtils.clamp(target - this.speed, -acc * dt, acc * dt);
     this.speed = Math.max(this.speed, this.s < this.total - 2 ? 1.2 : 0);
     this.s = Math.min(this.total, this.s + this.speed * dt);
@@ -340,8 +380,9 @@ export class Mover {
   track() {
     let i = this.seg();
     let a = this.pts[i - 1], b = this.pts[i];
-    if (this.done && this.pts.length > 1) { a = this.pts[this.pts.length - 2]; b = this.pts[this.pts.length - 1]; }
-    return (Math.atan2(b.x - a.x, -(b.z - a.z)) * 180) / Math.PI;
+    if (this.done && this.pts.length > 1) { i = this.pts.length - 1; a = this.pts[i - 1]; b = this.pts[i]; }
+    const deg = (Math.atan2(b.x - a.x, -(b.z - a.z)) * 180) / Math.PI;
+    return this.rev[i] ? deg + 180 : deg; // pushback: the nose points the other way
   }
 
   // climb angle for the nose attitude
@@ -353,6 +394,12 @@ export class Mover {
   }
 
   get phase() {
+    if (this.depart) {
+      if (this.s >= this.liftoffS) return "climb";
+      const i = this.seg();
+      if (this.rev[i]) return "pushback";
+      return this.v[i] >= 30 ? "takeoff" : "taxi";
+    }
     if (this.done) return "parked";
     if (this.touch >= 0 && this.s < this.cum[this.touch]) return "approach";
     const i = this.seg();

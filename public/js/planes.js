@@ -157,8 +157,8 @@ class Plane {
       this.mover.position(this.pos);
       this.trackDeg = this.mover.track();
       const ph = this.mover.phase;
-      this.onGround = ph !== "approach";
-      this.targetPitch = ph === "approach" ? this.mover.slope() : 0;
+      this.onGround = ph !== "approach" && ph !== "climb";
+      this.targetPitch = ph === "approach" || ph === "climb" ? this.mover.slope() : 0;
       if (ph === "parked" && !this.parkedAt) this.parkedAt = now;
     } else {
       const p = this.extrapolate(now);
@@ -317,6 +317,13 @@ export class Fleet {
   tick(dt, camera, labelsOn) {
     const now = Date.now();
     for (const p of this.planes.values()) p.tick(now, dt, camera, labelsOn);
+    // scheduled departures leave the model at 5,000 ft, like live ones
+    for (const [hex, p] of this.planes) {
+      if (p.scheduled && p.departing && p.mover && (p.pos.y > 1524 + 25 || p.mover.done)) {
+        if (this.onDeparted) this.onDeparted(p);
+        this.remove(hex);
+      }
+    }
   }
 
   hitTargets() {
