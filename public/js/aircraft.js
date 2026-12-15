@@ -941,6 +941,6 @@ export function buildAircraft(ac, airline) {
     group.add(rotor);
     return rotor;
   });
-  group.traverse((o) => { if (o.isMesh && o.material !== discMat && !o.material.transparent) o.castShadow = true; });
+  group.traverse((o) => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
   return { group, rotor: null, gear, props, L: t.L, span: t.span, top: t.top, heli: false };
 }
