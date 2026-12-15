@@ -280,10 +280,14 @@ function syncScheduled() {
     const d = (f.reg || f.hex) && deps.find((x) => (f.reg && x.reg === f.reg) || (f.hex && x.hex === f.hex));
     const key = "sched-" + (f.reg || f.hex || f.label || f.cs || f.num);
     if (heard(f) || heard(d)) continue; // a receiver can hear it: the live plane wins
-    // until its next departure if we know the aircraft, else assume a ~75 min turnaround
-    const outAt = d && d.time ? d.time : f.time + 75 * 60e3;
+    // It leaves at its next departure on the board. If we know which aircraft it is and
+    // the board (about 9 hours ahead) has no departure for it, it's staying put: night stop
+    // or maintenance. It never pushes back on a guess. Only when the board can't tell us
+    // which aircraft it was do we assume a typical ~75 min turnaround, and then it simply fades out.
+    const known = !!(f.reg || f.hex);
+    const outAt = d && d.time ? d.time : known ? Infinity : f.time + 75 * 60e3;
     if (now < outAt) { if (age <= 3 * 3600e3) want.set(key, { f, d }); }
-    else if (now - outAt < 10 * 60e3) leave.set(key, { f, d });
+    else if (d && now - outAt < 10 * 60e3) leave.set(key, { f, d }); // only a real, listed departure pushes back
   }
   for (const [hex, p] of fleet.planes) {
     if (!p.scheduled) continue;
@@ -292,12 +296,12 @@ function syncScheduled() {
       if (heard(p.board) || heard(p.arrival)) { fleet.remove(hex); if (state.selected === hex) closeCard(); }
       continue;
     }
-    if (want.has(hex)) continue;
+    if (want.has(hex)) { p.nextDep = want.get(hex).d || null; continue; }
     if (leave.has(hex)) { startDeparture(p, leave.get(hex).d); continue; }
     ap.release(hex); fleet.remove(hex); if (state.selected === hex) closeCard();
   }
   let n = [...fleet.planes.values()].filter((p) => p.scheduled).length;
-  for (const [key, { f }] of want) {
+  for (const [key, { f, d }] of want) {
     if (fleet.planes.has(key) || n >= 60) continue;
     const t = boardType(f.model);
     const ac = { hex: key, flight: f.cs || f.num || undefined, r: f.reg || undefined, t, category: t ? undefined : "A3", alt_baro: "ground", gs: 0, intl: isForeign(f.ap?.icao) };
@@ -305,6 +309,7 @@ function syncScheduled() {
       const p = fleet.planes.get(key);
       p.board = f;
       p.arrival = f;
+      p.nextDep = d || null;
       p.setShown?.(true);
       n++;
     }
@@ -511,7 +516,12 @@ function statusLine(p, route) {
   }
   if (p.scheduled) {
     const t = p.board?.time ? new Date(p.board.time).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : null;
-    return `At the gate. The airport's board says it landed${t ? ` at ${t}` : ""}. Its transponder is off, so the gate is our guess.`;
+    const hm = (ms) => new Date(ms).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
+    const nd = p.nextDep;
+    const next = nd && nd.time
+      ? ` Next out: ${nd.label || "its next flight"} to ${nd.ap?.name || "?"} at ${hm(nd.time)}.`
+      : p.ac?.r ? " Its next flight isn't on the board for the next few hours, so it's staying put." : "";
+    return `At the gate. The airport's board says it landed${t ? ` at ${t}` : ""}.${next} Its transponder is off, so the gate is our guess.`;
   }
   if (p.mover) {
     const rw = p.plan?.runway ? `runway ${p.plan.runway}` : "the runway";
