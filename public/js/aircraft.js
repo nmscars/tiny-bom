@@ -7,50 +7,50 @@ import { mergeGeometries } from "three/addons/BufferGeometryUtils.js";
 // --------------------------------------------------------------------------
 // Aircraft types (approximate real dimensions)
 // --------------------------------------------------------------------------
-const NB = { L: 37.6, D: 3.95, span: 35.8, sweep: 27, cr: 0.17, taper: 0.25, eng: 2, engPos: "wing", engR: 1.1, engL: 4.6, engZ: 0.34, wing: "low", tail: "conv", tip: "sharklet", finH: 0.155, nose: 1.25 };
+const NB = { L: 37.6, D: 3.95, span: 35.8, sweep: 27, cr: 0.17, taper: 0.25, eng: 2, engPos: "wing", engR: 1.1, engL: 4.6, engZ: 0.34, wing: "low", tail: "conv", tip: "sharklet", finH: 0.19, nose: 1.25 };
 const B737 = { ...NB, L: 39.5, D: 3.76, span: 35.8, sweep: 28, cr: 0.19, engR: 1.0, engL: 4.2, engZ: 0.3, tip: "blended", nose: 1.45, finH: 0.17, flatEngine: true };
-const WB = { L: 58.8, D: 5.64, span: 60.3, sweep: 31, cr: 0.17, taper: 0.22, eng: 2, engPos: "wing", engR: 1.55, engL: 6.5, engZ: 0.33, wing: "low", tail: "conv", tip: "sharklet", finH: 0.145, nose: 1.25 };
+const WB = { L: 58.8, D: 5.64, span: 60.3, sweep: 31, cr: 0.17, taper: 0.22, eng: 2, engPos: "wing", engR: 1.55, engL: 6.5, engZ: 0.33, wing: "low", tail: "conv", tip: "sharklet", finH: 0.17, nose: 1.25 };
 const B78 = { ...WB, L: 56.7, D: 5.77, span: 60.1, sweep: 32, engR: 1.6, engL: 7.0, tip: "raked", nose: 1.15 };
-const B77 = { ...WB, L: 73.9, D: 6.2, span: 64.8, sweep: 31.6, engR: 1.95, engL: 7.6, engZ: 0.31, tip: "raked", nose: 1.2 };
+const B77 = { ...WB, L: 73.9, D: 6.2, span: 64.8, sweep: 31.6, engR: 1.95, engL: 7.6, engZ: 0.31, tip: "raked", finH: 0.19, nose: 1.2 };
 const A35 = { ...WB, L: 66.8, D: 5.96, span: 64.75, sweep: 31.9, engR: 1.7, engL: 7.2, tip: "curved", nose: 1.15 };
-const QUAD = { ...WB, L: 70.7, D: 6.5, span: 64.4, sweep: 37.5, eng: 4, engR: 1.3, engL: 5.6, engZ: 0.36, engZ2: 0.64, tip: "winglet", hump: 0.38, nose: 1.15, finH: 0.14 };
-const A380 = { ...QUAD, L: 72.7, D: 7.1, span: 79.75, sweep: 33.5, engR: 1.55, engL: 6.4, engZ: 0.3, engZ2: 0.55, tip: "fence", hump: 1, nose: 1.05, finH: 0.15 };
-const TPROP = { L: 27.2, D: 2.8, span: 27.05, sweep: 3, cr: 0.085, taper: 0.55, eng: 2, engPos: "prop", engR: 0.6, engL: 5.5, engZ: 0.3, wing: "high", tail: "T", tip: "none", finH: 0.2, nose: 1.1, prop: 1.97 };
+const QUAD = { ...WB, L: 70.7, D: 6.5, span: 64.4, sweep: 37.5, eng: 4, engR: 1.3, engL: 5.6, engZ: 0.36, engZ2: 0.64, tip: "winglet", hump: 0.38, upperDeck: 0.42, nose: 1.15, finH: 0.14, windowPitch: 0.9 };
+const A380 = { ...QUAD, L: 72.7, D: 7.1, span: 79.75, sweep: 33.5, cr: 0.16, taper: 0.22, engR: 1.55, engL: 6.4, engZ: 0.3, engZ2: 0.55, tip: "fence", hump: 1, upperDeck: 0.72, nose: 1.05, finH: 0.19, windowPitch: 0.92 };
+const TPROP = { L: 27.2, D: 2.8, span: 27.05, sweep: 3, cr: 0.13, taper: 0.55, eng: 2, engPos: "prop", engR: 0.6, engL: 3.5, engZ: 0.3, wing: "high", tail: "conv", tip: "none", finH: 0.2, nose: 1.1, prop: 1.97, propBlades: 6, windowPitch: 0.68 };
 const RJ = { ...NB, L: 36.2, D: 3.0, span: 28.7, sweep: 27, engR: 0.85, engL: 3.6, engZ: 0.33, tip: "blended", finH: 0.18, nose: 1.4 };
 const REAR = { L: 30.3, D: 2.65, span: 28.7, sweep: 30, cr: 0.15, taper: 0.3, eng: 2, engPos: "rear", engR: 0.8, engL: 4.0, wing: "low", tail: "T", tip: "sharklet", finH: 0.17, nose: 1.6 };
 const BIZ = { ...REAR, L: 30, D: 2.5, span: 28.6, sweep: 33, engR: 0.75, engL: 3.8, finH: 0.2, nose: 1.9 };
 const SMALLBIZ = { ...BIZ, L: 16, D: 1.8, span: 17, engR: 0.45, engL: 2.4, finH: 0.22, nose: 1.7, tip: "none" };
-const SINGLEPROP = { L: 12.7, D: 1.7, span: 15.9, sweep: 2, cr: 0.11, taper: 0.7, eng: 1, engPos: "nose", engR: 0.55, engL: 2.2, wing: "high", tail: "conv", tip: "none", finH: 0.22, nose: 1.0, prop: 1.3 };
-const TWINPROP = { ...SINGLEPROP, L: 14.2, D: 1.6, span: 17.65, eng: 2, engPos: "prop", engZ: 0.3, wing: "low", tail: "T", prop: 1.2 };
+const SINGLEPROP = { L: 12.7, D: 1.7, span: 15.9, sweep: 2, cr: 0.11, taper: 0.7, eng: 1, engPos: "nose", engR: 0.55, engL: 2.2, wing: "high", tail: "conv", tip: "none", finH: 0.22, nose: 1.0, prop: 1.3, propBlades: 3, windowPitch: 0.72 };
+const TWINPROP = { ...SINGLEPROP, L: 14.2, D: 1.6, span: 17.65, eng: 2, engPos: "prop", engZ: 0.3, wing: "low", tail: "conv", prop: 1.2, propBlades: 4, windowPitch: 0.72 };
 const MILJET = { ...WB, L: 53, D: 6.85, span: 51.75, sweep: 25, eng: 4, engR: 1.2, engL: 5.4, engZ: 0.3, engZ2: 0.55, wing: "high", tail: "T", tip: "winglet", finH: 0.2, nose: 1.0 };
 const MILPROP = { ...TPROP, L: 29.8, D: 4.3, span: 40.4, eng: 4, engZ: 0.25, engZ2: 0.5, tail: "conv", prop: 2.05 };
 
 export const TYPE_SPECS = {
-  A19N: { ...NB, L: 33.8 }, A319: { ...NB, L: 33.8, tip: "fence" },
+  A19N: { ...NB, L: 33.8 }, A319: { ...NB, L: 33.8, tip: "fence" }, BCS1: { ...NB, L: 35.0, D: 3.28, span: 35.1, sweep: 25, cr: 0.16, engR: 0.9, engL: 3.8, tip: "blended", nose: 1.25 }, BCS3: { ...NB, L: 38.7, D: 3.28, span: 35.1, sweep: 25, cr: 0.16, engR: 0.9, engL: 3.8, tip: "blended", nose: 1.25 },
   A20N: NB, A320: { ...NB, tip: "fence" },
   A21N: { ...NB, L: 44.5 }, A321: { ...NB, L: 44.5, tip: "fence" },
   B737: { ...B737, L: 33.6 }, B738: B737, B739: { ...B737, L: 42.1 },
   B37M: { ...B737, L: 35.6, tip: "scimitar" }, B38M: { ...B737, tip: "scimitar", engR: 1.1, engL: 4.6 }, B39M: { ...B737, L: 42.2, tip: "scimitar", engR: 1.1 },
-  B752: { ...NB, L: 47.3, D: 3.76, span: 38.05, sweep: 25, engR: 1.2, engL: 5.2, tip: "blended", nose: 1.4 },
-  B763: { ...WB, L: 54.9, D: 5.03, span: 47.6, engR: 1.5, tip: "blended", nose: 1.35 },
+  B752: { ...NB, L: 47.3, D: 3.76, span: 38.05, sweep: 25, engR: 1.2, engL: 5.2, tip: "blended", nose: 1.4, gearAxles: 2 },
+  B763: { ...WB, L: 54.9, D: 5.03, span: 47.6, engR: 1.5, tip: "blended", nose: 1.35, gearAxles: 2 },
   A306: { ...WB, L: 54.1, D: 5.64, span: 44.84, sweep: 28, tip: "fence" },
-  A332: WB, A333: { ...WB, L: 63.7 }, A339: { ...WB, L: 63.7, span: 64, engR: 1.75, engL: 7 }, A343: { ...WB, L: 63.6, eng: 4, engR: 1.2, engZ: 0.32, engZ2: 0.6, tip: "winglet" },
-  A359: A35, A35K: { ...A35, L: 73.8 },
-  B788: B78, B789: { ...B78, L: 62.8 }, B78X: { ...B78, L: 68.3 },
-  B772: { ...B77, L: 63.7, span: 60.9, engR: 1.75 }, B77L: { ...B77, L: 63.7 }, B77W: B77, B779: { ...B77, L: 76.7, span: 71.8, tip: "none" },
-  B744: QUAD, B748: { ...QUAD, L: 76.3, span: 68.4, tip: "raked", engR: 1.4 }, A388: A380,
-  AT72: TPROP, AT75: TPROP, AT76: TPROP, AT45: { ...TPROP, L: 22.7, span: 24.6 }, AT46: { ...TPROP, L: 22.7, span: 24.6 },
-  DH8D: { ...TPROP, L: 32.8, D: 2.7, span: 28.4, engL: 6.2, prop: 2.05, nose: 1.4 },
-  E190: RJ, E195: { ...RJ, L: 38.7 }, E75L: { ...RJ, L: 31.7, span: 26 }, E75S: { ...RJ, L: 31.7, span: 26 }, E290: { ...RJ, L: 36.2, span: 33.7, tip: "raked" },
+  A332: { ...WB, gearAxles: 2 }, A333: { ...WB, L: 63.7, gearAxles: 2 }, A339: { ...WB, L: 63.7, span: 64, engR: 1.75, engL: 7, gearAxles: 2 }, A343: { ...WB, L: 63.6, eng: 4, engR: 1.2, engZ: 0.32, engZ2: 0.6, tip: "winglet", gearAxles: 2 }, A346: { ...WB, L: 75.36, D: 5.64, span: 63.45, eng: 4, engR: 1.4, engL: 6, engZ: 0.32, engZ2: 0.6, tip: "winglet", finH: 0.18, gearAxles: 3 },
+  A359: { ...A35, gearAxles: 3 }, A35K: { ...A35, L: 73.8, gearAxles: 3 },
+  B788: { ...B78, gearAxles: 2 }, B789: { ...B78, L: 62.8, gearAxles: 2 }, B78X: { ...B78, L: 68.3, gearAxles: 3 },
+  B772: { ...B77, L: 63.7, span: 60.9, engR: 1.75, gearAxles: 3 }, B77L: { ...B77, L: 63.7, gearAxles: 3 }, B77W: { ...B77, gearAxles: 3 }, B779: { ...B77, L: 76.7, span: 71.8, tip: "raked", gearAxles: 3 },
+  B744: { ...QUAD, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }] }, B748: { ...QUAD, L: 76.3, span: 68.4, tip: "raked", engR: 1.4, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }] }, A388: { ...A380, gearUnits: [{ z: 0.045, x: 0, axles: 3 }, { z: 0.145, x: 0, axles: 2 }] },
+  AT72: TPROP, AT75: { ...TPROP, propBlades: 4 }, AT76: TPROP, AT43: { ...TPROP, L: 22.7, span: 24.6, propBlades: 4 }, AT45: { ...TPROP, L: 22.7, span: 24.6, propBlades: 4 }, AT46: { ...TPROP, L: 22.7, span: 24.6 },
+  DH8D: { ...TPROP, L: 32.8, D: 2.7, span: 28.4, engL: 3.8, prop: 2.05, nose: 1.4, tail: "T", propBlades: 6, windowPitch: 0.72 },
+  E190: RJ, E195: { ...RJ, L: 38.7 }, E75L: { ...RJ, L: 31.7, span: 26 }, E75S: { ...RJ, L: 31.7, span: 26 }, E290: { ...RJ, L: 36.2, span: 33.7, tip: "raked" }, E295: { ...RJ, L: 41.5, D: 3.0, span: 35.1, engR: 1.0, engL: 4.2, tip: "raked", finH: 0.18 },
   CRJ7: REAR, CRJ9: { ...REAR, L: 36.4 }, CRJ2: { ...REAR, L: 26.8, D: 2.7, span: 21.2 },
   GLEX: BIZ, GL5T: BIZ, GL7T: { ...BIZ, L: 33.8, span: 31.7 }, GLF5: { ...BIZ, L: 29.4 }, GLF6: { ...BIZ, L: 30.4, span: 30.4 }, GLF4: { ...BIZ, L: 26.9, span: 23.7 },
   CL60: { ...BIZ, L: 20.9, D: 2.7, span: 19.6, nose: 1.6 }, CL35: { ...SMALLBIZ, L: 20.9, span: 21 },
   F2TH: { ...BIZ, L: 20.2, span: 21.4 }, FA7X: { ...BIZ, L: 23.2, span: 26.2, eng: 3 }, FA8X: { ...BIZ, L: 24.5, span: 26.3, eng: 3 }, F900: { ...BIZ, L: 20.2, span: 19.3, eng: 3 },
   C56X: SMALLBIZ, C68A: { ...SMALLBIZ, L: 18.9, span: 22 }, LJ45: { ...SMALLBIZ, L: 17.7, span: 14.6 }, PC24: { ...SMALLBIZ, L: 16.9 }, H25B: { ...SMALLBIZ, L: 15.6 },
   E55P: { ...SMALLBIZ, L: 15.6, span: 16.2 }, E50P: { ...SMALLBIZ, L: 12.8, span: 12.3 },
-  C208: SINGLEPROP, PC12: { ...SINGLEPROP, L: 14.4, span: 16.3, wing: "low", tail: "T" }, C172: { ...SINGLEPROP, L: 8.3, span: 11, D: 1.2, prop: 0.95 },
+  C208: SINGLEPROP, PC12: { ...SINGLEPROP, L: 14.4, span: 16.3, wing: "low", tail: "T", propBlades: 5 }, C172: { ...SINGLEPROP, L: 8.3, span: 11, D: 1.2, prop: 0.95, propBlades: 2 },
   B350: TWINPROP, B200: { ...TWINPROP, L: 13.3, span: 16.6 }, B190: { ...TWINPROP, L: 17.6, span: 17.7 }, DHC6: { ...TWINPROP, L: 15.8, span: 19.8, wing: "high", tail: "conv" }, D228: { ...TWINPROP, L: 16.6, span: 16.97, wing: "high", tail: "conv" },
-  C17: { ...MILJET }, IL76: { ...MILJET, L: 46.6, span: 50.5 }, C130: MILPROP, C30J: { ...MILPROP, L: 34.4 },
+  C17: { ...MILJET }, IL76: { ...MILJET, L: 46.6, span: 50.5 }, C130: { ...MILPROP, propBlades: 4 }, C30J: { ...MILPROP, L: 34.4, propBlades: 6 },
   P8: { ...B737, tip: "raked" }, B737P: { ...B737, tip: "raked" },
 };
 
@@ -76,9 +76,9 @@ export function specFor(ac) {
 const W = "#fdfdfb";
 export const LIVERIES = {
   IGO: { top: W, belly: "#1d2b80", bellyLine: -0.42, sweep: [0.3, 0.9], fin: { style: "dots", c: ["#1d2b80", "#ffffff"] }, engine: "#1d2b80", winglet: "#1d2b80", name: "IndiGo", nameColor: "#1d2b80", font: "600" },
-  AIC: { top: W, belly: "#5b1f3f", bellyLine: -0.45, cheat: [{ c: "#c9a14a", y0: -0.47, y1: -0.4 }], fin: { style: "window", c: ["#b5172b", "#c9a14a", "#5b1f3f"] }, engine: "#b5172b", winglet: "#b5172b", name: "AIR INDIA", nameColor: "#b5172b", font: "700" },
+  AIC: { top: W, belly: "#8b1838", bellyLine: -0.68, cheat: [{ c: "#c9a14a", y0: -0.47, y1: -0.405 }], fin: { style: "airindia", c: ["#b8173c", "#d5ad55", "#52213e"] }, engine: "#bd1738", winglet: "#8b1838", name: "AIR INDIA", nameColor: "#b8173c", font: "700" },
   AXB: { top: W, belly: "#e85d24", bellyLine: -0.5, sweep: [0.25, 0.8], fin: { style: "diag", c: ["#e85d24", "#14a3a5", "#ffffff"] }, engine: "#14a3a5", winglet: "#e85d24", name: "Air India Express", nameColor: "#e85d24", font: "700" },
-  AKJ: { top: W, belly: W, fin: { style: "sun", c: ["#ff6b35", "#ffb38f", "#6b2c91"] }, engine: "#ff6b35", winglet: "#ff6b35", name: "akasa air", nameColor: "#6b2c91", font: "600" },
+  AKJ: { top: W, belly: W, fin: { style: "akasa", c: ["#552064", "#f36b35", "#ffffff"] }, engine: "#f36b35", winglet: "#552064", name: "akasa air", nameColor: "#552064", font: "600" },
   SEJ: { top: W, belly: "#d71920", bellyLine: -0.4, sweep: [0.28, 1.2], fin: { style: "diag", c: ["#d71920", "#f7a823", "#d71920"] }, engine: "#d71920", winglet: "#d71920", name: "SpiceJet", nameColor: "#d71920", font: "700 italic" },
   VTI: { top: W, belly: "#5b2c6f", bellyLine: -0.5, cheat: [{ c: "#b8975a", y0: -0.52, y1: -0.47 }], fin: { style: "bands", c: ["#5b2c6f", "#5b2c6f", "#b8975a", "#5b2c6f"] }, engine: "#5b2c6f", winglet: "#5b2c6f", name: "VISTARA", nameColor: "#5b2c6f", font: "500" },
   LLR: { top: W, belly: W, cheat: [{ c: "#e8792b", y0: -0.25, y1: -0.15 }], fin: { style: "diag", c: ["#2d5fa8", "#e8792b", "#ffffff"] }, engine: W, name: "Alliance Air", nameColor: "#2d5fa8", font: "700" },
@@ -95,6 +95,8 @@ export const LIVERIES = {
   KAC: { top: W, belly: W, cheat: [{ c: "#0d5aa7", y0: -0.3, y1: -0.15 }], fin: { style: "solid", c: ["#0d5aa7"] }, engine: W, name: "KUWAIT AIRWAYS", nameColor: "#0d5aa7", font: "600" },
   SVA: { top: W, belly: "#d6c4a0", bellyLine: -0.5, fin: { style: "bands", c: ["#0e5a95", "#0e5a95", "#d6c4a0", "#0f6b3b"] }, engine: "#0e5a95", name: "SAUDIA", nameColor: "#0e5a95", font: "700" },
   FAD: { top: W, belly: "#0b8fb3", bellyLine: -0.4, fin: { style: "diag", c: ["#0b8fb3", "#5ec8e0", "#ffffff"] }, engine: "#0b8fb3", name: "flynas", nameColor: "#0b8fb3", font: "700" },
+  KNE: { top: W, belly: "#0b8fb3", bellyLine: -0.4, fin: { style: "diag", c: ["#0b8fb3", "#5ec8e0", "#ffffff"] }, engine: "#0b8fb3", name: "flynas", nameColor: "#0b8fb3", font: "700" },
+  IAD: { top: W, belly: "#c8102e", bellyLine: -0.48, fin: { style: "stripes", c: ["#c8102e", "#ffffff", "#c8102e"] }, engine: W, winglet: "#c8102e", name: "AirAsia India", nameColor: "#c8102e", font: "700" },
   SIA: { top: W, belly: W, fin: { style: "bands", c: ["#f0a800", "#1d3c78", "#1d3c78", "#1d3c78"] }, engine: W, winglet: "#1d3c78", name: "SINGAPORE AIRLINES", nameColor: "#1d3c78", font: "500" },
   THA: { top: W, belly: W, cheat: [{ c: "#5a2a82", y0: -0.3, y1: -0.2 }], fin: { style: "bands", c: ["#5a2a82", "#c2185b", "#d4a017", "#5a2a82"] }, engine: "#5a2a82", name: "THAI", nameColor: "#5a2a82", font: "600" },
   MAS: { top: W, belly: W, cheat: [{ c: "#c8102e", y0: -0.3, y1: -0.22 }, { c: "#00338d", y0: -0.4, y1: -0.3 }], fin: { style: "diag", c: ["#00338d", "#c8102e", "#ffffff"] }, engine: W, name: "malaysia", nameColor: "#00338d", font: "600" },
@@ -124,6 +126,26 @@ export const LIVERIES = {
   UPS: { top: "#4a2c16", belly: "#4a2c16", fin: { style: "bands", c: ["#4a2c16", "#4a2c16", "#ffb500", "#4a2c16"] }, engine: "#4a2c16", name: "UPS", nameColor: "#ffb500", font: "800" },
   DHK: { top: "#ffcc00", belly: "#ffcc00", cheat: [{ c: "#d40511", y0: -0.2, y1: -0.05 }], fin: { style: "solid", c: ["#ffcc00"] }, engine: "#ffcc00", name: "DHL", nameColor: "#d40511", font: "800 italic" },
   CLX: { top: W, belly: "#e8e8e8", fin: { style: "solid", c: ["#c8102e"] }, engine: W, name: "CARGOLUX", nameColor: "#2b2b2b", font: "700" },
+  ANA: { top: W, belly: W, cheat: [{ c: "#173d78", y0: -0.24, y1: -0.17 }], fin: { style: "bands", c: ["#173d78", "#ffffff", "#ffffff", "#173d78"] }, engine: "#e5e8ec", winglet: "#173d78", name: "ANA", nameColor: "#173d78", font: "800" },
+  JAL: { top: W, belly: W, cheat: [{ c: "#c8102e", y0: -0.24, y1: -0.18 }], fin: { style: "sun", c: ["#c8102e", "#ffffff"] }, engine: W, winglet: "#c8102e", name: "JAPAN AIRLINES", nameColor: "#c8102e", font: "700" },
+  KAL: { top: "#f3f3ef", belly: W, fin: { style: "bands", c: ["#173b74", "#e04c55", "#f3f3ef", "#173b74"] }, engine: W, winglet: "#173b74", name: "KOREAN AIR", nameColor: "#173b74", font: "700" },
+  CCA: { top: W, belly: W, cheat: [{ c: "#a91d2a", y0: -0.28, y1: -0.2 }], fin: { style: "solid", c: ["#b51f2e"] }, engine: W, winglet: "#b51f2e", name: "AIR CHINA", nameColor: "#b51f2e", font: "700" },
+  CSN: { top: W, belly: W, fin: { style: "bands", c: ["#1768a8", "#65a9d6", "#ffffff", "#1768a8"] }, engine: W, winglet: "#1768a8", name: "CHINA SOUTHERN", nameColor: "#1768a8", font: "700" },
+  CES: { top: W, belly: W, fin: { style: "bands", c: ["#1f3f87", "#e04b3f", "#ffffff", "#1f3f87"] }, engine: W, winglet: "#1f3f87", name: "CHINA EASTERN", nameColor: "#1f3f87", font: "700" },
+  AAR: { top: W, belly: W, fin: { style: "checker", c: ["#7a5f43", "#b49a75", "#f3eee5"] }, engine: W, winglet: "#7a5f43", name: "ASIANA", nameColor: "#7a5f43", font: "700" },
+  AUA: { top: W, belly: W, cheat: [{ c: "#d81e05", y0: -0.26, y1: -0.18 }], fin: { style: "solid", c: ["#d81e05"] }, engine: W, winglet: "#d81e05", name: "AUSTRIAN", nameColor: "#d81e05", font: "700" },
+  FIN: { top: W, belly: W, fin: { style: "solid", c: ["#0b1560"] }, engine: W, winglet: "#0b1560", name: "FINNAIR", nameColor: "#0b1560", font: "700" },
+  AZG: { top: W, belly: "#e9eceb", bellyLine: -0.52, fin: { style: "diag", c: ["#00804a", "#b9c9c0", "#ffffff"] }, engine: W, name: "SILK WAY WEST", nameColor: "#00804a", font: "700" },
+  IAW: { top: W, belly: W, fin: { style: "bands", c: ["#0c6f3b", "#ffffff", "#c8102e", "#0c6f3b"] }, engine: W, name: "IRAQI AIRWAYS", nameColor: "#0c6f3b", font: "700" },
+  IRA: { top: W, belly: W, fin: { style: "bands", c: ["#0b4ea2", "#ffffff", "#0b6b3a"] }, engine: W, name: "IRAN AIR", nameColor: "#0b4ea2", font: "700" },
+  PIA: { top: W, belly: "#0b6b3a", bellyLine: -0.5, fin: { style: "solid", c: ["#0b6b3a"] }, engine: "#0b6b3a", name: "PIA", nameColor: "#0b6b3a", font: "800" },
+  MDV: { top: W, belly: W, fin: { style: "bands", c: ["#e85a1d", "#ffffff", "#008b83"] }, engine: W, winglet: "#e85a1d", name: "MALDIVIAN", nameColor: "#e85a1d", font: "700" },
+  SXS: { top: W, belly: W, fin: { style: "bands", c: ["#f7a800", "#e52b35", "#f7a800"] }, engine: "#f7a800", winglet: "#e52b35", name: "SUNEXPRESS", nameColor: "#e52b35", font: "700" },
+  VOZ: { top: W, belly: "#c8102e", bellyLine: -0.55, fin: { style: "solid", c: ["#c8102e"] }, engine: W, name: "VIRGIN AUSTRALIA", nameColor: "#c8102e", font: "700" },
+  RNA: { top: W, belly: W, fin: { style: "tricolor", c: ["#ffffff", "#003893", "#dc143c"] }, engine: W, winglet: "#dc143c", name: "NEPAL AIRLINES", nameColor: "#003893", font: "700" },
+  SAA: { top: W, belly: W, fin: { style: "stripes", c: ["#007a4d", "#ffb81c", "#de3831", "#002395", "#ffffff"] }, engine: W, winglet: "#007a4d", name: "SOUTH AFRICAN", nameColor: "#007a4d", font: "700" },
+  VJT: { top: W, belly: W, fin: { style: "solid", c: ["#9b1f35"] }, engine: W, winglet: "#9b1f35", name: "VISTAJET", nameColor: "#9b1f35", font: "700" },
+  ABW: { top: W, belly: "#1f5aa6", bellyLine: -0.5, fin: { style: "diag", c: ["#1f5aa6", "#ffffff", "#d4202a"] }, engine: W, name: "AIRBRIDGE CARGO", nameColor: "#1f5aa6", font: "700" },
 };
 
 function defaultLivery(airline) {
@@ -352,12 +374,19 @@ function wingGeometry(s, f, liv) {
   const xLE = s.engPos === "rear" ? -f.L * 0.02 + cr * 0.5 : f.L * 0.08;
   const wingCol = "#d6d9dd";
   const tip = { x: xLE - tanS * b, y: y0 + b * dihedral };
+  const kinkAt = s.kink ?? 0.58;
+  const zKink = z0 + b * kinkAt;
+  const xKink = xLE - tanS * (b * kinkAt);
+  const cKink = cr + (ct - cr) * kinkAt;
   for (const side of [1, -1]) {
-    const A = new THREE.Vector3(xLE, y0, 0);
-    const B = new THREE.Vector3(tip.x, tip.y, side * semi);
-    const C = new THREE.Vector3(tip.x - ct, tip.y, side * semi);
-    const D = new THREE.Vector3(xLE - cr * 1.15, y0, 0);
-    parts.push(colorize(slab(A, B, C, D, cr * 0.11, ct * 0.1), wingCol));
+    const rootLE = new THREE.Vector3(xLE, y0, 0);
+    const kinkLE = new THREE.Vector3(xKink, y0 + b * kinkAt * dihedral, side * zKink);
+    const kinkTE = new THREE.Vector3(xKink - cKink, y0 + b * kinkAt * dihedral, side * zKink);
+    const rootTE = new THREE.Vector3(xLE - cr * 1.15, y0, 0);
+    const tipLE = new THREE.Vector3(tip.x, tip.y, side * semi);
+    const tipTE = new THREE.Vector3(tip.x - ct, tip.y, side * semi);
+    parts.push(colorize(slab(rootLE, kinkLE, kinkTE, rootTE, cr * 0.11, cKink * 0.11), wingCol));
+    parts.push(colorize(slab(kinkLE, tipLE, tipTE, kinkTE, cKink * 0.11, ct * 0.1), wingCol));
     const wcol = liv.winglet || liv.fin.c[0];
     const h = s.span * 0.065;
     if (s.tip === "sharklet" || s.tip === "blended" || s.tip === "curved" || s.tip === "winglet") {
@@ -505,7 +534,7 @@ function engines(s, f, w, liv) {
       sp.rotateZ(-Math.PI / 2);
       sp.translate(x + s.engR * 0.6, y, z);
       parts.push(sp);
-      props.push({ x: x + s.engR * 0.25, y, z, r: pR });
+      props.push({ x: x + s.engR * 0.25, y, z, r: pR, blades: s.propBlades || 4 });
     }
   }
   return { parts, props };
@@ -527,13 +556,26 @@ function gearGeometry(s, f, w, bottom) {
   const r = Math.max(0.3, f.R * 0.28);
   const noseX = f.L / 2 - f.noseLen * 1.6;
   leg(noseX, 0, bottom + f.R * 0.15);
-  wheel(noseX, 0, r * 0.75, r * 0.8);
+  // Twin nose wheels on a common axle.
+  wheel(noseX, -r * 0.72, r * 0.75, r * 0.72);
+  wheel(noseX, r * 0.72, r * 0.75, r * 0.72);
   const mainX = s.engPos === "rear" ? w.xLE - w.cr * 0.8 : w.xLE - w.cr * 0.75;
-  const zMain = s.wing === "high" ? f.R * 0.9 : Math.max(f.R * 1.1, s.span * 0.1);
+  const baseZ = s.wing === "high" ? f.R * 0.9 : Math.max(f.R * 1.1, s.span * 0.1);
+  const units = s.gearUnits || [{ z: null, x: 0, axles: s.gearAxles || 1 }];
   for (const side of [1, -1]) {
-    leg(mainX, side * zMain, bottom + f.R * 0.4);
-    wheel(mainX + r, side * zMain, r, r * 1.4);
-    wheel(mainX - r, side * zMain, r, r * 1.4);
+    for (const unit of units) {
+      const x = mainX + (unit.x || 0);
+      const z = unit.z == null ? baseZ : s.span * unit.z;
+      const track = side * z;
+      leg(x, track, bottom + f.R * 0.4);
+      // Each axle has a pair of wheels across the aircraft. Additional axles
+      // are staggered fore/aft to produce the correct multi-wheel bogies.
+      for (let axle = 0; axle < (unit.axles || 1); axle++) {
+        const xWheel = x + (axle - ((unit.axles || 1) - 1) / 2) * r * 1.65;
+        wheel(xWheel, track - side * r * 0.72, r, r * 0.72);
+        wheel(xWheel, track + side * r * 0.72, r, r * 0.72);
+      }
+    }
   }
   return parts;
 }
@@ -601,6 +643,40 @@ function drawFin(liv) {
         g.fillStyle = i % 2 ? c[1] : c[0];
         g.beginPath(); g.arc(S * 0.75, S * 1.0, i * 34, Math.PI, 0); g.fill();
       }
+      break;
+    }
+    case "akasa": {
+      g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
+      // Sun disc and tapered rays, biased toward the leading edge like the fin mark.
+      g.fillStyle = c[1];
+      g.beginPath(); g.arc(S * 0.68, S * 0.52, S * 0.19, 0, Math.PI * 2); g.fill();
+      for (let i = 0; i < 13; i++) {
+        const a = -Math.PI * 0.88 + (i / 12) * Math.PI * 1.25;
+        const r0 = S * 0.23, r1 = S * 0.49;
+        g.beginPath();
+        g.moveTo(S * 0.68 + Math.cos(a - 0.035) * r0, S * 0.52 + Math.sin(a - 0.035) * r0);
+        g.lineTo(S * 0.68 + Math.cos(a) * r1, S * 0.52 + Math.sin(a) * r1);
+        g.lineTo(S * 0.68 + Math.cos(a + 0.035) * r0, S * 0.52 + Math.sin(a + 0.035) * r0);
+        g.closePath(); g.fill();
+      }
+      g.strokeStyle = c[2]; g.lineWidth = 7;
+      g.beginPath(); g.moveTo(S * 0.1, S * 0.83); g.quadraticCurveTo(S * 0.48, S * 0.75, S * 0.9, S * 0.9); g.stroke();
+      break;
+    }
+    case "airindia": {
+      g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
+      // Repeating gold architectural/fan arcs over the aubergine-red base.
+      g.strokeStyle = c[1]; g.lineWidth = 6;
+      for (let row = 0; row < 4; row++) {
+        const y = S * (0.22 + row * 0.2);
+        for (let col = 0; col < 4; col++) {
+          const x = S * (0.1 + col * 0.27) + (row % 2) * 10;
+          g.beginPath(); g.arc(x, y, S * 0.14, Math.PI, Math.PI * 2); g.stroke();
+          g.beginPath(); g.arc(x, y, S * 0.09, Math.PI, Math.PI * 2); g.stroke();
+        }
+      }
+      g.fillStyle = c[2];
+      g.beginPath(); g.moveTo(S * 0.02, S); g.lineTo(S * 0.38, S * 0.64); g.lineTo(S * 0.5, S); g.fill();
       break;
     }
     case "window": {
@@ -739,10 +815,9 @@ const cache = new Map();
 const matCache = new Map();
 const bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 const rotorMat = new THREE.MeshLambertMaterial({ color: 0x33373c });
-const discMat = new THREE.MeshBasicMaterial({ color: 0x30343a, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
 let winTex = null;
 
-function liveryKey(liv) { return JSON.stringify([liv.name, liv.fin, liv.top, liv.belly]); }
+function liveryKey(liv) { return JSON.stringify(liv); }
 
 function template(spec, liv, typeKey) {
   const key = `${typeKey}|${liveryKey(liv)}`;
@@ -777,10 +852,18 @@ function template(spec, liv, typeKey) {
       strips.push({ geo: g, side });
     }
     const winStrips = [];
+    const cabinStart = x0 + f.L * 0.02;
+    const cabinEnd = f.xNose - f.noseLen * 0.15;
     for (const side of [1, -1]) {
-      const g = bodyStrip(f, x0 + f.L * 0.02, f.xNose - f.noseLen * 0.15, 1.2, 1.38, side, 0.01);
-      g.translate(0, lift, 0);
-      winStrips.push({ geo: g, len: f.xNose - f.noseLen * 0.15 - (x0 + f.L * 0.02) });
+      const lower = bodyStrip(f, cabinStart, cabinEnd, 1.2, 1.38, side, 0.01);
+      lower.translate(0, lift, 0);
+      winStrips.push({ geo: lower, len: cabinEnd - cabinStart, pitch: spec.windowPitch || 0.86 });
+      if (spec.upperDeck) {
+        const upperStart = Math.max(cabinStart, f.L / 2 - f.L * spec.upperDeck);
+        const upper = bodyStrip(f, upperStart, cabinEnd, 0.5, 0.72, side, 0.01);
+        upper.translate(0, lift, 0);
+        winStrips.push({ geo: upper, len: cabinEnd - upperStart, pitch: spec.windowPitch || 0.9 });
+      }
     }
     const cockpit = cockpitGeometry(spec, f);
     cockpit.translate(0, lift, 0);
@@ -827,20 +910,37 @@ export function buildAircraft(ac, airline) {
     const m = material(`win${Math.round(s.len)}`, () => {
       const tex = winTex.clone();
       tex.needsUpdate = true;
-      tex.repeat.set(s.len / 2.0, 1);
+      tex.repeat.set(s.len / (4 * (s.pitch || 0.86)), 1);
       return new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     });
     group.add(new THREE.Mesh(s.geo, m));
   }
   const gear = new THREE.Mesh(t.gear, bodyMat);
   group.add(gear);
+  const propMat = material("propellerBlades", () => new THREE.MeshLambertMaterial({ color: 0x30343a, side: THREE.DoubleSide }));
+  const hubMat = material("propellerHub", () => new THREE.MeshLambertMaterial({ color: 0x9aa0a6 }));
   const props = t.props.map((p) => {
-    const d = new THREE.Mesh(new THREE.CircleGeometry(p.r, 24), discMat);
-    d.rotation.y = Math.PI / 2;
-    d.position.set(p.x, p.y, p.z);
-    group.add(d);
-    return d;
+    const rotor = new THREE.Group();
+    const bladeShape = new THREE.Shape();
+    bladeShape.moveTo(-0.045 * p.r, 0.06 * p.r);
+    bladeShape.quadraticCurveTo(-0.01 * p.r, 0.34 * p.r, 0.09 * p.r, 0.88 * p.r);
+    bladeShape.quadraticCurveTo(0.04 * p.r, 0.96 * p.r, -0.06 * p.r, 0.9 * p.r);
+    bladeShape.quadraticCurveTo(-0.1 * p.r, 0.34 * p.r, -0.045 * p.r, 0.06 * p.r);
+    const bladeGeo = new THREE.ShapeGeometry(bladeShape, 8);
+    bladeGeo.rotateY(Math.PI / 2);
+    for (let i = 0; i < p.blades; i++) {
+      const blade = new THREE.Mesh(bladeGeo, propMat);
+      blade.rotation.x = (Math.PI * 2 * i) / p.blades;
+      rotor.add(blade);
+    }
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.13 * p.r, 0.13 * p.r, 0.42 * p.r, 12), hubMat);
+    hub.rotation.z = Math.PI / 2;
+    rotor.add(hub);
+    rotor.position.set(p.x, p.y, p.z);
+    rotor.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    group.add(rotor);
+    return rotor;
   });
-  group.traverse((o) => { if (o.isMesh && o.material !== discMat && !o.material.transparent) o.castShadow = true; });
+  group.traverse((o) => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
   return { group, rotor: null, gear, props, L: t.L, span: t.span, top: t.top, heli: false };
 }

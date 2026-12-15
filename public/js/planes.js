@@ -178,9 +178,10 @@ class Plane {
     this.model.rotation.set(this.bank, 0, this.pitch, "YXZ");
     this.group.rotation.y = this.heading;
 
-    // stay visible from far away: scale up with distance
+    // A modest, shared distance boost keeps metre-scale models readable in the
+    // airport-wide view. It never normalises one aircraft type against another.
     const dist = camera.position.distanceTo(this.pos);
-    const zoom = THREE.MathUtils.clamp(dist / 650, 1, 10);
+    const zoom = THREE.MathUtils.clamp(dist / 4500, 1, 3);
     this.zoom = zoom;
     this.group.scale.setScalar(zoom);
     // wheels down near the ground, up once properly airborne
