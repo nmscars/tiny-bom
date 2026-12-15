@@ -922,10 +922,10 @@ export function buildAircraft(ac, airline) {
   const props = t.props.map((p) => {
     const rotor = new THREE.Group();
     const bladeShape = new THREE.Shape();
-    bladeShape.moveTo(-0.09 * p.r, 0.12 * p.r);
-    bladeShape.quadraticCurveTo(-0.02 * p.r, 0.75 * p.r, 0.18 * p.r, 1.78 * p.r);
-    bladeShape.quadraticCurveTo(0.08 * p.r, 1.9 * p.r, -0.12 * p.r, 1.74 * p.r);
-    bladeShape.quadraticCurveTo(-0.2 * p.r, 0.72 * p.r, -0.09 * p.r, 0.12 * p.r);
+    bladeShape.moveTo(-0.045 * p.r, 0.06 * p.r);
+    bladeShape.quadraticCurveTo(-0.01 * p.r, 0.34 * p.r, 0.09 * p.r, 0.88 * p.r);
+    bladeShape.quadraticCurveTo(0.04 * p.r, 0.96 * p.r, -0.06 * p.r, 0.9 * p.r);
+    bladeShape.quadraticCurveTo(-0.1 * p.r, 0.34 * p.r, -0.045 * p.r, 0.06 * p.r);
     const bladeGeo = new THREE.ShapeGeometry(bladeShape, 8);
     bladeGeo.rotateY(Math.PI / 2);
     for (let i = 0; i < p.blades; i++) {
