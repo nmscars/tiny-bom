@@ -7,14 +7,14 @@ import { mergeGeometries } from "three/addons/BufferGeometryUtils.js";
 // --------------------------------------------------------------------------
 // Aircraft types (approximate real dimensions)
 // --------------------------------------------------------------------------
-const NB = { L: 37.6, D: 3.95, span: 35.8, sweep: 27, cr: 0.17, taper: 0.25, eng: 2, engPos: "wing", engR: 1.1, engL: 4.6, engZ: 0.34, wing: "low", tail: "conv", tip: "sharklet", finH: 0.155, nose: 1.25 };
+const NB = { L: 37.6, D: 3.95, span: 35.8, sweep: 27, cr: 0.17, taper: 0.25, eng: 2, engPos: "wing", engR: 1.1, engL: 4.6, engZ: 0.34, wing: "low", tail: "conv", tip: "sharklet", finH: 0.19, nose: 1.25 };
 const B737 = { ...NB, L: 39.5, D: 3.76, span: 35.8, sweep: 28, cr: 0.19, engR: 1.0, engL: 4.2, engZ: 0.3, tip: "blended", nose: 1.45, finH: 0.17, flatEngine: true };
-const WB = { L: 58.8, D: 5.64, span: 60.3, sweep: 31, cr: 0.17, taper: 0.22, eng: 2, engPos: "wing", engR: 1.55, engL: 6.5, engZ: 0.33, wing: "low", tail: "conv", tip: "sharklet", finH: 0.145, nose: 1.25 };
+const WB = { L: 58.8, D: 5.64, span: 60.3, sweep: 31, cr: 0.17, taper: 0.22, eng: 2, engPos: "wing", engR: 1.55, engL: 6.5, engZ: 0.33, wing: "low", tail: "conv", tip: "sharklet", finH: 0.17, nose: 1.25 };
 const B78 = { ...WB, L: 56.7, D: 5.77, span: 60.1, sweep: 32, engR: 1.6, engL: 7.0, tip: "raked", nose: 1.15 };
-const B77 = { ...WB, L: 73.9, D: 6.2, span: 64.8, sweep: 31.6, engR: 1.95, engL: 7.6, engZ: 0.31, tip: "raked", nose: 1.2 };
+const B77 = { ...WB, L: 73.9, D: 6.2, span: 64.8, sweep: 31.6, engR: 1.95, engL: 7.6, engZ: 0.31, tip: "raked", finH: 0.19, nose: 1.2 };
 const A35 = { ...WB, L: 66.8, D: 5.96, span: 64.75, sweep: 31.9, engR: 1.7, engL: 7.2, tip: "curved", nose: 1.15 };
 const QUAD = { ...WB, L: 70.7, D: 6.5, span: 64.4, sweep: 37.5, eng: 4, engR: 1.3, engL: 5.6, engZ: 0.36, engZ2: 0.64, tip: "winglet", hump: 0.38, upperDeck: 0.42, nose: 1.15, finH: 0.14, windowPitch: 0.9 };
-const A380 = { ...QUAD, L: 72.7, D: 7.1, span: 79.75, sweep: 33.5, cr: 0.16, taper: 0.22, engR: 1.55, engL: 6.4, engZ: 0.3, engZ2: 0.55, tip: "fence", hump: 1, upperDeck: 0.72, nose: 1.05, finH: 0.15, windowPitch: 0.92 };
+const A380 = { ...QUAD, L: 72.7, D: 7.1, span: 79.75, sweep: 33.5, cr: 0.16, taper: 0.22, engR: 1.55, engL: 6.4, engZ: 0.3, engZ2: 0.55, tip: "fence", hump: 1, upperDeck: 0.72, nose: 1.05, finH: 0.19, windowPitch: 0.92 };
 const TPROP = { L: 27.2, D: 2.8, span: 27.05, sweep: 3, cr: 0.13, taper: 0.55, eng: 2, engPos: "prop", engR: 0.6, engL: 3.5, engZ: 0.3, wing: "high", tail: "conv", tip: "none", finH: 0.2, nose: 1.1, prop: 1.97, propBlades: 6, windowPitch: 0.68 };
 const RJ = { ...NB, L: 36.2, D: 3.0, span: 28.7, sweep: 27, engR: 0.85, engL: 3.6, engZ: 0.33, tip: "blended", finH: 0.18, nose: 1.4 };
 const REAR = { L: 30.3, D: 2.65, span: 28.7, sweep: 30, cr: 0.15, taper: 0.3, eng: 2, engPos: "rear", engR: 0.8, engL: 4.0, wing: "low", tail: "T", tip: "sharklet", finH: 0.17, nose: 1.6 };
@@ -39,7 +39,7 @@ export const TYPE_SPECS = {
   B788: { ...B78, gearAxles: 2 }, B789: { ...B78, L: 62.8, gearAxles: 2 }, B78X: { ...B78, L: 68.3, gearAxles: 3 },
   B772: { ...B77, L: 63.7, span: 60.9, engR: 1.75, gearAxles: 3 }, B77L: { ...B77, L: 63.7, gearAxles: 3 }, B77W: { ...B77, gearAxles: 3 }, B779: { ...B77, L: 76.7, span: 71.8, tip: "raked", gearAxles: 3 },
   B744: { ...QUAD, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }] }, B748: { ...QUAD, L: 76.3, span: 68.4, tip: "raked", engR: 1.4, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }] }, A388: { ...A380, gearUnits: [{ z: 0.045, x: 0, axles: 3 }, { z: 0.145, x: 0, axles: 2 }] },
-  AT72: TPROP, AT75: TPROP, AT76: TPROP, AT43: { ...TPROP, L: 22.7, span: 24.6, propBlades: 4 }, AT45: { ...TPROP, L: 22.7, span: 24.6 }, AT46: { ...TPROP, L: 22.7, span: 24.6 },
+  AT72: TPROP, AT75: { ...TPROP, propBlades: 4 }, AT76: TPROP, AT43: { ...TPROP, L: 22.7, span: 24.6, propBlades: 4 }, AT45: { ...TPROP, L: 22.7, span: 24.6, propBlades: 4 }, AT46: { ...TPROP, L: 22.7, span: 24.6 },
   DH8D: { ...TPROP, L: 32.8, D: 2.7, span: 28.4, engL: 3.8, prop: 2.05, nose: 1.4, tail: "T", propBlades: 6, windowPitch: 0.72 },
   E190: RJ, E195: { ...RJ, L: 38.7 }, E75L: { ...RJ, L: 31.7, span: 26 }, E75S: { ...RJ, L: 31.7, span: 26 }, E290: { ...RJ, L: 36.2, span: 33.7, tip: "raked" }, E295: { ...RJ, L: 41.5, D: 3.0, span: 35.1, engR: 1.0, engL: 4.2, tip: "raked", finH: 0.18 },
   CRJ7: REAR, CRJ9: { ...REAR, L: 36.4 }, CRJ2: { ...REAR, L: 26.8, D: 2.7, span: 21.2 },
@@ -50,7 +50,7 @@ export const TYPE_SPECS = {
   E55P: { ...SMALLBIZ, L: 15.6, span: 16.2 }, E50P: { ...SMALLBIZ, L: 12.8, span: 12.3 },
   C208: SINGLEPROP, PC12: { ...SINGLEPROP, L: 14.4, span: 16.3, wing: "low", tail: "T", propBlades: 5 }, C172: { ...SINGLEPROP, L: 8.3, span: 11, D: 1.2, prop: 0.95, propBlades: 2 },
   B350: TWINPROP, B200: { ...TWINPROP, L: 13.3, span: 16.6 }, B190: { ...TWINPROP, L: 17.6, span: 17.7 }, DHC6: { ...TWINPROP, L: 15.8, span: 19.8, wing: "high", tail: "conv" }, D228: { ...TWINPROP, L: 16.6, span: 16.97, wing: "high", tail: "conv" },
-  C17: { ...MILJET }, IL76: { ...MILJET, L: 46.6, span: 50.5 }, C130: MILPROP, C30J: { ...MILPROP, L: 34.4 },
+  C17: { ...MILJET }, IL76: { ...MILJET, L: 46.6, span: 50.5 }, C130: { ...MILPROP, propBlades: 4 }, C30J: { ...MILPROP, L: 34.4, propBlades: 6 },
   P8: { ...B737, tip: "raked" }, B737P: { ...B737, tip: "raked" },
 };
 
