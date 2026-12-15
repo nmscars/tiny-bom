@@ -4,6 +4,15 @@ import * as THREE from "three";
 import { airlineFor } from "./info.js";
 import { buildAircraft, specFor } from "./aircraft.js";
 
+const DEG = Math.PI / 180;
+// nose attitude from vertical speed and ground speed (m/s): jets fly slightly nose-up
+// even while descending, and climb nose-high
+function attitude(vs, gs) {
+  if (vs < -1) return 2.5 * DEG;
+  if (vs > 1) return THREE.MathUtils.clamp(Math.atan2(vs, gs) * 2.5, 4 * DEG, 14 * DEG);
+  return 1.5 * DEG;
+}
+
 // business jets and light aircraft: they use the General Aviation side, not the terminals
 const BIZ = /^(GLF|GLEX|GL5T|GL6T|GL7T|GL8T|CL30|CL35|CL60|C25|C5|C6|C68A|C700|C750|FA|F900|F2TH|E50P|E55P|E35L|E545|E550|LJ|H25|PC12|PC24|BE|C208|C172|C182|P180|PRM1|HDJT|SF50|G150|G280|ASTR|BE40)/;
 function isPrivate(ac, al) {
@@ -127,7 +136,7 @@ class Plane {
     const fixTime = receivedAt - (ac.seen_pos ?? 0) * 1000;
     const before = this.first ? null : this.pos.clone();
     this.fix = { x: w.x, y, z: w.z, vx: Math.sin(tr) * gs, vz: -Math.cos(tr) * gs, vy: vs, t: fixTime };
-    this.targetPitch = gs > 20 ? Math.atan2(vs, gs) : 0;
+    this.targetPitch = onGround || gs < 20 ? 0 : attitude(vs, gs);
     const now = Date.now();
     const p = this.extrapolate(now);
     if (before) this.offset.copy(before).sub(p);
@@ -160,6 +169,22 @@ class Plane {
     this.noEstimate = false;
   }
 
+  // Nose attitude for the planes we move ourselves, as a real jet flies it:
+  // slightly nose-up on approach, a little more in the flare so the rear (main) wheels
+  // touch first, then the nose comes down onto the runway; on take-off the nose lifts
+  // at rotation speed and it climbs away nose-high.
+  estimatedAttitude(ph) {
+    const m = this.mover;
+    if (ph === "approach") return (this.pos.y < 14 ? 5.5 : 2.5) * DEG;
+    if (ph === "rollout") {
+      const since = m.touch >= 0 ? m.s - m.cum[m.touch] : 999;
+      return since < 140 ? 4.5 * DEG : 0;
+    }
+    if (ph === "takeoff") return m.speed > 70 ? 8 * DEG : 0;
+    if (ph === "climb") return (this.pos.y < 400 ? 13 : 9) * DEG;
+    return 0;
+  }
+
   tick(now, dt, camera, labelsOn) {
     if (!this.fix && !this.scheduled) return;
     if (!this.mover && !this.noEstimate && now - this.fix.t > STALE_MS) this.fleet.tryEstimate(this);
@@ -169,7 +194,7 @@ class Plane {
       this.trackDeg = this.mover.track();
       const ph = this.mover.phase;
       this.onGround = ph !== "approach" && ph !== "climb";
-      this.targetPitch = ph === "approach" || ph === "climb" ? this.mover.slope() : 0;
+      this.targetPitch = this.estimatedAttitude(ph);
       if (ph === "parked" && !this.parkedAt) this.parkedAt = now;
     } else {
       const p = this.extrapolate(now);

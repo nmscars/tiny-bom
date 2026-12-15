@@ -59,6 +59,7 @@ const state = {
 };
 const fleet = new Fleet(scene);
 window.__fleet = fleet; // handy for debugging in the browser console
+window.__camera = camera; window.__controls = controls;
 
 // ---------------- camera moves ----------------
 let tween = null;
