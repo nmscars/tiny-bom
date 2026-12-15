@@ -178,9 +178,10 @@ class Plane {
     this.model.rotation.set(this.bank, 0, this.pitch, "YXZ");
     this.group.rotation.y = this.heading;
 
-    // Aircraft geometry is authored in metres. Do not inflate distant planes:
-    // a 777 must remain larger than an A320 by the same real-world ratio.
-    const zoom = 1;
+    // A modest, shared distance boost keeps metre-scale models readable in the
+    // airport-wide view. It never normalises one aircraft type against another.
+    const dist = camera.position.distanceTo(this.pos);
+    const zoom = THREE.MathUtils.clamp(dist / 4500, 1, 3);
     this.zoom = zoom;
     this.group.scale.setScalar(zoom);
     // wheels down near the ground, up once properly airborne
