@@ -74,14 +74,14 @@ export const AIRLINES = {
 };
 
 const TYPES = {
-  A20N: "Airbus A320neo", A21N: "Airbus A321neo", A320: "Airbus A320", A321: "Airbus A321", A319: "Airbus A319",
-  A332: "Airbus A330-200", A333: "Airbus A330-300", A339: "Airbus A330-900neo", A343: "Airbus A340-300", BCS1: "Airbus A220-100", BCS3: "Airbus A220-300",
+  A19N: "Airbus A319neo", A20N: "Airbus A320neo", A21N: "Airbus A321neo", A320: "Airbus A320", A321: "Airbus A321", A319: "Airbus A319",
+  A332: "Airbus A330-200", A333: "Airbus A330-300", A339: "Airbus A330-900neo", A343: "Airbus A340-300", A346: "Airbus A340-600", BCS1: "Airbus A220-100", BCS3: "Airbus A220-300",
   A359: "Airbus A350-900", A35K: "Airbus A350-1000", A388: "Airbus A380", A306: "Airbus A300-600",
-  B737: "Boeing 737-700", B738: "Boeing 737-800", B739: "Boeing 737-900", B38M: "Boeing 737 MAX 8", B39M: "Boeing 737 MAX 9", E295: "Embraer E195-E2",
-  B744: "Boeing 747-400", B748: "Boeing 747-8", B752: "Boeing 757-200", B763: "Boeing 767-300",
+  B737: "Boeing 737-700", B738: "Boeing 737-800", B739: "Boeing 737-900", B37M: "Boeing 737 MAX 7", B38M: "Boeing 737 MAX 8", B39M: "Boeing 737 MAX 9", E295: "Embraer E195-E2",
+  B744: "Boeing 747-400", B748: "Boeing 747-8", B752: "Boeing 757-200", B763: "Boeing 767-300", B78X: "Boeing 787-10",
   B772: "Boeing 777-200", B77L: "Boeing 777-200LR", B77W: "Boeing 777-300ER", B788: "Boeing 787-8", B789: "Boeing 787-9", B78X: "Boeing 787-10",
-  AT72: "ATR 72", AT75: "ATR 72-500", AT76: "ATR 72-600", DH8D: "Dash 8 Q400", E190: "Embraer E190", E195: "Embraer E195", E75L: "Embraer E175",
-  CRJ7: "Bombardier CRJ700", C208: "Cessna Caravan", B350: "Beechcraft King Air 350", B200: "Beechcraft King Air 200",
+  AT43: "ATR 42-300", AT45: "ATR 42-500", AT46: "ATR 42-600", AT72: "ATR 72", AT75: "ATR 72-500", AT76: "ATR 72-600", DH8D: "Dash 8 Q400", E190: "Embraer E190", E195: "Embraer E195", E75L: "Embraer E175", E290: "Embraer E190-E2",
+  CRJ2: "Bombardier CRJ200", CRJ7: "Bombardier CRJ700", CRJ9: "Bombardier CRJ900", C208: "Cessna Caravan", B350: "Beechcraft King Air 350", B200: "Beechcraft King Air 200",
   GLEX: "Bombardier Global Express", GL7T: "Bombardier Global 7500", GLF5: "Gulfstream G550", GLF6: "Gulfstream G650",
   CL60: "Bombardier Challenger 600", F2TH: "Dassault Falcon 2000", FA7X: "Dassault Falcon 7X", F900: "Dassault Falcon 900",
   LJ45: "Learjet 45", C56X: "Cessna Citation Excel", C68A: "Cessna Citation Latitude", PC12: "Pilatus PC-12", PC24: "Pilatus PC-24",
