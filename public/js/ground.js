@@ -127,6 +127,59 @@ export class Airport {
       g.accessDist = bd;
     }
     this.gates = gates.filter((g) => g.access >= 0 && g.accessDist < 260);
+
+    // ---- private jets: parking spots on the aprons beside the General Aviation terminal
+    // and its hangars (no jet bridges there, so lay out a grid of stands on the apron)
+    const ga = terms.find((t) => t.name === "GA");
+    if (ga) {
+      // all shapes here are flat [x, north, x, north, ...] arrays
+      const centre = (f) => { let x = 0, y = 0; const n = f.length / 2; for (let i = 0; i < f.length; i += 2) { x += f[i]; y += f[i + 1]; } return W(x / n, y / n); };
+      const inside = (pt, f) => {
+        let c = false;
+        for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) {
+          const a = W(f[i], f[i + 1]), b = W(f[j], f[j + 1]);
+          if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < ((b.x - a.x) * (pt.y - a.y)) / (b.y - a.y) + a.x) c = !c;
+        }
+        return c;
+      };
+      const gaC = centre(ga.p);
+      const others = terms.filter((t) => t !== ga).map((t) => centre(t.p));
+      const sheds = [ga.p, ...(data.hangars || []).map((h) => h.p).filter((f) => centre(f).distanceTo(gaC) < 700)];
+      for (const ap of data.aprons || []) {
+        const c = centre(ap);
+        if (c.distanceTo(gaC) > 450 || others.some((o) => o.distanceTo(c) < c.distanceTo(gaC))) continue;
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+        for (let i = 0; i < ap.length; i += 2) { const q = W(ap[i], ap[i + 1]); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
+        for (let x = x0 + 20; x < x1 - 20; x += 36) for (let y = y0 + 20; y < y1 - 20; y += 36) {
+          const spot = new THREE.Vector2(x, y);
+          if (!inside(spot, ap) || distToPoly(spot, ap) < 18) continue;
+          // nose towards the nearest hangar / GA building
+          let face = null, fd = Infinity;
+          for (const sh of sheds) { const f = closestOnPoly(spot, sh), d = f.distanceTo(spot); if (d < fd) { fd = d; face = f; } }
+          if (!face || fd < 15) continue;
+          const out = spot.clone().sub(face).normalize();
+          const door = spot.clone().addScaledVector(out, -38 * 0.32);
+          let bi = -1, bd = Infinity;
+          this.nodes.forEach((q, i) => { if (!this.main[i]) return; const d = q.distanceTo(spot); if (d < bd) { bd = d; bi = i; } });
+          if (bi < 0 || bd > 300) continue;
+          this.gates.push({ door, out, term: "GA", busy: null, access: bi, accessDist: bd, apron: true });
+        }
+      }
+    }
+  }
+
+  // Is there room at this gate for a plane of this wingspan, given who's parked next door?
+  fits(g, span) {
+    for (const h of this.gates) {
+      if (h === g || !h.busy) continue;
+      if (h.door.distanceTo(g.door) < ((span || 36) + (h.span || 36)) / 2 + 6) return false;
+    }
+    return true;
+  }
+
+  occupy(g, hex, span) {
+    g.busy = hex;
+    g.span = span || 36;
   }
 
   // Which runway is this aircraft lining up for? Returns the runway end or null.
@@ -185,19 +238,21 @@ export class Airport {
 
   // Terminal 1 is used only by IndiGo and Akasa (domestic). Everyone else, and their
   // international flights, use Terminal 2. Nothing on screen names the terminal.
-  terminalFor(airlineCode, intl) {
+  // Private jets park by the General Aviation terminal and hangars.
+  terminalFor(airlineCode, intl, priv) {
+    if (priv) return "GA";
     return T1_AIRLINES.has(airlineCode) && !intl ? "T1" : "T2";
   }
 
-  pickGate(airlineCode, near, span, intl) {
-    const term = this.terminalFor(airlineCode, intl);
-    let pool = this.gates.filter((g) => !g.busy && g.term === term);
+  pickGate(airlineCode, near, span, intl, priv) {
+    const term = this.terminalFor(airlineCode, intl, priv);
+    let pool = this.gates.filter((g) => !g.busy && g.term === term && this.fits(g, span));
     // terminal full: a live plane takes the spot of one we only placed from the schedule
     if (!pool.length && this.evict) {
       const g = this.gates.find((x) => x.term === term && x.busy && this.evict(x.busy));
       if (g) { g.busy = null; pool = [g]; }
     }
-    if (!pool.length && term === "T2") pool = this.gates.filter((g) => !g.busy && g.term !== "T1");
+    if (!pool.length && term === "T2") pool = this.gates.filter((g) => !g.busy && g.term !== "T1" && g.term !== "GA" && this.fits(g, span));
     if (!pool.length) return null;
     // a little randomness so not every flight heads to the same pier
     pool.sort((a, b) => a.door.distanceTo(near) - b.door.distanceTo(near));
@@ -244,7 +299,7 @@ export class Airport {
     const minRoll = plane.span < 30 ? 700 : 1300;
     const exits = e.exits.filter((x) => x.along > 380 + minRoll && x.along < e.len - 200);
     const firstExit = exits[0] ? this.nodes[exits[0].node] : e.thr;
-    const gate = this.pickGate(plane.airline, firstExit, plane.span, plane.intl);
+    const gate = this.pickGate(plane.airline, firstExit, plane.span, plane.intl, plane.priv);
     let taxi = null, exitUsed = null;
     for (const ex of exits.slice(0, 6)) {
       if (!gate) break;
@@ -257,7 +312,7 @@ export class Airport {
       pts.push({ x: stop.x, z: stop.y, y: 0, v: 0 });
       return { pts, runway: e.name, gate: null };
     }
-    gate.busy = plane.hex;
+    this.occupy(gate, plane.hex, plane.span);
     const exitOnRwy = e.thr.clone().addScaledVector(e.dir, exitUsed.along - 60);
     pts.push({ x: exitOnRwy.x, z: exitOnRwy.y, y: 0, v: 14 });
     this.appendTaxi(pts, taxi, gate);
@@ -269,11 +324,11 @@ export class Airport {
     const p2 = new THREE.Vector2(pos.x, pos.z);
     const start = this.nearestNode(p2);
     if (start < 0 || this.nodes[start].distanceTo(p2) > 400) return null;
-    const gate = this.pickGate(plane.airline, p2, plane.span, plane.intl);
+    const gate = this.pickGate(plane.airline, p2, plane.span, plane.intl, plane.priv);
     if (!gate) return null;
     const r = this.route(start, gate.access);
     if (!r) return null;
-    gate.busy = plane.hex;
+    this.occupy(gate, plane.hex, plane.span);
     const pts = [{ x: pos.x, y: 0, z: pos.z, v: 6 }];
     this.appendTaxi(pts, r, gate);
     return { pts, runway: null, gate };
@@ -377,9 +432,10 @@ export class Mover {
       const vmax = Math.sqrt(this.v[j] * this.v[j] + 2 * 1.6 * Math.max(0, dist));
       target = Math.min(target, vmax);
     }
+    if (this.hold) target = 0; // waiting for another plane to clear
     const acc = target > this.speed ? (target > 30 ? 2.0 : 1.2) : 2.2;
     this.speed += THREE.MathUtils.clamp(target - this.speed, -acc * dt, acc * dt);
-    this.speed = Math.max(this.speed, this.s < this.total - 2 ? 1.2 : 0);
+    if (!this.hold) this.speed = Math.max(this.speed, this.s < this.total - 2 ? 1.2 : 0);
     this.s = Math.min(this.total, this.s + this.speed * dt);
     if (this.s >= this.total - 0.05) { this.done = true; this.speed = 0; }
   }

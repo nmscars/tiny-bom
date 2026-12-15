@@ -2,7 +2,16 @@
 // between the (roughly 5-second) position updates.
 import * as THREE from "three";
 import { airlineFor } from "./info.js";
-import { buildAircraft } from "./aircraft.js";
+import { buildAircraft, specFor } from "./aircraft.js";
+
+// business jets and light aircraft: they use the General Aviation side, not the terminals
+const BIZ = /^(GLF|GLEX|GL5T|GL6T|GL7T|GL8T|CL30|CL35|CL60|C25|C5|C6|C68A|C700|C750|FA|F900|F2TH|E50P|E55P|E35L|E545|E550|LJ|H25|PC12|PC24|BE|C208|C172|C182|P180|PRM1|HDJT|SF50|G150|G280|ASTR|BE40)/;
+function isPrivate(ac, al) {
+  if (ac.t && BIZ.test(ac.t)) return true;
+  if (!al && (ac.category === "A1" || ac.category === "A2")) return true; // (airline ATRs report A2 too)
+  if (al && al.code === "VJT") return true; // VistaJet
+  return false;
+}
 import { Mover } from "./ground.js";
 
 const STALE_MS = 10000; // no fresh position for this long = transponder has gone quiet
@@ -67,6 +76,7 @@ class Plane {
     this.modelKey = key;
     this.color = al ? al.color : "#7d8894";
     this.airline = al ? al.code : null;
+    this.priv = isPrivate(ac, al);
     this.model.clear();
     const m = buildAircraft(ac, al);
     this.model.add(m.group);
@@ -138,6 +148,7 @@ class Plane {
   // Transponder went quiet: hand over to the planned landing / taxi.
   startEstimate(mover) {
     this.mover = mover;
+    this.moverStart = Date.now();
     this.synthSince = Date.now();
     this.offset.set(0, 0, 0);
   }
@@ -269,11 +280,12 @@ export class Fleet {
     const ap = this.airport;
     if (!ap || this.planes.has(ac.hex)) return false;
     const al = airlineFor(ac.flight);
-    const term = ap.terminalFor(al ? al.code : null, ac.intl);
-    const free = ap.gates.filter((g) => !g.busy && g.term === term);
+    const term = ap.terminalFor(al ? al.code : null, ac.intl, isPrivate(ac, al));
+    const span = specFor(ac).span;
+    const free = ap.gates.filter((g) => !g.busy && g.term === term && ap.fits(g, span));
     if (!free.length) return false; // terminal full: leave it off rather than park it at the wrong one
     const gate = free[Math.floor(Math.random() * free.length)];
-    gate.busy = ac.hex;
+    ap.occupy(gate, ac.hex, span);
     const stand = gate.door.clone().addScaledVector(gate.out, 38 * 0.32);
     const lineUp = gate.door.clone().addScaledVector(gate.out, 38 * 0.32 + 45);
     const plan = { pts: [{ x: lineUp.x, y: 0, z: lineUp.y, v: 1 }, { x: stand.x, y: 0, z: stand.y, v: 0, park: true }], runway: null, gate };
@@ -319,6 +331,7 @@ export class Fleet {
 
   tick(dt, camera, labelsOn) {
     const now = Date.now();
+    this.keepApart(dt * (window.__timeScale || 1));
     for (const p of this.planes.values()) p.tick(now, dt, camera, labelsOn);
     // scheduled departures leave the model at 5,000 ft, like live ones
     for (const [hex, p] of this.planes) {
@@ -326,6 +339,67 @@ export class Fleet {
         if (this.onDeparted) this.onDeparted(p);
         this.remove(hex);
       }
+    }
+  }
+
+  // Ground traffic rule for the planes we move ourselves (estimates and schedule-placed
+  // planes): never drive into another aircraft. A plane stops while anything is in its
+  // path, wingtip to wingtip, and waits. If two block each other (nose to nose on one
+  // taxiway), one of them gives up and is taken off the model after a while, as it is
+  // only an estimate anyway.
+  keepApart(dt) {
+    const ground = [...this.planes.values()].filter((p) => p.shown !== false && p.onGround && p.pos.y < 5);
+    const blocks = (p, q) => {
+      const m = p.mover;
+      if (!m || m.done) return false;
+      const ph = m.phase;
+      if (ph !== "taxi" && ph !== "pushback") return false;
+      const i = m.seg(), a = m.pts[i - 1], b = m.pts[i];
+      let fx = b.x - a.x, fz = b.z - a.z;
+      const L = Math.hypot(fx, fz) || 1; fx /= L; fz /= L;
+      const rx = q.pos.x - p.pos.x, rz = q.pos.z - p.pos.z;
+      const along = rx * fx + rz * fz, lat = Math.abs(rx * fz - rz * fx);
+      // nosing into its own stand: the neighbours either side are not in the way
+      const qParked = !q.mover || q.mover.done;
+      if (qParked && m.total - m.s < 90 && lat > 8) return false;
+      const ahead = ((p.len || 38) + (q.len || 38)) / 2 + 25;
+      const wide = ((p.span || 36) + (q.span || 36)) / 2 + 3;
+      return along > -5 && along < ahead && lat < wide;
+    };
+    // one take-off or landing on the runways at a time
+    const runwayBusy = (me) => [...this.planes.values()].some((q) => q !== me && q.mover && q.pos.y < 150 &&
+      (q.mover.phase === "takeoff" || q.mover.phase === "rollout" || (q.mover.phase === "climb" && q.pos.y < 150) ||
+       (q.mover.phase === "approach" && q.pos.y < 120)));
+    for (const p of ground) {
+      const m = p.mover;
+      if (!m) continue;
+      // leaving the stand frees the gate for the next arrival
+      if (p.departing && m.s > 150 && this.airport) this.airport.release(p.hex);
+      let hold = false, stuck = false;
+      if (m.depart && m.phase === "taxi") {
+        // about to line up: wait if someone is taking off or landing
+        const i = m.seg();
+        let next = -1;
+        for (let j = i; j < m.v.length; j++) if (m.v[j] >= 30) { next = j; break; }
+        if (next > 0 && m.cum[next - 1] - m.s < 120 && m.cum[next - 1] - m.s > 3 && runwayBusy(p)) hold = true; // stop short of the line-up point
+      }
+      for (const q of ground) {
+        if (q === p || !blocks(p, q)) continue;
+        if (blocks(q, p)) {
+          // blocking each other: the one that started later waits, the other goes
+          if ((p.moverStart || 0) >= (q.moverStart || 0)) { hold = true; stuck = true; }
+        } else hold = true;
+      }
+      m.hold = hold;
+      p.waited = hold ? (p.waited || 0) + dt : 0;
+      if (stuck && p.waited > 30) p.giveUp = true;
+      else if (hold && p.waited > 120) p.giveUp = true;
+    }
+    for (const [hex, p] of this.planes) {
+      if (!p.giveUp) continue;
+      if (this.airport) this.airport.release(hex);
+      this.remove(hex);
+      if (this.onGaveUp) this.onGaveUp(p);
     }
   }
 

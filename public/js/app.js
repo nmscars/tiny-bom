@@ -153,7 +153,7 @@ function altText(p) {
     return { pushback: "pushing back · est.", taxi: "taxiing out · est.", takeoff: "taking off · est." }[ph] || "departing · est.";
   }
   if (p.scheduled) return "at gate · sched.";
-  if (p.mover) return { approach: "landing · est.", rollout: "landing · est.", taxi: "taxiing · est.", parked: "at gate · est." }[p.mover.phase];
+  if (p.mover) return { approach: "landing · est.", rollout: "landing · est.", taxi: "taxiing · est.", parked: p.plan?.gate?.term === "GA" ? "by the hangars · est." : "at gate · est." }[p.mover.phase];
   if (p.onGround) return (ac.gs ?? 0) > 3 ? "taxiing" : "parked";
   const ft = typeof ac.alt_baro === "number" ? ac.alt_baro : ac.alt_geom;
   if (ft == null) return "";
@@ -316,8 +316,7 @@ function startDeparture(p, d) {
   const gate = p.plan?.gate;
   const plan = gate && ap.planTaxiOut(gate, ap.lastLanding || "27");
   if (!plan) { ap.release(p.hex); fleet.remove(p.hex); return; }
-  ap.release(p.hex);
-  p.departing = true;
+  p.departing = true; // the gate stays taken until it has pushed back and moved off
   if (d) {
     p.board = d;
     p.ac = { ...p.ac, flight: d.cs || d.num || p.ac.flight };
@@ -516,7 +515,7 @@ function statusLine(p, route) {
   }
   if (p.mover) {
     const rw = p.plan?.runway ? `runway ${p.plan.runway}` : "the runway";
-    const term = p.plan?.gate ? "the gate" : "the apron";
+    const term = p.plan?.gate?.term === "GA" ? "the private-jet apron by the hangars" : p.plan?.gate ? "the gate" : "the apron";
     return {
       approach: `Transponder's gone quiet, so we're estimating: lining up for ${rw}`,
       rollout: `Touched down on ${rw} (estimated)`,
@@ -872,6 +871,12 @@ async function boot() {
   };
   fleet.isArrival = (p) => classify(p) === "arr";
   fleet.isOverflight = (p) => classify(p) === "other";
+  fleet.onGaveUp = (p) => {
+    if (state.selected === p.hex) {
+      closeCard();
+      toast(`We lost track of ${flightLabel(p) || "that plane"} on the ground, so we've taken our estimate off the map.`);
+    }
+  };
   fleet.onDeparted = (p) => {
     if (state.selected === p.hex) {
       closeCard();
