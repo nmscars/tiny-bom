@@ -4,7 +4,7 @@ import { buildScene } from "./scene.js";
 import { Fleet, toWorld } from "./planes.js";
 import { Airport, Mover } from "./ground.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
-import { flightRecordMatchesAircraft } from "./flight-identity.js";
+import { flightRecordMatchesAircraft, normalizeAircraftIdentifier } from "./flight-identity.js";
 
 const $ = (s) => document.querySelector(s);
 const POLL_MS = 5000;
@@ -289,7 +289,7 @@ async function loadBoard() {
     const push = (m, k, f) => { if (!k) return; if (!m.has(k)) m.set(k, []); m.get(k).push(f); };
     for (const f of d.flights || []) {
       push(byHex, f.hex, f);
-      push(byReg, f.reg, f);
+      push(byReg, normalizeAircraftIdentifier(f.reg), f);
       push(byCs, f.cs, f);
       if (f.num !== f.cs) push(byCs, f.num, f);
     }
@@ -403,7 +403,7 @@ function boardRoute(p) {
   const b = state.board;
   // Prefer the live callsign, then the stable airframe identifiers. Registration
   // links inbound and outbound legs when the published flight number changes.
-  let c = (ac.flight && b.byCs.get(ac.flight)) || (ac.hex && b.byHex.get(ac.hex)) || (ac.r && b.byReg.get(ac.r.trim().toUpperCase()));
+  let c = (ac.flight && b.byCs.get(ac.flight)) || (ac.hex && b.byHex.get(ac.hex)) || (ac.r && b.byReg.get(normalizeAircraftIdentifier(ac.r)));
   if (!c || !c.length) return null;
   // What is the plane actually doing? The board lists an aircraft's flight in and its
   // next flight out, so a landing plane can match only its next departure (and vice
