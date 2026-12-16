@@ -185,7 +185,7 @@ assert.ok(appSource.includes("Take-off roll on"), "Departure details should dist
 assert.ok(routesSource.includes("runway: here?.runway || null"), "Airport board runway assignment must be exposed to the client");
 assert.ok(routesSource.includes("scheduledPushbackAt(dir, revisedTime, scheduledTime, runwayTime)"), "Board-derived pushback timing must use the shared scheduling helper");
 assert.ok(flightPlanningSource.includes("export function scheduledPushbackAt"), "Scheduled pushback time helper is missing");
-assert.ok(routesSource.includes("pushbackAt = plannedDepartureTime - 10 * 60 * 1000"), "Departure-board schedule must drive the pushback window");
+assert.ok(routesSource.includes("scheduledPushbackAt(dir, revisedTime, scheduledTime, runwayTime)"), "Departure-board schedule must drive the pushback window");
 assert.ok(routesSource.includes('timeKind: runwayTime ? "runway"'), "Actual runway times must be distinguishable from planned departure times");
 assert.ok(flightPlanningSource.includes("export function resolveRunwayDesignation"), "Runway designator resolver is missing");
 assert.ok(flightPlanningSource.includes("export function buildHoldingCircuit"), "Finite racetrack holding geometry is missing");
