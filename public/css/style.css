@@ -33,7 +33,7 @@ body.ready #loading { opacity: 0; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------- glass panels ---------- */
-.brand, .tools, #panel, #card, .views, .foot, #toast {
+.brand, .tools, .camctl, #panel, #card, .views, .foot, #toast {
   position: fixed; z-index: 10;
   background: var(--paper);
   backdrop-filter: blur(14px) saturate(1.2);
@@ -142,6 +142,12 @@ body.ready #loading { opacity: 0; }
 #about a { color: inherit; }
 
 /* ---------- phones ---------- */
+.camctl { right: 16px; bottom: 52px; padding: 4px; display: flex; align-items: center; gap: 2px; }
+.camctl button { width: 34px; height: 32px; border: 0; border-radius: 8px; background: transparent; font-size: 17px; line-height: 1; color: var(--ink); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
+.camctl button:hover { background: rgba(0,0,0,.06); }
+.camctl button.held { background: var(--ink); color: #fff; }
+.camctl .sep { width: 1px; height: 18px; background: rgba(0,0,0,.12); margin: 0 3px; }
+
 @media (max-width: 760px) {
   .brand { left: 10px; right: 10px; top: 10px; max-width: none; padding: 10px 14px; }
   .brand h1 { font-size: 21px; }
@@ -155,5 +161,7 @@ body.ready #loading { opacity: 0; }
   #card { left: 10px; right: 10px; width: auto; bottom: 118px; z-index: 13; }
   .views { bottom: 10px; left: 10px; right: 10px; transform: none; }
   .foot { display: none; }
+  .camctl { right: 10px; bottom: 114px; }
+  .camctl button { width: 38px; height: 36px; }
   .views .cta { order: -1; margin: 0 4px 0 0; }
 }

@@ -769,6 +769,37 @@ controls.addEventListener("start", () => { tween = null; });
 // ---------------- buttons ----------------
 function toggle(btn, on) { btn.classList.toggle("on", on); btn.setAttribute("aria-pressed", on); }
 $("#btn-labels").addEventListener("click", (e) => { state.labels = !state.labels; toggle(e.currentTarget, state.labels); });
+// ---- on-screen camera pad: rotate, zoom, tilt. A tap moves one step; holding keeps going.
+const pad = { kind: null, dir: 0, until: 0, btn: null };
+const sph = new THREE.Spherical();
+const off = new THREE.Vector3();
+function stepCamPad(dt) {
+  if (!pad.kind) return;
+  if (!pad.btn && performance.now() > pad.until) { pad.kind = null; return; }
+  off.copy(camera.position).sub(controls.target);
+  sph.setFromVector3(off);
+  if (pad.kind === "rot") sph.theta += pad.dir * dt * 1.1;
+  if (pad.kind === "tilt") sph.phi = THREE.MathUtils.clamp(sph.phi - pad.dir * dt * 0.6, 0.08, controls.maxPolarAngle);
+  if (pad.kind === "zoom") sph.radius = THREE.MathUtils.clamp(sph.radius * Math.exp(-pad.dir * dt * 1.4), controls.minDistance, controls.maxDistance);
+  off.setFromSpherical(sph);
+  camera.position.copy(controls.target).add(off);
+}
+for (const b of document.querySelectorAll(".camctl button")) {
+  const start = (e) => {
+    e.preventDefault();
+    tween = null; // stop any preset-view flight in progress
+    pad.kind = b.dataset.cam; pad.dir = +b.dataset.dir; pad.btn = b; pad.until = performance.now() + 320;
+    b.classList.add("held");
+    b.setPointerCapture?.(e.pointerId);
+  };
+  const stop = () => { if (pad.btn === b) pad.btn = null; b.classList.remove("held"); };
+  b.addEventListener("pointerdown", start);
+  b.addEventListener("pointerup", stop);
+  b.addEventListener("pointercancel", stop);
+  b.addEventListener("lostpointercapture", stop);
+  b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tween = null; pad.kind = b.dataset.cam; pad.dir = +b.dataset.dir; pad.btn = null; pad.until = performance.now() + 320; } });
+}
+
 $("#btn-turn").addEventListener("click", (e) => { controls.autoRotate = !controls.autoRotate; toggle(e.currentTarget, controls.autoRotate); });
 $("#btn-reset").addEventListener("click", () => { closeCard(); VIEWS.overview(); });
 $("#card-close").addEventListener("click", closeCard);
@@ -857,6 +888,7 @@ function frame(now) {
   }
 
   stepTween(now);
+  stepCamPad(dt);
   controls.update();
   // shadow camera follows the view target so shadows stay crisp where you look
   sun.target.position.set(controls.target.x * 0.5, 0, controls.target.z * 0.5);

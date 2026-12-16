@@ -72,6 +72,17 @@
     <button id="btn-show" class="cta">Show me a plane →</button>
   </nav>
 
+  <div class="camctl" role="toolbar" aria-label="Move the view">
+    <button data-cam="rot" data-dir="1" title="Rotate left" aria-label="Rotate left">⟲</button>
+    <button data-cam="rot" data-dir="-1" title="Rotate right" aria-label="Rotate right">⟳</button>
+    <span class="sep"></span>
+    <button data-cam="zoom" data-dir="-1" title="Zoom out" aria-label="Zoom out">−</button>
+    <button data-cam="zoom" data-dir="1" title="Zoom in" aria-label="Zoom in">+</button>
+    <span class="sep"></span>
+    <button data-cam="tilt" data-dir="1" title="Tilt down (look more from above)" aria-label="Tilt down">▲</button>
+    <button data-cam="tilt" data-dir="-1" title="Tilt up (look more from the side)" aria-label="Tilt up">▼</button>
+  </div>
+
   <footer class="foot">
     © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · flight data <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> · <a href="#about" id="btn-about">more</a>
   </footer>
