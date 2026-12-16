@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildServiceRoadNetwork, routeServiceVehicle, isServiceStandClear, hasVehicleClearance } from "../public/js/service-routing.js";
+import { buildApronRouteNetwork, routeServiceVehicle, isServiceStandClear, hasVehicleClearance } from "../public/js/service-routing.js";
 
 const network = buildServiceRoadNetwork([
   { p: [0, 0, 10, 0] },
