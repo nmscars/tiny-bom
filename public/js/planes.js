@@ -1,4 +1,4 @@
-import { rankGateCandidates } from "./ground.js";
+import { rankGateCandidates } from "./gate-allocation.js";
 // Little aircraft models and the bookkeeping that moves them smoothly
 // between the (roughly 5-second) position updates.
 import * as THREE from "three";
