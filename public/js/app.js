@@ -326,6 +326,11 @@ function syncScheduled() {
     if (heard(f) || heard(d)) continue; // a receiver can hear it: the live plane wins
 
     const known = !!(f.reg || f.hex);
+    const alreadyDeparted = d && (
+      (d.runwayTime && d.runwayTime <= now) || /departed|en.?route/i.test(d.status || "")
+    );
+    if (alreadyDeparted) continue; // never replay an actual departure as a simulated pushback
+
     if (d && d.pushbackAt) {
       // The board's scheduled/revised departure time drives pushback. A runwayTime
       // is actual take-off data and must never be replayed as a new departure.

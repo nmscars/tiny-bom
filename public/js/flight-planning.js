@@ -7,8 +7,10 @@ export function resolveRunwayDesignation(value, runwayNames, preferred = null) {
     const match = String(token).toUpperCase().match(/(\d{1,2})\s*([LCR])?/);
     return match ? String(Number(match[1])).padStart(2, "0") + (match[2] || "") : null;
   };
-  const tokens = [...String(value).toUpperCase().matchAll(/(?:^|[^A-Z0-9])(\d{1,2})\s*([LCR])?(?=$|[^A-Z0-9])/g)]
-    .map((m) => String(Number(m[1])).padStart(2, "0") + (m[2] || ""));
+  const tokens = [...String(value).toUpperCase().matchAll(/(\d{1,2})\s*([LCR])?/g)]
+    .map((m) => ({ token: String(Number(m[1])).padStart(2, "0") + (m[2] || ""), number: Number(m[1]) }))
+    .filter((m) => m.number >= 1 && m.number <= 36)
+    .map((m) => m.token);
   if (!tokens.length) {
     const direct = names.find((name) => name === String(value).trim().toUpperCase());
     return direct ? runwayNames[names.indexOf(direct)] : null;

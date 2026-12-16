@@ -356,15 +356,23 @@ export class Airport {
     } else {
       return null; // close in but well off the centreline: we can't honestly guess its path
     }
+    const thresholdIndex = pts.length;
     pts.push({ x: e.thr.x, z: e.thr.y, v: vTd + 4, ground: false });
+    const touchdownIndex = pts.length;
     pts.push({ x: td.x, z: td.y, y: 0, v: vTd, touchdown: true });
     // A real approach never doubles back: no leg may turn more than ~100 degrees from the
     // one before (starting from the plane's own heading). If ours would, don't draw it.
     {
       const hd = (a, b) => (Math.atan2(b.x - a.x, -(b.z - a.z)) * 180) / Math.PI;
       const diff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+      const holdStartIndex = pts.findIndex((point) => point.holdingStart);
+      const holdEndIndex = pts.findIndex((point) => point.holdingEnd);
       let prev = trackDeg;
       for (let i = 1; i < pts.length; i++) {
+        // Validate the join into the hold and the return to final, but do not
+        // reject the intentional 180-degree turns inside the racetrack itself.
+        if (holdStartIndex >= 0 && i > holdStartIndex && i <= holdEndIndex) continue;
+        if (holdEndIndex >= 0 && i === holdEndIndex + 1) prev = e.hdg;
         const h = hd(pts[i - 1], pts[i]);
         if (diff(h, prev) > 100) return null;
         prev = h;
@@ -378,7 +386,8 @@ export class Airport {
       acc += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
       if (pts[i].y === undefined) pts[i].y = Math.max(15, pos.y * (1 - acc / total));
     }
-    pts[pts.length - 2].y = 15;
+    pts[thresholdIndex].y = 15;
+    pts[touchdownIndex].y = 0;
 
     // rollout to an exit 1.2 – 2.6 km down the runway (shorter for small aircraft)
     const minRoll = plane.span < 30 ? 700 : 1300;

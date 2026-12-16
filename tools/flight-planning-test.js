@@ -3,6 +3,8 @@ import { buildHoldingCircuit, resolveRunwayDesignation } from "../public/js/flig
 
 const ends = ["09", "27", "14", "32"];
 assert.equal(resolveRunwayDesignation("RWY 27", ends), "27");
+assert.equal(resolveRunwayDesignation("RWY27", ends), "27");
+assert.equal(resolveRunwayDesignation("27L", ["27", "09"]), "27");
 assert.equal(resolveRunwayDesignation("Runway 09", ends), "09");
 assert.equal(resolveRunwayDesignation("09/27", ends, "27"), "27");
 assert.equal(resolveRunwayDesignation("14L", ["14", "32"]), "14");
