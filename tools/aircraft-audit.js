@@ -111,6 +111,35 @@ assert.ok(source.includes("liveryFor(airline, ac.r, ac.liveryVariant || null)"),
 assert.ok(gallerySource.includes("liveryVariant]"), "Livery gallery must parse special scheme choices");
 for (const key of variantKeys) assert.ok(gallerySource.includes(":" + key.split(":")[1]), "Gallery missing special scheme " + key);
 
+// Fuselage text and registrations must have the same readable nose-to-tail
+// orientation on both sides. The body-strip UV direction is shared by both sides.
+const titleStart = source.indexOf("function titleTexture(liv)");
+const titleEnd = source.indexOf("\nfunction registrationTexture", titleStart);
+assert.ok(titleStart >= 0 && titleEnd > titleStart, "Airline title texture builder is missing");
+const titleRenderer = source.slice(titleStart, titleEnd);
+assert.ok(titleRenderer.includes("g.translate(W2, 0)") && titleRenderer.includes("g.scale(-1, 1)"), "Airline titles must be flipped into readable nose-to-tail order");
+assert.ok(source.includes("titleTexture(liv)"), "Both fuselage sides must use the same title orientation");
+assert.ok(!source.includes("titleTexture(liv, s.side"), "Do not reverse only one fuselage side");
+const regStart = source.indexOf("function registrationTexture(reg)");
+const regEnd = source.indexOf("\nfunction windowTexture", regStart);
+assert.ok(regStart >= 0 && regEnd > regStart, "Registration texture builder is missing");
+const regRenderer = source.slice(regStart, regEnd);
+assert.ok(regRenderer.includes("g.translate(W, 0)") && regRenderer.includes("g.scale(-1, 1)"), "Aircraft registrations must be readable on both sides");
+assert.ok(source.includes("registrationTexture(registration)"), "Both sides must use the same registration orientation");
+assert.ok(!source.includes("registrationTexture(registration, s.side"), "Do not mirror only one aircraft side");
+
+const dlhRow = liveryRows.find((line) => /^\s{2}DLH:/.test(line));
+assert.ok(dlhRow, "Lufthansa livery is missing");
+assert.match(dlhRow, /signature:\s*"lufthansa"/, "Current Lufthansa gold crane roundel is missing");
+assert.ok(!/mark:\s*"DLH"/.test(dlhRow), "Do not add a separate Lufthansa wordmark below the tail emblem");
+const lufthansaSignature = source.slice(source.indexOf("function drawSignatureFin"), source.indexOf("function titleTexture"));
+assert.ok(lufthansaSignature.includes("case 'lufthansa':"), "Current Lufthansa tail signature is missing");
+assert.ok(lufthansaSignature.includes("case 'lufthansa-classic':"), "Classic Lufthansa crane signature is missing");
+assert.ok(!source.includes("case 'DLH': label('Lufthansa'"), "Do not put the Lufthansa wordmark on the tail");
+const classicLufthansa = variantMatch[1].match(/"DLH:retro":\s*\{([\s\S]*?)\n  \}/);
+assert.ok(classicLufthansa, "Classic Lufthansa scheme must be available");
+assert.match(classicLufthansa[1], /signature:\s*"lufthansa-classic"/, "Classic Lufthansa variant must use the white crane emblem");
+
 // Doors must remain transparent, unfilled perimeter lines only.
 const doorStart = source.indexOf("function doorTexture(spec) {");
 const doorEnd = source.indexOf("\n}\n// A curved strip", doorStart);
