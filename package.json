@@ -7,9 +7,10 @@
     "node": "22.x"
   },
   "scripts": {
-    "test": "node --check api/routes.js && node --check public/js/flight-planning.js && node --check public/js/aircraft.js && node --check tools/standard-livery-test.js && node --check public/js/planes.js && node --check public/js/info.js && node --check public/js/scene.js && node --check public/js/ground.js && node --check public/js/gate-allocation.js && node --check public/js/taxiway-control.js && node --check public/js/flight-identity.js && node --check public/js/app.js && node tools/flight-identity-test.js && node tools/flight-planning-test.js && node tools/ground-operations-test.js && node tools/standard-livery-test.js && node tools/aircraft-audit.js",
+    "test": "node --check api/routes.js && node --check public/js/flight-planning.js && node --check public/js/aircraft.js && node --check tools/standard-livery-test.js && node --check tools/turnaround-test.js && node --check public/js/planes.js && node --check public/js/info.js && node --check public/js/scene.js && node --check public/js/ground.js && node --check public/js/gate-allocation.js && node --check public/js/taxiway-control.js && node --check public/js/turnaround.js && node --check public/js/flight-identity.js && node --check public/js/app.js && node tools/flight-identity-test.js && node tools/flight-planning-test.js && node tools/ground-operations-test.js && node tools/standard-livery-test.js && node tools/turnaround-test.js && node tools/aircraft-audit.js",
     "test:aircraft": "node tools/aircraft-audit.js",
     "test:flight-planning": "node tools/flight-planning-test.js",
-    "test:flight-identity": "node tools/flight-identity-test.js"
+    "test:flight-identity": "node tools/flight-identity-test.js",
+    "test:turnaround": "node tools/turnaround-test.js"
   }
 }

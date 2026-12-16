@@ -488,7 +488,7 @@ export function buildScene(data, renderer) {
     group.add(vehicle);
     const moving = i % 6 === 0;
     const destination = start.clone().addScaledVector(new THREE.Vector3(-gate.out.z, 0, gate.out.x), 12 * side);
-    serviceFleet.push({ group: vehicle, start, destination, moving, phase: i * 0.37, speed: 0.12 + (i % 3) * 0.025 });
+    serviceFleet.push({ group: vehicle, kind: serviceKinds[i % serviceKinds.length], start, phase: i * 0.37, assignedHex: null });
   });
 
   // Runway edge and taxiway lights are recessed points, switched on only in night mode.
@@ -620,19 +620,37 @@ export function buildScene(data, renderer) {
 
   info.places.center = new THREE.Vector3(0, 0, 0);
   info.setNight = (night) => { nightLights.visible = !!night; };
-  const tick = (now, dt) => {
+  const tick = (now, dt, planes = new Map()) => {
+    // Dispatch only a vehicle whose type matches the active turnaround task.
+    // Each aircraft and vehicle can receive at most one assignment per frame.
+    const active = [...(planes?.values?.() || [])].filter((plane) =>
+      plane.turnaround?.service && plane.plan?.gate && !plane.departing && plane.onGround && plane.mover?.done);
+    const assigned = new Set();
     for (const item of serviceFleet) {
-      if (item.moving) {
-        const phase = ((now * 0.000035 * item.speed + item.phase) % 2);
-        const k = phase <= 1 ? phase : 2 - phase;
-        item.group.position.lerpVectors(item.start, item.destination, k);
-        const direction = item.destination.clone().sub(item.start);
-        item.group.rotation.y = Math.atan2(direction.z, direction.x);
-        const speed = 0.2 + Math.abs(phase - 1) * 0.3;
-        for (const wheel of item.group.userData.wheels || []) wheel.rotation.z += dt * speed * 3;
+      let target = null, targetHex = null, best = Infinity;
+      for (const plane of active) {
+        if (assigned.has(plane.hex) || plane.turnaround.service !== item.kind) continue;
+        const gate = plane.plan.gate;
+        const stand = new THREE.Vector3(gate.door.x + gate.out.x * 12, 0.48, gate.door.y + gate.out.y * 12);
+        const d = item.group.position.distanceTo(stand);
+        if (d < best) { best = d; target = stand; targetHex = plane.hex; }
+      }
+      if (target) assigned.add(targetHex);
+      if (targetHex !== item.assignedHex) {
+        item.assignedHex = targetHex;
+        item.target = target || item.start;
+      }
+      const destination = item.target || item.start;
+      const delta = destination.clone().sub(item.group.position);
+      const distance = delta.length();
+      if (distance > 0.2) {
+        delta.normalize();
+        item.group.position.addScaledVector(delta, Math.min(distance, dt * 4.5));
+        item.group.rotation.y = Math.atan2(delta.z, delta.x);
+        for (const wheel of item.group.userData.wheels || []) wheel.rotation.z += dt * 5;
       }
       const beacon = item.group.userData.beacon;
-      if (beacon) beacon.visible = Math.floor(now / 540 + item.phase * 10) % 2 === 0;
+      if (beacon) beacon.visible = !!item.assignedHex && Math.floor(now / 540 + item.phase * 10) % 2 === 0;
     }
   };
   return { group, info, tick };

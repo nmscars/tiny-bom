@@ -644,7 +644,8 @@ function statusLine(p, route) {
     const next = nd && nd.time
       ? ` Next out: ${nd.label || "its next flight"} to ${nd.ap?.name || "?"} at ${hm(nd.time)}.`
       : p.ac?.r ? " Its next flight isn't on the board for the next few hours, so it's staying put." : "";
-    return `At the gate. The airport's board says it landed${t ? ` at ${t}` : ""}.${next} Its transponder is off, so the gate is our guess.`;
+    const service = p.turnaround ? ` Ground handling: ${p.turnaround.label.toLowerCase()} (${Math.round(p.turnaround.progress * 100)}% complete).` : "";
+    return `At the gate. The airport's board says it landed${t ? ` at ${t}` : ""}.${next} Its transponder is off, so the gate is our guess.${service}`;
   }
   if (p.mover) {
     const rw = p.plan?.runway ? `runway ${p.plan.runway}` : "the runway";
@@ -654,7 +655,7 @@ function statusLine(p, route) {
       approach: `Transponder's gone quiet, so we're estimating: lining up for ${rw}`,
       rollout: `Touched down on ${rw} (estimated)`,
       taxi: `Taxiing to ${term} (estimated)`,
-      parked: `Parked at ${term} (estimated). Welcome to Mumbai!`,
+      parked: `Parked at ${term} (estimated). Welcome to Mumbai!${p.turnaround ? ` Ground handling: ${p.turnaround.label.toLowerCase()} (${Math.round(p.turnaround.progress * 100)}% complete).` : ""}`,
     }[p.mover.phase];
   }
   const kind = classify(p);
@@ -1001,7 +1002,7 @@ function frame(now) {
   // estimated planes on by the time we missed, and jump live ones to where they are now.
   if (real > 1) fleet.fastForward(real - dt);
   fleet.tick(dt, camera, state.labels);
-  airportTick(now, dt);
+  airportTick(now, dt, fleet.planes);
 
   // follow mode: carry the camera along with the plane, but let the user orbit
   const fp = state.follow && fleet.planes.get(state.follow);
