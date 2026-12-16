@@ -460,6 +460,26 @@ function wingGeometry(s, f, liv) {
     const tipTE = new THREE.Vector3(tip.x - ct, tip.y, side * semi);
     parts.push(colorize(slab(rootLE, kinkLE, kinkTE, rootTE, cr * 0.11, cKink * 0.11), wingCol));
     parts.push(colorize(slab(kinkLE, tipLE, tipTE, kinkTE, cKink * 0.11, ct * 0.1), wingCol));
+    // Fine control-surface breaks on the upper wing: flap and aileron
+    // boundaries are raised just above the wing skin so they remain legible
+    // at airport-scene scale without looking like heavy painted stripes.
+    const seamRadius = Math.max(0.012, Math.min(0.026, cr * 0.004));
+    const addWingSeam = (from, to) => {
+      const pointAt = (fraction) => {
+        const chord = cr + (ct - cr) * fraction;
+        const lead = xLE - tanS * b * fraction;
+        return new THREE.Vector3(
+          lead - chord * 0.72,
+          y0 + b * fraction * dihedral + chord * 0.055 + 0.012,
+          side * (z0 + b * fraction),
+        );
+      };
+      const curve = new THREE.CatmullRomCurve3([pointAt(from), pointAt((from + to) / 2), pointAt(to)]);
+      const seam = new THREE.TubeGeometry(curve, 12, seamRadius, 5, false);
+      parts.push(colorize(clean(seam), "#aeb5bc"));
+    };
+    addWingSeam(0.12, 0.58); // trailing-edge flap boundary
+    addWingSeam(0.72, 0.96); // aileron boundary
     const wcol = liv.winglet || liv.fin.c[0];
     const h = s.span * 0.065;
     if (s.tip === "sharklet" || s.tip === "blended" || s.tip === "curved" || s.tip === "winglet") {
