@@ -5,6 +5,7 @@ const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf
 const source = read("public/js/aircraft.js");
 const airlineSource = read("public/js/info.js");
 const planesSource = read("public/js/planes.js");
+const groundSource = read("public/js/ground.js");
 const sceneSource = read("public/js/scene.js");
 const appSource = read("public/js/app.js");
 const gallerySource = read("tools/livery-gallery.html");
