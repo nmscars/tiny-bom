@@ -3,6 +3,7 @@
 // roll out, turn off at a real exit, and taxi along real taxiways to a gate.
 // World coordinates: x = east, z = south (-north), y = up (metres).
 import * as THREE from "three";
+import { buildHoldingCircuit, resolveRunwayDesignation } from "./flight-planning.js";
 
 // Gate allocations at BOM aren't in any free data feed, so arrivals simply head
 // for a free gate near where they leave the runway.
@@ -55,6 +56,8 @@ export class Airport {
       this.ends.push({ name: rw.ends[1], thr: b, dir: ab.clone().negate(), len, rw });
     }
     for (const e of this.ends) e.hdg = (Math.atan2(e.dir.x, -e.dir.y) * 180) / Math.PI; // track in degrees
+    this.lastLanding = null;
+    this.lastLandingAt = 0;
 
     // ---- taxiway graph (OSM ways share nodes at junctions, so equal coordinates join up)
     this.nodes = []; // Vector2
@@ -182,6 +185,34 @@ export class Airport {
     g.span = span || 36;
   }
 
+  resolveRunway(value, preferred = null) {
+    const name = resolveRunwayDesignation(value, this.ends.map((e) => e.name), preferred);
+    return name ? this.ends.find((e) => e.name === name) || null : null;
+  }
+
+  // Use the exact runway supplied for this flight first. If it is not yet assigned,
+  // infer the active direction from recent actual departures/arrivals on the board,
+  // then recent observed landings. The final 27 fallback is explicitly an estimate.
+  chooseDepartureRunway(boardRunway, boardList = []) {
+    const direct = this.resolveRunway(boardRunway, this.lastLanding);
+    if (direct) return { name: direct.name, source: "departure board" };
+
+    const now = Date.now();
+    const recent = boardList
+      .filter((f) => f.dir === "dep" && f.runway && f.timeKind === "runway" && f.time && now >= f.time && now - f.time < 2 * 3600e3)
+      .sort((a, b) => b.time - a.time);
+    for (const flight of recent.slice(0, 8)) {
+      const end = this.resolveRunway(flight.runway);
+      if (end) return { name: end.name, source: "recent departure board traffic" };
+    }
+
+    if (this.lastLanding && now - this.lastLandingAt < 30 * 60e3) {
+      return { name: this.lastLanding, source: "recent observed landing" };
+    }
+    const fallback = this.ends.find((e) => e.name === "27") || this.ends[0];
+    return fallback ? { name: fallback.name, source: "estimated default" } : null;
+  }
+
   // Which runway is this aircraft lining up for? Returns the runway end or null.
   matchRunway(pos2, trackDeg) {
     let best = null, bestScore = Infinity;
@@ -264,9 +295,17 @@ export class Airport {
   // Each waypoint: {x, y, z, v} with v = target speed in m/s at that point.
   planLanding(pos, trackDeg, speed, plane) {
     const p2 = new THREE.Vector2(pos.x, pos.z);
-    const e = this.matchRunway(p2, trackDeg) || this.anyRunway(p2, trackDeg);
+    const hintedRunway = this.resolveRunway(plane?.boardRunway);
+    const headingDiff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+    const hintedRel = hintedRunway ? p2.clone().sub(hintedRunway.thr) : null;
+    const hintedAlong = hintedRel?.dot(hintedRunway.dir) ?? Infinity;
+    const hintIsPlausible = hintedRunway && hintedAlong < 1000 && hintedAlong > -30000 &&
+      headingDiff(trackDeg, hintedRunway.hdg) < 90;
+    const e = (hintIsPlausible ? hintedRunway : null) ||
+      this.matchRunway(p2, trackDeg) || this.anyRunway(p2, trackDeg);
     if (!e) return null;
-    this.lastLanding = e.name; // departures use the same direction (into the wind)
+    this.lastLanding = e.name;
+    this.lastLandingAt = Date.now();
     const pts = [];
     const vApp = THREE.MathUtils.clamp(speed, 60, 95);
     const vTd = 68;
@@ -279,11 +318,34 @@ export class Airport {
     const dh = Math.abs(((trackDeg - e.hdg + 540) % 360) - 180);
     if (along > -300) return null; // already over the runway or past it: nothing sensible to draw
     if (dh > 120) return null; // heading away from this runway (downwind): don't fake the circuit
-    if (lat < 450 && dh < 35) {
-      // on final (or near enough): carry straight on to the threshold
+
+    // Only board-confirmed arrivals receive a finite holding circuit, and only when
+    // they are established on a plausible inbound track with enough room to join it.
+    // Aircraft already on base/final bypass the hold instead of being sent backwards.
+    const holdArrival = plane?.boardArrival === true && along <= -15000 && along >= -30000 && lat < 2500 && dh < 70;
+    if (holdArrival) {
+      const entryAlong = -13000, fixAlong = -9000;
+      const entry = e.thr.clone().addScaledVector(e.dir, entryAlong);
+      const fix = e.thr.clone().addScaledVector(e.dir, fixAlong);
+      if (dh > 30) {
+        const lead = p2.clone().addScaledVector(fwd, Math.min(900, Math.max(400, speed * 6)));
+        if (lead.clone().sub(e.thr).dot(e.dir) < entryAlong) {
+          pts.push({ x: lead.x, y: pos.y, z: lead.y, v: vApp });
+        }
+      }
+      const holdAltitude = Math.max(300, pos.y);
+      pts.push({ x: entry.x, y: holdAltitude, z: entry.y, v: vApp });
+      const circuit = buildHoldingCircuit(
+        { x: fix.x, z: fix.y },
+        { x: e.dir.x, z: e.dir.y },
+        { radius: 800, legLength: 3200, altitude: holdAltitude, speed: Math.max(60, vApp * 0.88), arcSegments: 8 },
+      );
+      pts.push(...circuit);
+    } else if (lat < 450 && dh < 35) {
+      // On final (or near enough): carry straight on to the threshold.
     } else if (along < -2500) {
-      // not yet lined up: carry on briefly, then join the final approach at a point that is
-      // always ahead of the plane, never behind it
+      // Not yet lined up: carry on briefly, then join the final approach at a point that is
+      // always ahead of the plane, never behind it.
       const finAlong = Math.max(along * 0.55, -9000);
       const fin = e.thr.clone().addScaledVector(e.dir, Math.min(finAlong, -1800));
       if (dh > 30) {
@@ -333,13 +395,13 @@ export class Airport {
       // no route: roll out and stop on the runway
       const stop = e.thr.clone().addScaledVector(e.dir, Math.min(e.len - 300, 380 + minRoll + 600));
       pts.push({ x: stop.x, z: stop.y, y: 0, v: 0 });
-      return { pts, runway: e.name, gate: null };
+      return { pts, runway: e.name, gate: null, holding: holdArrival, runwaySource: plane?.boardRunway ? "arrival board" : "track estimate" };
     }
     this.occupy(gate, plane.hex, plane.span);
     const exitOnRwy = e.thr.clone().addScaledVector(e.dir, exitUsed.along - 60);
     pts.push({ x: exitOnRwy.x, z: exitOnRwy.y, y: 0, v: 14 });
     this.appendTaxi(pts, taxi, gate);
-    return { pts, runway: e.name, gate };
+    return { pts, runway: e.name, gate, holding: holdArrival, runwaySource: plane?.boardRunway ? "arrival board" : "track estimate" };
   }
 
   // Taxi from wherever the plane is on the ground to a gate.
@@ -358,8 +420,8 @@ export class Airport {
   }
 
   // Departure from a gate: push back, taxi to the runway in use, take off and climb out.
-  planTaxiOut(gate, runwayName) {
-    const e = this.ends.find((x) => x.name === runwayName) || this.ends.find((x) => x.name === "27") || this.ends[0];
+  planTaxiOut(gate, runwayName, runwaySource = "estimated default") {
+    const e = this.resolveRunway(runwayName) || this.ends.find((x) => x.name === this.lastLanding) || this.ends.find((x) => x.name === "27") || this.ends[0];
     const entry = [...e.exits].sort((a, b) => a.along - b.along)[0];
     if (!e || !entry) return null;
     const r = this.route(gate.access, entry.node);
@@ -394,7 +456,7 @@ export class Airport {
     pts.push({ x: c1.x, y: 160, z: c1.y, v: 88 });
     pts.push({ x: c2.x, y: 950, z: c2.y, v: 115 });
     pts.push({ x: c3.x, y: 1800, z: c3.y, v: 135 });
-    return { pts, runway: e.name, gate, depart: true };
+    return { pts, runway: e.name, gate, depart: true, runwaySource };
   }
 
   appendTaxi(pts, path, gate) {
@@ -440,6 +502,10 @@ export class Mover {
     this.lineupDuration = 3.2;
     this.lineupElapsed = 0;
     this.lineupComplete = false;
+    const holdingStart = pts.findIndex((p) => p.holdingStart);
+    const holdingEnd = pts.findIndex((p) => p.holdingEnd);
+    this.holdingStartS = holdingStart >= 0 ? this.cum[holdingStart] : Infinity;
+    this.holdingEndS = holdingEnd >= 0 ? this.cum[holdingEnd] : Infinity;
     this.depart = !!plan.depart;
     this.s = 0;
     this.speed = pts[0].v;
@@ -525,6 +591,8 @@ export class Mover {
       return this.v[i] >= 30 ? "takeoff" : "taxi";
     }
     if (this.done) return "parked";
+    if (this.holdingStartS !== Infinity && this.holdingEndS !== Infinity &&
+      this.s >= this.holdingStartS && this.s < this.holdingEndS) return "holding";
     if (this.touch >= 0 && this.s < this.cum[this.touch]) return "approach";
     const i = this.seg();
     return this.v[i] >= 14 && this.speed > 16 ? "rollout" : "taxi";
