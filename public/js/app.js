@@ -190,7 +190,7 @@ function altText(p) {
   if (p.scheduled && p.departing) {
     const ph = p.mover?.phase;
     if (ph === "climb") return `${Math.max(0, Math.round((p.pos.y - 25) / 0.3048 / 50) * 50)} ft · est.`;
-    return { pushback: "pushing back · est.", taxi: "taxiing out · est.", takeoff: "taking off · est." }[ph] || "departing · est.";
+    return { pushback: "pushing back · est.", taxi: "taxiing to runway · est.", lineup: "lining up · est.", takeoff: "take-off roll · est." }[ph] || "departing · est.";
   }
   if (p.scheduled) return "at gate · sched.";
   if (p.mover) return { approach: "landing · est.", rollout: "landing · est.", taxi: "taxiing · est.", parked: p.plan?.gate?.term === "GA" ? "by the hangars · est." : "at gate · est." }[p.mover.phase];
@@ -557,8 +557,9 @@ function statusLine(p, route) {
     const why = p.nextUnknown ? "Its next flight isn't on the board, so this is our guess at its turnaround." : `The airport's board has it leaving${t ? ` at ${t}` : ""}.`;
     return {
       pushback: `Pushing back from the gate (estimated). ${why}`,
-      taxi: `Taxiing out to ${rw} (estimated). ${why}`,
-      takeoff: `Taking off from ${rw} (estimated).`,
+      taxi: `Taxiing to ${rw} (estimated). ${why}`,
+      lineup: `Lined up on ${rw}, holding briefly before departure (estimated). ${why}`,
+      takeoff: `Take-off roll on ${rw} (estimated).`,
       climb: `Climbing away (estimated). We wave it off at 5,000 ft.`,
     }[p.mover?.phase] || why;
   }

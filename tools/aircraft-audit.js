@@ -122,9 +122,14 @@ assert.ok(!doorRenderer.includes("g.fill(") && !doorRenderer.includes("g.fillRec
 for (const marker of ["airfoilPanelGeometry","function buildFlightControls","fanRotors","reverserPoints","buildPushbackTug","beaconPoints","landingLightPoints","closeDetailMeshes"]) {
   assert.ok(source.includes(marker), "Missing aircraft model feature: " + marker);
 }
-for (const marker of ["gearExtension","highLift","spoilerTarget","reverserOn","this.fanRotors","this.pushbackTug","lodLevel"]) {
+for (const marker of ["gearExtension","highLift","spoilerTarget","reverserOn","this.fanRotors","this.pushbackTug","lodLevel","takeoffPhase","pushing","userData.wheels"]) {
   assert.ok(planesSource.includes(marker), "Missing aircraft animation/LOD feature: " + marker);
 }
+for (const marker of ["lineupDuration = 3.2","lineupElapsed","lineupComplete","return \"lineup\"","takeoffRoll: true"]) {
+  assert.ok(groundSource.includes(marker), "Missing explicit departure line-up/take-off stage: " + marker);
+}
+assert.ok(appSource.includes("lining up · est."), "Departure label should distinguish runway line-up");
+assert.ok(appSource.includes("Take-off roll on"), "Departure details should distinguish the take-off roll");
 
 // Airport environment, ground operations and camera tests.
 for (const marker of ["function makeServiceVehicle","function addTerminalWindows","serviceFleet","nightLights","info.setNight","return { group, info, tick }"]) {
