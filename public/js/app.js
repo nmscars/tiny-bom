@@ -4,6 +4,7 @@ import { buildScene } from "./scene.js";
 import { Fleet, toWorld } from "./planes.js";
 import { Airport, Mover } from "./ground.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
+import { flightRecordMatchesAircraft } from "./flight-identity.js";
 
 const $ = (s) => document.querySelector(s);
 const POLL_MS = 5000;
@@ -279,19 +280,20 @@ function offPathKm(o, d, p) {
 }
 // Mumbai's real arrivals/departures board (AeroDataBox, via /api/routes)
 const MUMBAI = { icao_code: "VABB", iata_code: "BOM", municipality: "Mumbai", latitude: 19.0887, longitude: 72.8679 };
-state.board = { byHex: new Map(), byCs: new Map() };
+state.board = { byHex: new Map(), byReg: new Map(), byCs: new Map() };
 async function loadBoard() {
   try {
     const r = await fetch("/api/routes?v=4");
     const d = await r.json();
-    const byHex = new Map(), byCs = new Map();
+    const byHex = new Map(), byReg = new Map(), byCs = new Map();
     const push = (m, k, f) => { if (!k) return; if (!m.has(k)) m.set(k, []); m.get(k).push(f); };
     for (const f of d.flights || []) {
       push(byHex, f.hex, f);
+      push(byReg, f.reg, f);
       push(byCs, f.cs, f);
       if (f.num !== f.cs) push(byCs, f.num, f);
     }
-    state.board = { byHex, byCs };
+    state.board = { byHex, byReg, byCs };
     state.boardList = d.flights || [];
     syncScheduled();
     scheduleList();
@@ -314,7 +316,8 @@ function syncScheduled() {
   const list = state.boardList || [];
   const deps = list.filter((f) => f.dir === "dep" && !/cancelled|canceled|diverted/i.test(f.status || ""));
   const live = [...fleet.planes.values()].filter((p) => !p.scheduled);
-  const heard = (f) => f && live.some((p) => (f.hex && p.hex === f.hex) || (p.ac?.flight && (p.ac.flight === f.cs || p.ac.flight === f.num)));
+  // Registration is the bridge between consecutive legs: an aircraft can arrive as SQ424 and depart as SQ423 while retaining the same tail number.
+  const heard = (f) => f && live.some((p) => flightRecordMatchesAircraft(f, p.ac, p.hex));
   const want = new Map(); // aircraft that should remain parked at the gate
   const leave = new Map(); // aircraft whose listed pushback window has opened
   for (const f of list) {
@@ -398,7 +401,9 @@ function boardRoute(p) {
     return { board: true, flightRecord: f, runway: f.runway || null, label: f.label, airline: { name: f.airline }, origin: f.dir === "arr" ? other : MUMBAI, destination: f.dir === "arr" ? MUMBAI : other };
   }
   const b = state.board;
-  let c = (ac.flight && b.byCs.get(ac.flight)) || (ac.hex && b.byHex.get(ac.hex));
+  // Prefer the live callsign, then the stable airframe identifiers. Registration
+  // links inbound and outbound legs when the published flight number changes.
+  let c = (ac.flight && b.byCs.get(ac.flight)) || (ac.hex && b.byHex.get(ac.hex)) || (ac.r && b.byReg.get(ac.r.trim().toUpperCase()));
   if (!c || !c.length) return null;
   // What is the plane actually doing? The board lists an aircraft's flight in and its
   // next flight out, so a landing plane can match only its next departure (and vice
@@ -708,7 +713,8 @@ function renderList() {
     const inbound = state.tab === "arr" || r?.destination?.icao_code === "VABB";
     const other = inbound ? place(r?.origin) : place(r?.destination);
     const al = airlineFor(ac.flight);
-    const where = other ? `${inbound ? "from" : "to"} ${other.city}` : (al?.name || typeName(ac.t));
+    const whereBase = other ? `${inbound ? "from" : "to"} ${other.city}` : (al?.name || typeName(ac.t));
+    const where = ac.r ? `${whereBase} · ${ac.r}` : whereBase;
     return `<li><button data-hex="${p.hex}" class="${p.hex === state.selected ? "sel" : ""}" style="--c:${p.color}">
       <span class="dot"></span>
       <span class="f">${ac.flight ? flightLabel(p) : ac.r || ac.hex}</span>
