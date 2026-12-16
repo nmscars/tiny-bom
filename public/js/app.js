@@ -178,7 +178,7 @@ function updateLabels() {
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     el.style.zIndex = String(100000 - Math.round(dist / 10));
     const ac = p.ac || {};
-    const name = ac.flight ? flightLabel(p) : ac.r || ac.hex;
+    const name = ac.flight ? flightLabel(p) : registration || ac.hex;
     const txt = `${name}<small>${altText(p)}</small>`;
     if (el._txt !== txt) { el.innerHTML = txt; el._txt = txt; }
     el.classList.toggle("sel", p.hex === state.selected);
@@ -534,6 +534,9 @@ function renderCard() {
   const p = fleet.planes.get(state.selected);
   if (!p || card.hidden) return;
   const ac = p.ac || {};
+  const aircraftRecord = aircraftRegistry.get(ac.hex);
+  const registration = ac.r || aircraftRecord?.registration || null;
+  const recentLegs = (aircraftRecord?.flights || []).slice(-4).map((leg) => leg.callsign).join(" → ") || "Not yet recorded";
   const al = airlineFor(ac.flight);
   const route = routeFor(p);
   let from = place(route?.origin), to = place(route?.destination);
@@ -561,7 +564,8 @@ function renderCard() {
   const altNow = p.mover ? Math.max(0, Math.round((p.pos.y - 25) / 0.3048 / 50) * 50) : typeof ac.alt_baro === "number" ? ac.alt_baro : ac.alt_geom ?? 0;
   $("#c-grid").innerHTML = [
     ["Aircraft", typeName(ac.t)],
-    ["Registration", ac.r || "—"],
+    ["Registration", registration || "—"],
+    ["Recent flight legs", recentLegs],
     ["Altitude", p.onGround ? "On the ground" : `${altNow.toLocaleString("en-IN")} ft${p.mover ? " (est.)" : ""}`],
     ["Speed", `${kmh.toLocaleString("en-IN")} km/h (${Math.round(kt)} kt)${p.mover ? " est." : ""}`],
     ["Climb / descent", rate == null || p.onGround ? "—" : `${rate > 0 ? "▲" : rate < 0 ? "▼" : ""} ${Math.abs(rate).toLocaleString("en-IN")} ft/min`],
@@ -719,7 +723,7 @@ function renderList() {
     const other = inbound ? place(r?.origin) : place(r?.destination);
     const al = airlineFor(ac.flight);
     const whereBase = other ? `${inbound ? "from" : "to"} ${other.city}` : (al?.name || typeName(ac.t));
-    const where = ac.r ? `${whereBase} · ${ac.r}` : whereBase;
+    const where = registration ? `${whereBase} · ${registration}` : whereBase;
     return `<li><button data-hex="${p.hex}" class="${p.hex === state.selected ? "sel" : ""}" style="--c:${p.color}">
       <span class="dot"></span>
       <span class="f">${ac.flight ? flightLabel(p) : ac.r || ac.hex}</span>
