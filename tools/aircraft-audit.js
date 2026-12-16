@@ -27,7 +27,7 @@ assert.equal(new Set(airlineCodes).size, airlineCodes.length, "Duplicate airline
 assert.deepEqual([...liveryCodes].sort(), [...airlineCodes].sort(), "Every supported airline must have exactly one livery entry");
 assert.ok(liveryCodes.length >= 140, "Expected broad international airline coverage");
 
-const drawStart = source.indexOf("function drawFin(liv)");
+const drawStart = source.indexOf("function drawFin(liv, mirror = false)");
 const drawEnd = source.indexOf("function drawFinBrandMark", drawStart);
 assert.ok(drawStart >= 0 && drawEnd > drawStart, "Fin renderer is missing");
 const drawFinSource = source.slice(drawStart, drawEnd);
