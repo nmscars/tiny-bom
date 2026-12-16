@@ -21,6 +21,11 @@ for (const signature of ["ana","jal","lufthansa","cathay","qantas","qatar","emir
   assert.ok(source.includes('signature: "' + signature + '"'), "Missing signature tail artwork: " + signature);
 }
 
+const doorRenderer = source.match(/function doorTexture\\(spec\\) \\{([\\s\\S]*?)\\n\\}/);
+assert.ok(doorRenderer, "Door outline renderer is missing");
+assert.equal((doorRenderer[1].match(/roundRect\\(/g) || []).length, 1, "Door renderer must contain only one perimeter outline");
+assert.ok(!/fill\\(|fillRect\\(|strokeRect\\(/.test(doorRenderer[1]), "Door renderer must not fill or add inset marks");
+
 const helicopterBlock = source.match(/const HELI_SPECS = \{([\s\S]*?)\n\};/);
 assert.ok(helicopterBlock, "Helicopter specification table is missing");
 const helicopterRows = [...helicopterBlock[1].matchAll(/^\s*(\w+):\{heli:true,L:([\d.]+),span:([\d.]+),bodyL:([\d.]+),bodyW:([\d.]+),bodyH:([\d.]+),boomL:([\d.]+),rotorD:([\d.]+),rotorBlades:(\d+)/gm)];

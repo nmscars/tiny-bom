@@ -1103,29 +1103,22 @@ function windowTexture() {
 }
 
 function doorTexture(spec) {
-  // Door markings are restrained outline decals, not opaque door panels.
-  // The fuselage paint and windows remain visible beneath the markings.
+  // One perimeter line only. No filled panel, inset window, handle or second mark.
   const cv = document.createElement("canvas"); cv.width = 512; cv.height = 128;
   const g = cv.getContext("2d");
   const drawDoor = (u, emergency = false) => {
     const x = u * cv.width, w = emergency ? 8 : 12, h = emergency ? 48 : 82, y = cv.height - h - 10;
-    g.strokeStyle = "rgba(35,48,60,0.82)";
-    g.lineWidth = emergency ? 2.2 : 2.8;
+    g.strokeStyle = "rgba(65,74,82,0.68)";
+    g.lineWidth = emergency ? 1.25 : 1.6;
     g.lineJoin = "round";
     g.beginPath();
     g.roundRect(x - w / 2, y, w, h, [w / 2, w / 2, 1.5, 1.5]);
-    g.stroke();
-    // Small upper inspection/window outline, with no filled rectangle.
-    g.lineWidth = emergency ? 1.2 : 1.5;
-    g.beginPath();
-    g.roundRect(x - w * 0.27, y + h * 0.12, w * 0.54, h * 0.18, [2, 2, 1, 1]);
     g.stroke();
   };
   for (const u of (spec.doors || [0.06, 0.94])) drawDoor(u);
   for (const u of (spec.exits || [])) drawDoor(u, true);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; return tex;
 }
-
 // A curved strip that sits just outside the fuselage, between two angles (0 = top),
 // running from x0 to x1 along the body. Texture u runs along the body (tail -> nose).
 function bodyStrip(f, x0, x1, a0, a1, side, lift) {
