@@ -1629,6 +1629,7 @@ export function buildAircraft(ac, airline) {
   for (const point of t.reverserPoints || []) {
     const sleeve = new THREE.Group();
     sleeve.position.set(point.x, point.y, point.z);
+    sleeve.userData.stowedX = point.x;
     const panelGeom = new THREE.BoxGeometry(point.length * 0.2, point.radius * 0.7, 0.045);
     for (const side of [-1, 1]) {
       const panel = new THREE.Mesh(panelGeom, reverserMat);

@@ -98,7 +98,14 @@ class Plane {
     this.beaconLights = m.beaconLights || [];
     this.landingLights = m.landingLights || [];
     this.closeDetailMeshes = m.closeDetailMeshes || [];
-    this.detailVisible = null;
+    this.flaps = m.flaps || [];
+    this.slats = m.slats || [];
+    this.spoilers = m.spoilers || [];
+    this.fanRotors = m.fanRotors || [];
+    this.reverserPanels = m.reverserPanels || [];
+    this.gearExtension = 1;
+    this.fanSpeed = 8;
+    this.lodLevel = -1;
     this.heli = m.heli;
     this.len = m.L;
     this.span = m.span;
@@ -223,29 +230,55 @@ class Plane {
     this.model.rotation.set(this.bank, 0, this.pitch, "YXZ");
     this.group.rotation.y = this.heading;
 
-    // A modest, shared distance boost keeps metre-scale models readable in the
-    // airport-wide view. It never normalises one aircraft type against another.
+    // Three-stage LOD: full detail close in, reduced cabin/engine detail at
+    // medium range, and only silhouette, airline paint and lights at distance.
     const dist = camera.position.distanceTo(this.pos);
+    const lod = dist < 8500 ? 2 : dist < 24000 ? 1 : 0;
     const zoom = THREE.MathUtils.clamp(dist / 4500, 1, 3);
     this.zoom = zoom;
     this.group.scale.setScalar(zoom);
-    // Fine cabin detail is retained when close, while the wide-area view keeps
-    // titles, tail artwork and navigation lights but drops tiny window/door meshes.
-    const detailsVisible = dist < 18000;
-    if (this.detailVisible !== detailsVisible) {
-      for (const mesh of this.closeDetailMeshes || []) mesh.visible = detailsVisible;
-      this.detailVisible = detailsVisible;
+    if (this.lodLevel !== lod) {
+      for (const mesh of this.closeDetailMeshes || []) mesh.visible = lod === 2;
+      for (const fan of this.fanRotors || []) fan.visible = lod >= 1;
+      this.lodLevel = lod;
     }
-    // Wheels down near the ground, up once properly airborne.
-    if (this.gear) this.gear.visible = this.onGround || this.pos.y < 700;
+    // Gear retracts smoothly after climb-out and deploys again for approach.
+    const gearTarget = this.onGround || this.pos.y < 600 ? 1 : this.pos.y < 1500 ? 0.55 : 0;
+    this.gearExtension += (gearTarget - this.gearExtension) * Math.min(1, dt * 1.6);
+    if (this.gear) {
+      this.gear.visible = lod >= 1 && (this.onGround || this.pos.y < 2400);
+      this.gear.position.y = (1 - this.gearExtension) * 5.5;
+      this.gear.rotation.z = (1 - this.gearExtension) * 0.45;
+    }
+    const groundSpeed = this.mover ? this.mover.speed * 1.94384 : (this.ac?.gs || 0);
+    const approachPhase = this.mover?.phase === "approach" || (!this.onGround && this.pos.y < 1800);
+    const rolloutPhase = this.mover?.phase === "rollout";
+    const highLift = approachPhase ? 1 : (this.onGround && groundSpeed > 75 && groundSpeed < 190 ? 0.68 : 0);
+    const spoilerTarget = rolloutPhase ? 1 : 0;
+    const smooth = Math.min(1, dt * 3.2);
+    for (const flap of this.flaps || []) flap.rotation.z += ((highLift * 0.28) - flap.rotation.z) * smooth;
+    for (const slat of this.slats || []) {
+      const target = highLift > 0.25 ? 0.22 : 0;
+      slat.position.x += (target - slat.position.x) * smooth;
+      slat.position.y += ((highLift > 0.25 ? 0.12 : 0) - slat.position.y) * smooth;
+    }
+    for (const spoiler of this.spoilers || []) spoiler.rotation.z += ((spoilerTarget * -0.85) - spoiler.rotation.z) * smooth;
+    const reverserOn = rolloutPhase && groundSpeed > 18;
+    for (const panel of this.reverserPanels || []) {
+      panel.visible = reverserOn;
+      panel.position.x += ((panel.userData.stowedX - (reverserOn ? 0.42 : 0)) - panel.position.x) * smooth;
+    }
     const approachLightsOn = this.onGround || this.pos.y < 1100;
     for (const lamp of this.landingLights || []) lamp.visible = approachLightsOn;
     const beaconOn = (Math.floor(now / 720) % 2) === 0;
     for (const lamp of this.beaconLights || []) lamp.visible = beaconOn;
+    const targetFanSpeed = this.onGround ? (groundSpeed > 15 ? 24 : 8) : 92;
+    this.fanSpeed += (targetFanSpeed - this.fanSpeed) * Math.min(1, dt * 0.8);
+    for (const fan of this.fanRotors || []) fan.rotation.x += dt * this.fanSpeed;
 
     if (this.rotor) this.rotor.rotation.y += dt * 25;
     if (this.tailRotor) this.tailRotor.rotation.x += dt * 35;
-    if (this.props) for (const d of this.props) d.rotation.x += dt * 30;
+    if (this.props) for (const d of this.props) d.rotation.x += dt * (this.onGround ? 26 : 48);
     // Paired wingtip strobes flash together; navigation lamps remain steady.
     if (this.strobeLights?.length) {
       const flashOn = (Math.floor(now / 420) % 3) !== 1;
