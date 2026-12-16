@@ -1,3 +1,4 @@
+import { resolveTaxiwayReservations, taxiwayEdgeKey, taxiwayNodeKey } from "./taxiway-control.js";
 import { rankGateCandidates } from "./gate-allocation.js";
 // Little aircraft models and the bookkeeping that moves them smoothly
 // between the (roughly 5-second) position updates.
@@ -466,6 +467,16 @@ export class Fleet {
   // only an estimate anyway.
   keepApart(dt) {
     const ground = [...this.planes.values()].filter((p) => p.shown !== false && p.onGround && p.pos.y < 5);
+    // Reserve the current taxiway edge and both junctions. This prevents
+    // opposing aircraft entering the same narrow segment and avoids two routes
+    // claiming a shared intersection in the same simulation tick.
+    const reservations = ground.filter((p) => p.mover && !p.mover.done &&
+      ["taxi", "pushback", "lineup"].includes(p.mover.phase)).map((p) => {
+      const i = p.mover.seg(), a = p.mover.pts[i - 1], b = p.mover.pts[i];
+      return { id: p.hex, startedAt: p.moverStart || 0,
+        edgeKey: taxiwayEdgeKey(a, b), startNodeKey: taxiwayNodeKey(a), nodeKey: taxiwayNodeKey(b) };
+    });
+    const reservationBlocked = resolveTaxiwayReservations(reservations);
     const blocks = (p, q) => {
       const m = p.mover;
       if (!m || m.done) return false;
@@ -501,7 +512,7 @@ export class Fleet {
       if (!m) continue;
       // leaving the stand frees the gate for the next arrival
       if (p.departing && m.s > 150 && this.airport) this.airport.release(p.hex);
-      let hold = false, stuck = false, rwyHold = false;
+      let hold = reservationBlocked.has(p.hex), stuck = false, rwyHold = false;
       if (m.depart && m.phase === "lineup" && runwayBusy(p)) hold = rwyHold = true;
       if (m.depart && m.phase === "taxi") {
         // Stop short of the runway entry while another aircraft occupies it.

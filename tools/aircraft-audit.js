@@ -7,6 +7,7 @@ const airlineSource = read("public/js/info.js");
 const planesSource = read("public/js/planes.js");
 const groundSource = read("public/js/ground.js");
 const gateAllocationSource = read("public/js/gate-allocation.js");
+const taxiwayControlSource = read("public/js/taxiway-control.js");
 const sceneSource = read("public/js/scene.js");
 const appSource = read("public/js/app.js");
 const gallerySource = read("tools/livery-gallery.html");
@@ -215,6 +216,8 @@ for (const marker of ["pushbackAt","chooseDepartureRunway(d.runway","flightRecor
 // Stand allocation must be deterministic and nearest-first, not randomly reassigned.
 assert.ok(gateAllocationSource.includes("export function rankGateCandidates(gates, near)"), "Stable gate candidate ranking helper is missing");
 assert.ok(groundSource.includes("return rankGateCandidates(pool, near)[0]"), "Arrivals must select the nearest compatible gate deterministically");
+assert.ok(taxiwayControlSource.includes("export function resolveTaxiwayReservations(candidates)"), "Taxiway reservation controller is missing");
+assert.ok(planesSource.includes("const reservationBlocked = resolveTaxiwayReservations(reservations)"), "Ground traffic must apply taxiway reservations");
 assert.ok(appSource.includes("rankGateCandidates(free, centre)[0]") || read("public/js/planes.js").includes("rankGateCandidates(free, centre)[0]"), "Board-only parked aircraft must use stable terminal stand allocation");
 
 // Airport environment, ground operations and camera tests.
