@@ -1,0 +1,26 @@
+name: Aircraft model audit
+
+on:
+  pull_request:
+    paths:
+      - "public/js/aircraft.js"
+      - "tools/aircraft-audit.js"
+      - "package.json"
+      - ".github/workflows/aircraft-audit.yml"
+  push:
+    branches: [main]
+    paths:
+      - "public/js/aircraft.js"
+      - "tools/aircraft-audit.js"
+      - "package.json"
+      - ".github/workflows/aircraft-audit.yml"
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
