@@ -4,11 +4,11 @@ import { scheduledPushbackAt } from "../public/js/flight-planning.js";
 //
 // The key lives only in the server setting AERODATABOX_KEY (never in the page).
 // The free plan allows 400 units a month and one board costs 2 units, so the
-// board is fetched at most once every 3 hours and shared with every visitor.
+// board is fetched at most once every 4 hours and shared with every visitor.
 
 const KEY = process.env.AERODATABOX_KEY;
 const HOST = "aerodatabox.p.rapidapi.com";
-const BOARD_REFRESH_SECONDS = 3 * 3600; // 3-hour refresh uses about 240 of the 400 monthly units
+const BOARD_REFRESH_SECONDS = 4 * 3600; // 4-hour refresh uses about 360 of the 400 monthly units
 let memo = null; // { t, body } while this server instance stays warm
 
 // The board sometimes files an airline under the wrong company when two share an
@@ -94,7 +94,7 @@ export default async function handler(req, res) {
   res.setHeader("Content-Type", "application/json");
   try {
     const body = await getRoutes();
-    // Shared copy for everyone for three hours to stay within the documented monthly allowance.
+    // Shared copy for everyone for four hours to stay within the documented monthly allowance.
     res.setHeader("Cache-Control", body.stale ? "public, s-maxage=300, stale-while-revalidate=600" : `public, s-maxage=${BOARD_REFRESH_SECONDS}, stale-while-revalidate=1800`);
     res.status(200).send(JSON.stringify(body));
   } catch (e) {
