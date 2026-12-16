@@ -2,7 +2,7 @@
 // World axes: x = east (metres), y = up, z = south (so north is -z).
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/BufferGeometryUtils.js";
-import { buildServiceRoadNetwork, routeServiceVehicle, isServiceStandClear, hasVehicleClearance } from "./service-routing.js";
+import { buildApronRouteNetwork, routeServiceVehicle, isServiceStandClear, hasVehicleClearance } from "./service-routing.js";
 
 export const COLORS = {
   base: 0xeeeae0,
@@ -651,7 +651,7 @@ export function buildScene(data, renderer) {
         item.pathIndex = item.path?.length > 1 ? 1 : 0;
       }
       const next = item.path?.[item.pathIndex];
-      if (next && hasVehicleClearance(next, serviceFleet.map((vehicle) => vehicle.group), item.group, 5.5)) {
+      if (next && isServiceStandClear(next, item.assignedHex, planes, 5) && hasVehicleClearance(next, serviceFleet.map((vehicle) => vehicle.group), item.group, 5.5)) {
         const delta = next.clone().sub(item.group.position);
         const distance = delta.length();
         if (distance > 0.2) {
