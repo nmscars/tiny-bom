@@ -240,6 +240,99 @@ export const LIVERIES = {
   TUI: { top: W, belly: W, fin: { style: "solid", c: ["#c8102e"] }, engine: W, winglet: "#c8102e", name: "TUI", nameColor: "#c8102e", font: "800" },
 };
 
+// Selectable, named heritage concepts for the reference hangar. These are
+// stylised interpretations, not claims about a specific airframe's exact historic paint.
+export const LIVERY_VARIANTS = {
+  AIC: {
+    "maharaja-heritage": {
+      top: W, belly: "#7f1736", bellyLine: -0.58,
+      cheat: [{ c: "#c9a14a", y0: -0.42, y1: -0.34 }],
+      fin: { style: "airindia", c: ["#8b1838", "#d5ad55", "#52213e"] },
+      engine: "#8b1838", winglet: "#8b1838", name: "AIR INDIA", nameColor: "#8b1838",
+    },
+  },
+  BAW: {
+    "landor-inspired": {
+      top: W, belly: "#182548", bellyLine: -0.36,
+      cheat: [{ c: "#c8102e", y0: -0.32, y1: -0.25 }],
+      fin: { style: "stripes", c: ["#17264c", "#ffffff", "#c8102e", "#17264c"] },
+      engine: "#d9dbdf", winglet: "#17264c", name: "BRITISH AIRWAYS", nameColor: "#17264c",
+    },
+  },
+  QFA: {
+    "classic-kangaroo": {
+      top: W, belly: "#f3f0e9", bellyLine: -0.55,
+      cheat: [{ c: "#c8102e", y0: -0.26, y1: -0.18 }],
+      fin: { style: "qantas", signature: "qantas", c: ["#c8102e", "#ffffff"], mark: "QFA", markColor: "#ffffff" },
+      engine: "#f0eee8", winglet: "#c8102e", name: "QANTAS", nameColor: "#c8102e",
+    },
+  },
+  UAL: {
+    "tulip-heritage": {
+      top: W, belly: "#0b2c5d", bellyLine: -0.28,
+      cheat: [{ c: "#c8102e", y0: -0.32, y1: -0.26 }, { c: "#2d66a1", y0: -0.25, y1: -0.2 }],
+      fin: { style: "stripes", c: ["#0b2c5d", "#c8102e", "#ffffff", "#0b2c5d"] },
+      engine: "#0b2c5d", winglet: "#0b2c5d", name: "UNITED", nameColor: "#0b2c5d",
+    },
+  },
+  ANA: {
+    "blue-stripe-heritage": {
+      top: W, belly: "#e6e9ea", bellyLine: -0.56,
+      cheat: [{ c: "#173d78", y0: -0.23, y1: -0.16 }, { c: "#62a9cf", y0: -0.31, y1: -0.25 }],
+      fin: { style: "bands", c: ["#173d78", "#ffffff", "#62a9cf", "#173d78"] },
+      engine: "#e5e8ec", winglet: "#173d78", name: "ANA", nameColor: "#173d78",
+    },
+  },
+  JAL: {
+    "tsurumaru-heritage": {
+      top: W, belly: "#e9e8e4", bellyLine: -0.55,
+      cheat: [{ c: "#c8102e", y0: -0.24, y1: -0.17 }],
+      fin: { style: "jal", signature: "jal", c: ["#ffffff", "#c8102e"], mark: "JAL", markColor: "#ffffff" },
+      engine: W, winglet: "#c8102e", name: "JAPAN AIRLINES", nameColor: "#292929",
+    },
+  },
+  DLH: {
+    "classic-crane": {
+      top: W, belly: "#e4e6e6", bellyLine: -0.56,
+      cheat: [{ c: "#0a1d3d", y0: -0.25, y1: -0.18 }],
+      fin: { style: "lufthansa", signature: "lufthansa", c: ["#0a1d3d", "#ffcc00"], mark: "DLH", markColor: "#ffcc00" },
+      engine: "#e8e8e6", winglet: "#0a1d3d", name: "Lufthansa", nameColor: "#0a1d3d",
+    },
+  },
+  KLM: {
+    "classic-royal-blue": {
+      top: W, belly: "#e3e6e7", bellyLine: -0.55,
+      cheat: [{ c: "#0085c7", y0: -0.26, y1: -0.17 }],
+      fin: { style: "klm", signature: "klm", c: ["#0085c7", "#ffffff"], mark: "KLM", markColor: "#ffffff" },
+      engine: "#e3e8eb", winglet: "#0085c7", name: "KLM", nameColor: "#0085c7",
+    },
+  },
+  CPA: {
+    "brushwing-heritage": {
+      top: W, belly: "#d9ddda", bellyLine: -0.55,
+      cheat: [{ c: "#006b62", y0: -0.24, y1: -0.17 }],
+      fin: { style: "cathay", signature: "cathay", c: ["#f8f9f6", "#006b62"], mark: "CPA", markColor: "#006b62" },
+      engine: W, winglet: "#006b62", name: "CATHAY PACIFIC", nameColor: "#006b62",
+    },
+  },
+  AFR: {
+    "tricolour-classic": {
+      top: W, belly: "#e2e4e5", bellyLine: -0.56,
+      cheat: [{ c: "#0b2f6b", y0: -0.24, y1: -0.17 }, { c: "#d4202a", y0: -0.32, y1: -0.27 }],
+      fin: { style: "tricolor", c: ["#ffffff", "#0b2f6b", "#d4202a"] },
+      engine: W, winglet: "#0b2f6b", name: "AIR FRANCE", nameColor: "#0b2f6b",
+    },
+  },
+  SIA: {
+    "gold-stripe-heritage": {
+      top: W, belly: "#d8d9d6", bellyLine: -0.55,
+      cheat: [{ c: "#1d3c78", y0: -0.25, y1: -0.18 }, { c: "#d2ae65", y0: -0.34, y1: -0.28 }],
+      fin: { style: "singapore", signature: "singapore", c: ["#f8f8f5", "#1d3c78", "#d6ad53"], mark: "SIA", markColor: "#d6ad53" },
+      engine: W, winglet: "#1d3c78", name: "SINGAPORE AIRLINES", nameColor: "#1d3c78",
+    },
+  },
+};
+
 function defaultLivery(airline) {
   const c = airline?.color || "#7d8894";
   return { top: W, belly: W, cheat: [{ c, y0: -0.22, y1: -0.12 }], fin: { style: "solid", c: [c] }, engine: "#e4e6e8", winglet: c, name: airline?.name || "", nameColor: c, font: "700" };
@@ -248,12 +341,19 @@ function privateLivery(reg) {
   return { top: W, belly: W, cheat: [{ c: "#3d5a80", y0: -0.2, y1: -0.13 }, { c: "#98c1d9", y0: -0.28, y1: -0.22 }], fin: { style: "bands", c: [W, "#3d5a80", "#98c1d9", W] }, engine: "#e4e6e8", name: reg || "", nameColor: "#3d5a80", font: "600", reg: true };
 }
 
-export function liveryFor(airline, reg) {
+export function liveryFor(airline, reg, requestedVariant) {
   if (airline && LIVERIES[airline.code]) {
     const base = LIVERIES[airline.code];
-    // Air India Express applies a different Indian-art tail treatment to each
-    // aircraft. Use the registration as a stable selector for an illustrative
-    // motif family; this is not a claim about the real aircraft's assigned art.
+    const variant = requestedVariant && LIVERY_VARIANTS[airline.code]?.[requestedVariant];
+    if (variant) {
+      return {
+        ...base,
+        ...variant,
+        fin: { ...base.fin, ...(variant.fin || {}), c: variant.fin?.c || base.fin.c },
+      };
+    }
+    // Air India Express applies a different illustrative Indian-art treatment
+    // to each aircraft; this is registration-stable and not an assigned tail ID.
     if (airline.code === "AXB" && reg) {
       const selector = [...String(reg).toUpperCase()].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 4;
       return { ...base, fin: { ...base.fin, variant: selector } };
@@ -1525,7 +1625,7 @@ function material(key, make) {
 
 export function buildAircraft(ac, airline) {
   const spec = specFor(ac);
-  const liv = liveryFor(airline, ac.r);
+  const liv = liveryFor(airline, ac.r, ac.liveryVariant);
   const typeKey = spec.heli ? `HELI:${ac.t || ac.category || "unknown"}` : (TYPE_SPECS[ac.t] ? ac.t : "cat" + (ac.category || "A3"));
   const t = template(spec, liv, typeKey);
   const group = new THREE.Group();
