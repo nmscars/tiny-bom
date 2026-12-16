@@ -94,6 +94,7 @@ class Plane {
     this.tailRotor = m.tailRotor || null;
     this.gear = m.gear;
     this.props = m.props;
+    this.strobeLights = m.strobeLights || [];
     this.heli = m.heli;
     this.len = m.L;
     this.span = m.span;
@@ -230,6 +231,11 @@ class Plane {
     if (this.rotor) this.rotor.rotation.y += dt * 25;
     if (this.tailRotor) this.tailRotor.rotation.x += dt * 35;
     if (this.props) for (const d of this.props) d.rotation.x += dt * 30;
+    // Paired wingtip strobes flash together; navigation lamps remain steady.
+    if (this.strobeLights?.length) {
+      const flashOn = (Math.floor(now / 420) % 3) !== 1;
+      for (const lamp of this.strobeLights) lamp.visible = flashOn;
+    }
 
     // trail
     if (now - this.lastTrailAt > 1500 && !this.onGround) {
