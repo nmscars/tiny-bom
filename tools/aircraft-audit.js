@@ -22,6 +22,8 @@ for (const code of phaseThreeTypes) {
 }
 assert.ok(source.includes('String(ac.t || "").trim().toUpperCase()'), "Aircraft type codes should be normalised before geometry lookup");
 assert.ok(planesSource.includes('${ac.liveryVariant || ""}'), "Changing a special livery variant must invalidate the cached model");
+assert.ok(planesSource.includes('${String(ac.r || "").trim().toUpperCase()}'), "Registration arrival must invalidate the cached model so the tail number is painted");
+assert.ok(source.includes('const typeCode = String(ac.t || "").trim().toUpperCase()'), "Model template cache must use normalized aircraft type codes");
 
 
 // Full livery matrix check: each airline in the lookup must have a defined livery,
