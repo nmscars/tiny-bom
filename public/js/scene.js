@@ -212,6 +212,128 @@ function buildRunway(group, rw, y) {
   return { a, b, mid, dir, len, angle };
 }
 
+function instancedLamps(points, color, radius, yOffset = 0.8) {
+  const geometry = new THREE.SphereGeometry(1, 8, 6);
+  const material = new THREE.MeshBasicMaterial({ color, toneMapped: false });
+  const mesh = new THREE.InstancedMesh(geometry, material, points.length);
+  const matrix = new THREE.Matrix4(), position = new THREE.Vector3(), quaternion = new THREE.Quaternion();
+  const scale = new THREE.Vector3(radius, radius, radius);
+  points.forEach((point, index) => {
+    position.set(point.x, point.y ?? yOffset, point.z);
+    matrix.compose(position, quaternion, scale);
+    mesh.setMatrixAt(index, matrix);
+  });
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+function buildEnvironmentLighting(data) {
+  const group = new THREE.Group();
+  const runwayPoints = [], thresholdPoints = [], redEndPoints = [], approachPoints = [], taxiPoints = [];
+  for (const runway of data.runways || []) {
+    const ax = runway.a[0], az = -runway.a[1];
+    const bx = runway.b[0], bz = -runway.b[1];
+    const dx = bx - ax, dz = bz - az;
+    const length = Math.hypot(dx, dz) || 1;
+    const dir = new THREE.Vector3(dx / length, 0, dz / length);
+    const normal = new THREE.Vector3(-dir.z, 0, dir.x);
+    const half = (runway.w || 45) / 2 + 2;
+    for (let along = 45; along < length - 35; along += 110) {
+      const center = new THREE.Vector3(ax, 0, az).addScaledVector(dir, along);
+      for (const side of [-1, 1]) runwayPoints.push(center.clone().addScaledVector(normal, half * side));
+    }
+    for (const end of [0, 1]) {
+      const threshold = new THREE.Vector3(end ? bx : ax, 0, end ? bz : az);
+      const approachDir = end ? dir.clone().negate() : dir.clone();
+      for (let across = -half + 5; across <= half - 5; across += 9) {
+        thresholdPoints.push(threshold.clone().addScaledVector(normal, across));
+      }
+      const runwayEnd = threshold.clone().addScaledVector(approachDir, -12);
+      for (let across = -half + 4; across <= half - 4; across += 8) {
+        redEndPoints.push(runwayEnd.clone().addScaledVector(normal, across));
+      }
+      for (let step = 1; step <= 9; step++) {
+        const point = threshold.clone().addScaledVector(approachDir, step * 28);
+        approachPoints.push(point);
+        if (step % 3 === 0) {
+          approachPoints.push(point.clone().addScaledVector(normal, 13));
+          approachPoints.push(point.clone().addScaledVector(normal, -13));
+        }
+      }
+    }
+  }
+  for (const taxi of data.taxiways || []) {
+    const flat = taxi.p || [];
+    for (let i = 0; i + 3 < flat.length; i += 2) {
+      const ax = flat[i], az = -flat[i + 1], bx = flat[i + 2], bz = -flat[i + 3];
+      const dx = bx - ax, dz = bz - az, length = Math.hypot(dx, dz) || 1;
+      const dir = new THREE.Vector3(dx / length, 0, dz / length);
+      const normal = new THREE.Vector3(-dir.z, 0, dir.x);
+      const edge = (taxi.w || 22) / 2 + 2;
+      for (let along = 35; along < length; along += 85) {
+        const center = new THREE.Vector3(ax + dx * along / length, 0, az + dz * along / length);
+        taxiPoints.push(center.clone().addScaledVector(normal, edge));
+        taxiPoints.push(center.clone().addScaledVector(normal, -edge));
+      }
+    }
+  }
+  const make = (pts, color, size) => {
+    if (!pts.length) return null;
+    const mesh = instancedLamps(pts, color, size);
+    group.add(mesh);
+    return mesh;
+  };
+  const runway = make(runwayPoints, 0xf5f5ed, 0.9);
+  const thresholds = make(thresholdPoints, 0x35db91, 1.15);
+  const ends = make(redEndPoints, 0xff3434, 1.05);
+  const approach = make(approachPoints, 0xf6f1d5, 0.8);
+  const taxi = make(taxiPoints, 0x3e9cff, 0.7);
+  return { group, runway, thresholds, ends, approach, taxi };
+}
+
+function buildTerminalWindows(data) {
+  const geometry = new THREE.BoxGeometry(3.8, 2.1, 0.14);
+  const material = new THREE.MeshBasicMaterial({ color: 0x93b4c5, transparent: true, opacity: 0.62, toneMapped: false });
+  let count = 0;
+  for (const terminal of data.terminals || []) {
+    const points = pairs(terminal.p);
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i], b = points[(i + 1) % points.length];
+      const length = a.distanceTo(b);
+      count += Math.floor(length / 9) * (terminal.h > 13 ? 2 : 1);
+    }
+  }
+  const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, count));
+  const matrix = new THREE.Matrix4(), position = new THREE.Vector3(), quaternion = new THREE.Quaternion();
+  const scale = new THREE.Vector3(1, 1, 1);
+  const axis = new THREE.Vector3(0, 1, 0);
+  let index = 0;
+  for (const terminal of data.terminals || []) {
+    const points = pairs(terminal.p);
+    const rows = terminal.h > 13 ? [5, 10] : [Math.min(6, terminal.h * 0.58)];
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i], b = points[(i + 1) % points.length];
+      const length = a.distanceTo(b);
+      const steps = Math.floor(length / 9);
+      const angle = Math.atan2(b.y - a.y, b.x - a.x);
+      quaternion.setFromAxisAngle(axis, angle);
+      for (let row = 0; row < rows.length; row++) {
+        for (let j = 0; j < steps; j++) {
+          const t = (j + 0.5) / steps;
+          position.set(a.x + (b.x - a.x) * t, rows[row], -(a.y + (b.y - a.y) * t));
+          matrix.compose(position, quaternion, scale);
+          mesh.setMatrixAt(index++, matrix);
+        }
+      }
+    }
+  }
+  mesh.count = index;
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.frustumCulled = false;
+  return { mesh, material };
+}
+
 export function buildScene(data, renderer) {
   const group = new THREE.Group();
   const info = { runways: {}, places: {} };
@@ -282,6 +404,8 @@ export function buildScene(data, renderer) {
 
   // stands: tiny yellow lead-in lines
   add(ribbons(data.stands.map((p) => ({ p, w: 0.8 })), 0.75), COLORS.yellow);
+  const lighting = buildEnvironmentLighting(data);
+  group.add(lighting.group);
 
   // City buildings
   const cityItems = data.buildings.map((b) => ({ h: b[0], p: b.slice(1) }));
@@ -320,6 +444,10 @@ export function buildScene(data, renderer) {
     const key = /2/.test(t.name) ? "T2" : /1/.test(t.name) ? "T1" : "GA";
     info.places[key] = centroid(t.p);
   }
+
+  // Terminal window bands are instanced so the glass remains inexpensive to draw.
+  const terminalWindows = buildTerminalWindows(data);
+  group.add(terminalWindows.mesh);
 
   // Jet bridges
   const bridgeGeos = [];
@@ -420,5 +548,7 @@ export function buildScene(data, renderer) {
   group.add(crowns, trunks);
 
   info.places.center = new THREE.Vector3(0, 0, 0);
+  info.environmentLights = lighting;
+  info.terminalWindowsMaterial = terminalWindows.material;
   return { group, info };
 }
