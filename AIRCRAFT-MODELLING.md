@@ -11,6 +11,14 @@ Tiny BOM builds aircraft in metres from ICAO type-code specifications in `public
 - The window material cache key includes both strip length and window pitch. This prevents one aircraft's texture repeat from being reused for a different cabin layout.
 - The comparison gallery now includes narrowbody, widebody, regional, turboprop, business, helicopter and military examples.
 
+## International livery artwork
+
+The livery renderer now has carrier-specific fin artwork and fuselage treatments for major international operators, rather than relying only on a solid tail colour and a generic name strip. The first expanded group includes ANA, Japan Airlines, Korean Air, Cathay Pacific, British Airways, Emirates, Qatar Airways, Singapore Airlines, Qantas, Lufthansa, Air France, KLM, Turkish Airlines, United and Delta. Additional operator entries cover Southwest, Ryanair, easyJet, JetBlue, Aer Lingus, TAP Air Portugal, Wizz Air, Icelandair, Norwegian, Aegean, Condor, Spirit, Frontier, Alaska, GOL, Azul, Avianca, Aeromexico, EVA Air and China Airlines.
+
+The ANA standard scheme now uses Triton-blue tail artwork, a light-blue sweep, two fuselage cheatlines and an “Inspiration of Japan” title line. Other carriers receive distinct tail motifs, colour combinations and fuselage stripes inspired by their public fleet identities. These are high-contrast procedural interpretations for the airport viewing distance, not exact vector logos or representations of aircraft-specific special liveries. Brand marks and tagline lettering should be reviewed against current airline references before being described as exact reproductions.
+
+The aircraft audit checks that the international carrier codes exist in both the livery table and the live airline lookup, and that the signature tail-art renderers remain present.
+
 ## Phased modelling plan
 
 - Phase 1: family-level proportions, engine nacelles, cabin-window pitch and gallery coverage.
@@ -63,7 +71,7 @@ Check each model from top, side and front angles. Compare length-to-span ratio, 
 ## Known limitations
 
 - The procedural geometry is intended for a live airport visualisation. It is not a substitute for certified CAD geometry. Engine and fuselage dimensions remain family-level approximations where the live feed does not identify the exact sub-variant.
-- Airline markings are stylised colour schemes and tail treatments. Live registrations are shown on the aft fuselage, but airline logos, exact registration typography, special liveries and fleet sub-variants are not comprehensively reproduced.
+- Airline markings are stylised carrier-specific colour schemes and tail treatments. Live registrations are shown on the aft fuselage, but exact vector logos, registration typography, special liveries and fleet sub-variants are not comprehensively reproduced.
 - Cabin windows are generated as a repeated texture with family-specific spacing. Door and emergency-exit positions are variant-family approximations, not exact per-registration layouts. Live aircraft registrations are rendered as small aft-fuselage markings on airline liveries; private-aircraft registrations remain the primary fuselage title. A340-600 centre gear is explicitly modelled; other special gear arrangements still need variant-specific review.
 - Aircraft whose ADS-B type code is unknown use category-based fallback geometry.
 - The airport scene should continue to use the live aircraft tracking pipeline; this branch changes aircraft rendering and its test gallery only.
@@ -83,6 +91,6 @@ The canvas treatments are deliberately simplified, geometry-friendly interpretat
 
 - Phase 8: preserve ICAO-specific geometry cache identities and expand type audit coverage. Dimensions remain approximate visual references and require reference-image verification.
 - Phase 9: replace the single generic helicopter profile with per-type dimensions for Bell 206/407/412/429, AS50/AS65, H160, AW139, Sikorsky S-76/S-92, Robinson R44/R66 and HAL Dhruv/ALH. Rotor diameter, blade count, fuselage proportions and tail-boom proportions vary by model.
-- Phase 10: carry forward the existing airline palette and tail treatments. Exact logos and registration-specific special liveries remain outside this procedural pass.
+- Phase 10: add carrier-specific international tail artwork, swept fuselage bands, larger titles and tagline support. Exact vector logos and registration-specific special liveries remain outside this procedural pass.
 - Phase 11: add a Node source-integrity audit and broaden the hangar set. This does not replace browser screenshot comparison or geometry-level tests.
 - Phase 12: registration materials and canvas textures are per-aircraft owned resources and are disposed when an aircraft is rebuilt or removed. Mobile rendering uses a lower pixel-ratio and shadow-map budget, and hidden tabs skip scene updates and rendering.
