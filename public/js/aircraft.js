@@ -508,7 +508,7 @@ function airfoilPanelGeometry(rootLE, tipLE, tipTE, rootTE, rootThickness, tipTh
     const ratio = thickness / Math.max(0.001, chord);
     for (let i = 0; i <= chordSegments; i++) {
       const u = i / chordSegments;
-      const t = nacaThickness(u) * ratio * chord;
+      const t = (nacaThickness(u) / 0.1) * ratio * chord;
       const camber = camberLine(u) * chord;
       const base = lead.clone().addScaledVector(chordVector, u).addScaledVector(normal, camber);
       const upper = base.clone().addScaledVector(normal, t);
@@ -555,6 +555,7 @@ function airfoilPanelGeometry(rootLE, tipLE, tipTE, rootTE, rootThickness, tipTh
 
 function wingGeometry(s, f, liv) {
   const parts = [];
+  const controlSurfaces = [];
   const semi = s.span / 2;
   const R = f.R;
   const z0 = R * 0.75;
@@ -601,6 +602,34 @@ function wingGeometry(s, f, liv) {
     };
     addWingSeam(0.12, 0.58); // trailing-edge flap boundary
     addWingSeam(0.72, 0.96); // aileron boundary
+
+    // Lightweight, separately animated hinged surfaces. Their geometry is
+    // deliberately subtle and attached to the aircraft's own wing dimensions.
+    const makeSurface = (kind, fraction, spanFrom, spanTo, chordFraction, leading = false) => {
+      const chord = cr + (ct - cr) * fraction;
+      const lead = xLE - tanS * b * fraction;
+      const hingeX = leading ? lead : lead - chord * 0.78;
+      const hingeY = y0 + b * fraction * dihedral + (leading ? 0.02 : chord * 0.035);
+      const zStart = z0 + b * spanFrom;
+      const zEnd = z0 + b * spanTo;
+      const width = Math.max(0.12, chord * chordFraction);
+      const hinge = new THREE.Group();
+      hinge.position.set(hingeX, hingeY, side * zStart);
+      const panel = new THREE.Mesh(
+        new THREE.BoxGeometry(width, Math.max(0.035, R * 0.018), Math.max(0.2, zEnd - zStart)),
+        new THREE.MeshStandardMaterial({ color: kind === "spoiler" ? 0x9ca4aa : 0xc7cdd1, roughness: 0.8, metalness: 0.08 }),
+      );
+      panel.position.set((leading ? width / 2 : -width / 2), 0, side * (zEnd - zStart) / 2);
+      panel.castShadow = true;
+      panel.receiveShadow = true;
+      hinge.add(panel);
+      controlSurfaces.push({ kind, group: hinge });
+    };
+    makeSurface("flap", 0.5, 0.12, 0.62, 0.2);
+    makeSurface("flap", 0.76, 0.12, 0.58, 0.18);
+    makeSurface("slat", 0.42, 0.12, 0.86, 0.09, true);
+    makeSurface("spoiler", 0.52, 0.24, 0.55, 0.11);
+    makeSurface("spoiler", 0.79, 0.2, 0.54, 0.1);
     const wcol = liv.winglet || liv.fin.c[0];
     const h = s.span * 0.065;
     if (s.tip === "sharklet" || s.tip === "blended" || s.tip === "curved" || s.tip === "winglet") {
@@ -627,7 +656,7 @@ function wingGeometry(s, f, liv) {
       parts.push(colorize(slab(a, new THREE.Vector3(tip.x - 0.1, tip.y + 1.0, side * semi), new THREE.Vector3(tip.x - ct * 0.85, tip.y + 1.0, side * semi), d, 0.12, 0.1), wcol));
     }
   }
-  return { parts, xLE, y0, cr, ct, semi, b, z0, tanS, dihedral, tip };
+  return { parts, controlSurfaces, xLE, y0, cr, ct, semi, b, z0, tanS, dihedral, tip };
 }
 
 function finGeometry(s, f) {
@@ -713,13 +742,15 @@ function engines(s, f, w, liv) {
     const fanBase = new THREE.ShapeGeometry(fanShape, 10);
     fanBase.rotateY(Math.PI / 2);
     const fanX = intakeX - Math.max(0.045, R * 0.075);
-    const bladeCount = R > 1.4 ? 16 : 12;
+    const bladeCount = s.fanBlades || (R > 1.4 ? 16 : 12);
+    const fanGroup = new THREE.Group();
+    fanGroup.position.set(fanX, y, z);
     for (let i = 0; i < bladeCount; i++) {
       const blade = fanBase.clone();
       blade.rotateX((Math.PI * 2 * i) / bladeCount);
-      blade.translate(fanX, y, z);
-      parts.push(colorize(clean(blade), "#aeb8c0"));
+      fanGroup.add(new THREE.Mesh(blade, fanBladeMat));
     }
+    fans.push(fanGroup);
     // The spinner is tucked into the intake so it does not protrude beyond
     // the lip like a pointed nose cone.
     const spinner = clean(new THREE.ConeGeometry(R * 0.29, R * 0.72, 20));
@@ -739,6 +770,7 @@ function engines(s, f, w, liv) {
     parts.push(colorize(exhaustLip, "#626b73"));
   };
   const props = [];
+  const fans = [];
   const wingAt = (z) => {
     const b = Math.abs(z) - w.z0;
     return { xLE: w.xLE - w.tanS * Math.max(0, b), y: w.y0 + Math.max(0, b) * w.dihedral };
@@ -792,7 +824,7 @@ function engines(s, f, w, liv) {
       props.push({ x: x + s.engR * 0.25, y, z, r: pR, blades: s.propBlades || 4 });
     }
   }
-  return { parts, props };
+  return { parts, props, fans };
 }
 
 function gearGeometry(s, f, w, bottom) {
@@ -1408,6 +1440,7 @@ const cache = new Map();
 const matCache = new Map();
 const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.035 });
 const rotorMat = new THREE.MeshLambertMaterial({ color: 0x33373c });
+const fanBladeMat = new THREE.MeshStandardMaterial({ color: 0xaeb8c0, roughness: 0.48, metalness: 0.62, side: THREE.DoubleSide });
 const lightGeometry = new THREE.SphereGeometry(1, 10, 8);
 let winTex = null;
 
@@ -1432,6 +1465,8 @@ function template(spec, liv, typeKey) {
     const lift = -lowest + Math.max(0.4, f.R * 0.35);
     body.translate(0, lift, 0);
     fin.geo.translate(0, lift, 0);
+    for (const surface of w.controlSurfaces) surface.group.position.y += lift;
+    for (const fan of eng.fans) fan.position.y += lift;
     const gear = mergeGeometries(gearGeometry(spec, f, w, lift - f.R));
     // titles & windows along the body
     const x0 = f.xTail + f.L * 0.02, x1 = f.xNose - f.L * 0.02;
@@ -1477,7 +1512,7 @@ function template(spec, liv, typeKey) {
     }
     const cockpit = cockpitGeometry(spec, f);
     cockpit.translate(0, lift, 0);
-    t = { body, fin: fin.geo, gear, strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), wingTipLights: [{ x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: -(spec.span / 2) - 0.08 }, { x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: (spec.span / 2) + 0.08 }], beaconPoints: [{ x: -f.L * 0.12, y: lift + f.R * 0.94, z: 0 }, { x: -f.L * 0.12, y: lift - f.R * 0.94, z: 0 }], landingLightPoints: [{ x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: -(w.z0 + f.R * 0.6) }, { x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: (w.z0 + f.R * 0.6) }], L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
+    t = { body, fin: fin.geo, gear, strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), fans: eng.fans, controlSurfaces: w.controlSurfaces, wingTipLights: [{ x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: -(spec.span / 2) - 0.08 }, { x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: (spec.span / 2) + 0.08 }], beaconPoints: [{ x: -f.L * 0.12, y: lift + f.R * 0.94, z: 0 }, { x: -f.L * 0.12, y: lift - f.R * 0.94, z: 0 }], landingLightPoints: [{ x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: -(w.z0 + f.R * 0.6) }, { x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: (w.z0 + f.R * 0.6) }], L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
   }
   cache.set(key, t);
   return t;
@@ -1547,6 +1582,17 @@ export function buildAircraft(ac, airline) {
   }
   const gear = new THREE.Mesh(t.gear, bodyMat);
   group.add(gear);
+  const fans = (t.fans || []).map((fan) => {
+    const instance = fan.clone(true);
+    group.add(instance);
+    return instance;
+  });
+  const controlSurfaces = (t.controlSurfaces || []).map((surface) => {
+    const instance = surface.group.clone(true);
+    instance.userData.surfaceType = surface.kind;
+    group.add(instance);
+    return instance;
+  });
   const strobeLights = [];
   const beaconLights = [];
   const landingLights = [];
@@ -1633,5 +1679,5 @@ export function buildAircraft(ac, airline) {
     return rotor;
   });
   group.traverse((o) => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
-  return { group, rotor: null, gear, props, strobeLights, beaconLights, landingLights, closeDetailMeshes, L: t.L, span: t.span, top: t.top, heli: false };
+  return { group, rotor: null, gear, props, fans, controlSurfaces, strobeLights, beaconLights, landingLights, closeDetailMeshes, L: t.L, span: t.span, top: t.top, heli: false };
 }
