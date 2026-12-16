@@ -118,7 +118,7 @@ export const LIVERIES = {
   CPA: { top: W, belly: "#d9ddda", bellyLine: -0.56, cheat: [{ c: "#006b62", y0: -0.24, y1: -0.17, t0: 0.22, t1: 0.96 }], fin: { style: "cathay", signature: "cathay", c: ["#f8f9f6", "#006b62"], mark: "CPA", markColor: "#006b62" }, engine: W, winglet: "#006b62", name: "CATHAY PACIFIC", nameColor: "#006b62", font: "600" },
   BAW: { top: W, belly: "#19254b", bellyLine: -0.32, cheat: [{ c: "#c8102e", y0: -0.31, y1: -0.25, t0: 0.18, t1: 0.82 }], wedges: [{ c: "#1c2a5a", t0: 0.04, t1: 0.38, y0: -0.32, y1: 0.08, width0: 0.18, width1: 0.4 }], fin: { style: "british", signature: "british", c: ["#0b1f53", "#c8102e", "#ffffff", "#3d63a2"], mark: "BAW", markColor: "#ffffff" }, engine: "#d9dbdf", winglet: "#1c2a5a", name: "BRITISH AIRWAYS", nameColor: "#1c2a5a", font: "600" },
   VIR: { top: "#eceef0", belly: "#eceef0", fin: { style: "solid", c: ["#c8102e"] }, engine: "#c8102e", winglet: "#c8102e", name: "virgin atlantic", nameColor: "#c8102e", font: "700 italic" },
-  DLH: { top: W, belly: "#dfe1e1", bellyLine: -0.56, cheat: [{ c: "#0a1d3d", y0: -0.25, y1: -0.18, t0: 0.18, t1: 0.96 }], fin: { style: "lufthansa", signature: "lufthansa", c: ["#071b49", "#ffcc00"], mark: "DLH", markColor: "#ffcc00" }, engine: "#e5e7e8", winglet: "#0a1d3d", name: "Lufthansa", nameColor: "#0a1d3d", font: "600" },
+  DLH: { top: W, belly: "#dfe1e1", bellyLine: -0.56, cheat: [{ c: "#0a1d3d", y0: -0.25, y1: -0.18, t0: 0.18, t1: 0.96 }], fin: { style: "lufthansa", signature: "lufthansa", c: ["#071b49", "#ffcc00"] }, engine: "#e5e7e8", winglet: "#0a1d3d", name: "Lufthansa", nameColor: "#0a1d3d", font: "700" },
   AFR: { top: W, belly: "#dfe2e4", bellyLine: -0.57, cheat: [{ c: "#0b2f6b", y0: -0.24, y1: -0.17, t0: 0.18, t1: 0.96 }, { c: "#d4202a", y0: -0.32, y1: -0.27, t0: 0.18, t1: 0.92 }], fin: { style: "airfrance", signature: "airfrance", c: ["#ffffff", "#0b2f6b", "#d4202a"], mark: "AFR", markColor: "#0b2f6b" }, engine: W, name: "AIRFRANCE", nameColor: "#0b2f6b", font: "700" },
   KLM: { top: "#00a1de", belly: "#f5f7f7", bellyLine: -0.08, sweep: [0.3, -1.15], cheat: [{ c: "#003b7a", y0: -0.2, y1: -0.145, t0: 0.22, t1: 0.96 }], fin: { style: "solid", signature: "klmwhite", c: ["#f8faf8", "#003b7a"], mark: "KLM", markColor: "#003b7a" }, engine: "#e5e8ec", winglet: "#00a1de", name: "KLM", tagline: "ROYAL DUTCH AIRLINES", nameColor: "#003b7a", font: "800" },
   SWR: { top: W, belly: W, fin: { style: "solid", c: ["#d52b1e"] }, engine: W, name: "SWISS", nameColor: "#111111", font: "800" },
@@ -286,8 +286,8 @@ export const LIVERY_VARIANTS = {
     engine: "#0b2c5d", winglet: "#0b2c5d",
   },
   "DLH:retro": {
-    variantLabel: "Classic crane inspired",
-    fin: { style: "lufthansa", c: ["#071b49", "#ffcc00"] },
+    variantLabel: "Classic white crane",
+    fin: { style: "solid", signature: "lufthansa-classic", c: ["#071b49", "#f8f9f6"] },
     belly: "#dfe1e1", bellyLine: -0.56,
     cheat: [{ c: "#0a1d3d", y0: -0.25, y1: -0.18, t0: 0.18, t1: 0.96 }],
     engine: "#e5e7e8", winglet: "#0a1d3d",
@@ -1262,8 +1262,53 @@ function drawSignatureFin(g, style, c, S) {
       g.fillStyle = '#fff'; g.beginPath(); g.moveTo(S*.16,S*.66); g.quadraticCurveTo(S*.42,S*.43,S*.78,S*.25); g.quadraticCurveTo(S*.61,S*.49,S*.38,S*.72); g.closePath(); g.fill(); break;
     }
     case 'lufthansa': {
-      g.fillStyle = color(0,'#071b49'); g.fillRect(0,0,S,S); g.strokeStyle = color(1,'#ffcc00'); g.lineWidth = S*.055; g.beginPath(); g.arc(S*.52,S*.48,S*.31,0,Math.PI*2); g.stroke();
-      g.fillStyle = color(1,'#ffcc00'); g.beginPath(); g.moveTo(S*.33,S*.62); g.lineTo(S*.49,S*.28); g.lineTo(S*.52,S*.55); g.lineTo(S*.69,S*.35); g.lineTo(S*.61,S*.68); g.lineTo(S*.53,S*.58); g.lineTo(S*.43,S*.69); g.closePath(); g.fill(); break;
+      // Current Lufthansa tail: navy fin with a gold roundel and navy crane.
+      const navy = color(0, '#071b49'), gold = color(1, '#ffcc00');
+      const cx = S * 0.52, cy = S * 0.48, r = S * 0.33;
+      g.fillStyle = navy; g.fillRect(0, 0, S, S);
+      g.fillStyle = gold; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+      g.fillStyle = navy;
+      g.beginPath();
+      g.moveTo(S*.22,S*.53);
+      g.quadraticCurveTo(S*.34,S*.43,S*.45,S*.45);
+      g.lineTo(S*.55,S*.34);
+      g.quadraticCurveTo(S*.6,S*.29,S*.61,S*.2);
+      g.lineTo(S*.7,S*.14);
+      g.lineTo(S*.66,S*.26);
+      g.lineTo(S*.78,S*.25);
+      g.lineTo(S*.66,S*.32);
+      g.quadraticCurveTo(S*.65,S*.44,S*.58,S*.51);
+      g.lineTo(S*.72,S*.56);
+      g.lineTo(S*.6,S*.61);
+      g.lineTo(S*.47,S*.56);
+      g.quadraticCurveTo(S*.35,S*.64,S*.22,S*.53);
+      g.closePath(); g.fill();
+      // Swept wing and separate tail feathers create the crane silhouette.
+      g.beginPath();
+      g.moveTo(S*.39,S*.46); g.lineTo(S*.27,S*.35);
+      g.lineTo(S*.48,S*.41); g.lineTo(S*.6,S*.43);
+      g.lineTo(S*.48,S*.49); g.closePath(); g.fill();
+      break;
+    }
+    case 'lufthansa-classic': {
+      // Classic scheme: white crane in a white outlined circle on navy.
+      const navy = color(0, '#071b49'), white = color(1, '#f8f9f6');
+      const cx = S * 0.52, cy = S * 0.48, r = S * 0.32;
+      g.fillStyle = navy; g.fillRect(0, 0, S, S);
+      g.strokeStyle = white; g.lineWidth = S * 0.035;
+      g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = white;
+      g.beginPath();
+      g.moveTo(S*.2,S*.56); g.quadraticCurveTo(S*.34,S*.43,S*.47,S*.46);
+      g.lineTo(S*.57,S*.34); g.quadraticCurveTo(S*.62,S*.29,S*.64,S*.2);
+      g.lineTo(S*.73,S*.15); g.lineTo(S*.69,S*.27); g.lineTo(S*.8,S*.26);
+      g.lineTo(S*.68,S*.34); g.quadraticCurveTo(S*.66,S*.45,S*.59,S*.52);
+      g.lineTo(S*.74,S*.57); g.lineTo(S*.61,S*.62); g.lineTo(S*.48,S*.57);
+      g.quadraticCurveTo(S*.34,S*.65,S*.2,S*.56); g.closePath(); g.fill();
+      g.beginPath();
+      g.moveTo(S*.39,S*.46); g.lineTo(S*.26,S*.34); g.lineTo(S*.49,S*.41);
+      g.lineTo(S*.61,S*.44); g.lineTo(S*.48,S*.5); g.closePath(); g.fill();
+      break;
     }
     case 'cathay': {
       g.fillStyle = '#f8f9f6'; g.fillRect(0,0,S,S); g.strokeStyle = color(1,'#006b62'); g.lineCap = 'round';
@@ -1373,7 +1418,7 @@ function drawFinBrandMark(g, mark, color, S) {
     case 'BTI': label('airBaltic',S*.84,48); break;
     case 'ANA': label('ANA',S*.76,105); break;
     case 'JAL': label('JAL',S*.84,48); break;
-    case 'DLH': label('Lufthansa',S*.84,36); break;
+    case 'DLH': break;
     case 'CPA': break; case 'QFA': break; case 'QTR': label('QATAR',S*.84,40); break;
     case 'UAE': label('Emirates',S*.8,58); break; case 'BAW': label('BA',S*.78,105); break;
     case 'SIA': break; case 'AFR': label('AIR FRANCE',S*.82,38); break; case 'KLM': label('KLM',S*.8,76); break;
@@ -1391,7 +1436,7 @@ function drawFinBrandMark(g, mark, color, S) {
   } g.restore();
 }
 
-function titleTexture(liv, mirror) {
+function titleTexture(liv) {
   const W2 = 1024, H = 176;
   const cv = document.createElement("canvas");
   cv.width = W2; cv.height = H;
@@ -1402,7 +1447,10 @@ function titleTexture(liv, mirror) {
   g.font = (liv.font || "700") + " " + fontSize + 'px "Inter", "Helvetica Neue", Arial, sans-serif';
   g.textBaseline = "middle";
   g.textAlign = "center";
-  if (mirror) { g.translate(W2, 0); g.scale(-1, 1); }
+  // bodyStrip UVs increase from tail to nose. Mirror the artwork once so
+  // the word reads nose-to-tail from outside, on either fuselage side.
+  g.translate(W2, 0);
+  g.scale(-1, 1);
   g.fillText(liv.name || "", W2 / 2, liv.tagline ? H * 0.42 : H / 2 + 4, W2 * 0.96);
   if (liv.tagline) {
     g.globalAlpha = 0.9;
@@ -1415,7 +1463,7 @@ function titleTexture(liv, mirror) {
   return tex;
 }
 
-function registrationTexture(reg, mirror) {
+function registrationTexture(reg) {
   const W = 512, H = 96;
   const cv = document.createElement("canvas");
   cv.width = W; cv.height = H;
@@ -1425,7 +1473,9 @@ function registrationTexture(reg, mirror) {
   g.font = '600 48px "Inter", "Helvetica Neue", Arial, sans-serif';
   g.textBaseline = "middle";
   g.textAlign = "center";
-  if (mirror) { g.translate(W, 0); g.scale(-1, 1); }
+  // Match airline-title direction so registrations remain readable on both sides.
+  g.translate(W, 0);
+  g.scale(-1, 1);
   g.fillText(String(reg || "").trim().toUpperCase(), W / 2, H / 2 + 2, W * 0.94);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -1670,13 +1720,13 @@ export function buildAircraft(ac, airline) {
   const finMat = material("fin" + lk, () => new THREE.MeshStandardMaterial({ map: drawFin(liv), roughness: 0.68, metalness: 0.025 }));
   group.add(new THREE.Mesh(t.fin, finMat));
   for (const s of t.strips) {
-    const m = material(`title${s.side}${lk}`, () => new THREE.MeshBasicMaterial({ map: titleTexture(liv, s.side < 0), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, toneMapped: false }));
+    const m = material(`title${s.side}${lk}`, () => new THREE.MeshBasicMaterial({ map: titleTexture(liv), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, toneMapped: false }));
     group.add(new THREE.Mesh(s.geo, m));
   }
   const registration = !liv.reg ? String(ac.r || "").trim().toUpperCase() : "";
   if (registration && t.regStrips?.length) for (const s of t.regStrips) {
     const key = `registration:${registration}:${s.side}`;
-    const m = new THREE.MeshLambertMaterial({ map: registrationTexture(registration, s.side < 0), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const m = new THREE.MeshLambertMaterial({ map: registrationTexture(registration), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     group.add(new THREE.Mesh(s.geo, m));
     (group.userData.ownedResources ||= []).push(m);
   }
