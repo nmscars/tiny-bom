@@ -14,6 +14,9 @@ assert.deepEqual(route[route.length - 1], { x: 29, z: 1 });
 assert.ok(route.some((point) => point.z === 10), "Shortest route should follow the connected road graph");
 assert.equal(routeServiceVehicle(network, { x: 100, z: 100 }, { x: 20, z: 0 }, 5), null, "Do not invent a long off-road connector");
 
+const restricted = buildServiceRoadNetwork([{ p: [-20, 0, 20, 0] }], 5, [{ a: [-5, 0], b: [5, 0], w: 20 }]);
+assert.equal(routeServiceVehicle(restricted, { x: -19, z: 0 }, { x: 19, z: 0 }, 5), null, "Routes must not cross a runway safety strip");
+
 const aircraft = { hex: "A", onGround: true, span: 40, pos: { x: 0, z: 0 } };
 assert.equal(isServiceStandClear({ x: 30, z: 0 }, "A", [aircraft]), true);
 assert.equal(isServiceStandClear({ x: 10, z: 0 }, "B", [aircraft]), false, "Stand approach must respect neighbouring aircraft clearance");
