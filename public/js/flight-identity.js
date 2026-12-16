@@ -12,7 +12,7 @@ export function sameAircraftIdentity(a, b) {
 export function flightRecordMatchesAircraft(record, aircraft, hex) {
   if (!record || !aircraft) return false;
   if (sameAircraftIdentity(record, { ...aircraft, hex: aircraft.hex || hex })) return true;
-  const callsigns = [record.cs, record.num].map(norm).filter(Boolean);
+  const callsigns = [record.cs, record.num].map(normalizeAircraftIdentifier).filter(Boolean);
   const liveCallsign = normalizeAircraftIdentifier(aircraft.flight);
   return !!(liveCallsign && callsigns.includes(liveCallsign));
 }
