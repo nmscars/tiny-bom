@@ -1,0 +1,69 @@
+// Pure helpers for airport traffic planning. Kept independent of Three.js so
+// runway selection and holding geometry can be regression-tested in Node.
+export function resolveRunwayDesignation(value, runwayNames, preferred = null) {
+  if (value == null || !Array.isArray(runwayNames) || !runwayNames.length) return null;
+  const names = runwayNames.map((name) => String(name).toUpperCase());
+  const normalise = (token) => {
+    const match = String(token).toUpperCase().match(/(\d{1,2})\s*([LCR])?/);
+    return match ? String(Number(match[1])).padStart(2, "0") + (match[2] || "") : null;
+  };
+  const tokens = [...String(value).toUpperCase().matchAll(/(?:^|[^A-Z0-9])(\d{1,2})\s*([LCR])?(?=$|[^A-Z0-9])/g)]
+    .map((m) => String(Number(m[1])).padStart(2, "0") + (m[2] || ""));
+  if (!tokens.length) {
+    const direct = names.find((name) => name === String(value).trim().toUpperCase());
+    return direct ? runwayNames[names.indexOf(direct)] : null;
+  }
+  const preferredToken = normalise(preferred);
+  if (preferredToken && tokens.includes(preferredToken)) {
+    const ix = names.findIndex((name) => name === preferredToken || name.startsWith(preferredToken.slice(0, 2)));
+    if (ix >= 0) return runwayNames[ix];
+  }
+  for (const token of tokens) {
+    const ix = names.findIndex((name) => name === token || (name.length === 2 && name === token.slice(0, 2)));
+    if (ix >= 0) return runwayNames[ix];
+  }
+  return null;
+}
+
+// One finite racetrack circuit. The plane enters at fix on the inbound heading,
+// flies a semicircle onto the parallel outbound leg, turns back, and returns to
+// the same fix. A separate final-approach segment follows this circuit.
+export function buildHoldingCircuit(fix, direction, options = {}) {
+  const radius = Math.max(250, Number(options.radius) || 750);
+  const legLength = Math.max(800, Number(options.legLength) || 3200);
+  const altitude = Math.max(0, Number(options.altitude) || 0);
+  const speed = Math.max(40, Number(options.speed) || 75);
+  const segments = Math.max(4, Math.min(16, Math.round(options.arcSegments || 8)));
+  const length = Math.hypot(direction.x, direction.z) || 1;
+  const dx = direction.x / length, dz = direction.z / length;
+  const nx = -dz, nz = dx;
+  const point = (x, z, flags = {}) => ({ x, y: altitude, z, v: speed, ...flags });
+  const points = [point(fix.x, fix.z, { holdingStart: true })];
+
+  // First 180-degree turn from inbound to outbound.
+  for (let i = 1; i <= segments; i++) {
+    const theta = Math.PI * i / segments;
+    points.push(point(
+      fix.x + radius * Math.sin(theta) * dx + radius * (1 - Math.cos(theta)) * nx,
+      fix.z + radius * Math.sin(theta) * dz + radius * (1 - Math.cos(theta)) * nz,
+    ));
+  }
+
+  // Parallel outbound leg.
+  const far = { x: fix.x - legLength * dx + 2 * radius * nx, z: fix.z - legLength * dz + 2 * radius * nz };
+  points.push(point(far.x, far.z));
+
+  // Second 180-degree turn back onto the inbound centreline.
+  for (let i = 1; i <= segments; i++) {
+    const theta = Math.PI * i / segments;
+    points.push(point(
+      far.x - radius * Math.sin(theta) * dx - radius * (1 - Math.cos(theta)) * nx,
+      far.z - radius * Math.sin(theta) * dz - radius * (1 - Math.cos(theta)) * nz,
+    ));
+  }
+
+  // Inbound leg returns to the fix. It is marked separately so the Mover can
+  // display "holding" for precisely one lap and then switch back to "approach".
+  points.push(point(fix.x, fix.z, { holdingEnd: true }));
+  return points;
+}
