@@ -1,3 +1,4 @@
+import { rankGateCandidates } from "./gate-allocation.js";
 // Little aircraft models and the bookkeeping that moves them smoothly
 // between the (roughly 5-second) position updates.
 import * as THREE from "three";
@@ -386,7 +387,10 @@ export class Fleet {
     const span = specFor(ac).span;
     const free = ap.gates.filter((g) => !g.busy && g.term === term && ap.fits(g, span));
     if (!free.length) return false; // terminal full: leave it off rather than park it at the wrong one
-    const gate = free[Math.floor(Math.random() * free.length)];
+    // Board-only aircraft have no precise stand position; choose the stable
+    // central stand in their assigned terminal rather than a random gate.
+    const centre = free.reduce((sum, g) => sum.add(g.door), new THREE.Vector2()).multiplyScalar(1 / free.length);
+    const gate = rankGateCandidates(free, centre)[0];
     ap.occupy(gate, ac.hex, span);
     const stand = gate.door.clone().addScaledVector(gate.out, 38 * 0.32);
     const lineUp = gate.door.clone().addScaledVector(gate.out, 38 * 0.32 + 45);

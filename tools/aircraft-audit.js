@@ -6,6 +6,7 @@ const source = read("public/js/aircraft.js");
 const airlineSource = read("public/js/info.js");
 const planesSource = read("public/js/planes.js");
 const groundSource = read("public/js/ground.js");
+const gateAllocationSource = read("public/js/gate-allocation.js");
 const sceneSource = read("public/js/scene.js");
 const appSource = read("public/js/app.js");
 const gallerySource = read("tools/livery-gallery.html");
@@ -210,6 +211,11 @@ assert.ok(planesSource.includes("p.boardRunway = p.boardArrival ? p.boardFlight?
 for (const marker of ["pushbackAt","chooseDepartureRunway(d.runway","flightRecord: f","Following one simulated holding circuit","[\"approach\", \"holding\"].includes(p.mover.phase)"]) {
   assert.ok(appSource.includes(marker), "Missing departure-board or arrival holding UI behaviour: " + marker);
 }
+
+// Stand allocation must be deterministic and nearest-first, not randomly reassigned.
+assert.ok(gateAllocationSource.includes("export function rankGateCandidates(gates, near)"), "Stable gate candidate ranking helper is missing");
+assert.ok(groundSource.includes("return rankGateCandidates(pool, near)[0]"), "Arrivals must select the nearest compatible gate deterministically");
+assert.ok(appSource.includes("rankGateCandidates(free, centre)[0]") || read("public/js/planes.js").includes("rankGateCandidates(free, centre)[0]"), "Board-only parked aircraft must use stable terminal stand allocation");
 
 // Airport environment, ground operations and camera tests.
 for (const marker of ["function makeServiceVehicle","function addTerminalWindows","serviceFleet","nightLights","info.setNight","return { group, info, tick }"]) {

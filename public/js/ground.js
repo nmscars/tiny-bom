@@ -4,11 +4,14 @@
 // World coordinates: x = east, z = south (-north), y = up (metres).
 import * as THREE from "three";
 import { buildHoldingCircuit, resolveRunwayDesignation } from "./flight-planning.js";
+import { rankGateCandidates } from "./gate-allocation.js";
+export { rankGateCandidates } from "./gate-allocation.js";
 
 // Gate allocations at BOM aren't in any free data feed, so arrivals simply head
 // for a free gate near where they leave the runway.
 
 const W = (x, north) => new THREE.Vector2(x, -north); // (x, z)
+
 
 class Heap {
   constructor() { this.a = []; }
@@ -285,9 +288,8 @@ export class Airport {
     }
     if (!pool.length && term === "T2") pool = this.gates.filter((g) => !g.busy && g.term !== "T1" && g.term !== "GA" && this.fits(g, span));
     if (!pool.length) return null;
-    // a little randomness so not every flight heads to the same pier
-    pool.sort((a, b) => a.door.distanceTo(near) - b.door.distanceTo(near));
-    return pool[Math.floor(Math.random() * Math.min(4, pool.length))];
+    // Prefer the closest compatible stand, with stable tie-breaks.
+    return rankGateCandidates(pool, near)[0];
   }
 
   // ---------- planning ----------
