@@ -166,6 +166,26 @@ const TYPES = {
   MI17: "Mil Mi-17 (helicopter)", P8: "Boeing P-8I", C17: "Boeing C-17", C130: "Lockheed C-130", IL76: "Ilyushin Il-76",
 };
 
+
+Object.assign(TYPES, {
+  A310: "Airbus A310",
+  A338: "Airbus A330-800neo",
+  A342: "Airbus A340-200",
+  A345: "Airbus A340-500",
+  A21F: "Airbus A321 freighter",
+  B77F: "Boeing 777 Freighter",
+  B763F: "Boeing 767-300 Freighter",
+  B744F: "Boeing 747-400 Freighter",
+  B748F: "Boeing 747-8 Freighter",
+  E170: "Embraer E170",
+  E175: "Embraer E175",
+  CRJ1: "Bombardier CRJ100",
+  CRJX: "Bombardier CRJ1000",
+  DH8A: "De Havilland Canada Dash 8-100",
+  DH8B: "De Havilland Canada Dash 8-200",
+  DH8C: "De Havilland Canada Dash 8-300",
+});
+
 export function typeName(t) {
   if (!t) return "Unknown type";
   return TYPES[t] || t;
