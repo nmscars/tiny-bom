@@ -27,7 +27,8 @@ const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerH
 
 const hemi = new THREE.HemisphereLight(0xfdfbf6, 0xc9c2b2, 1.7);
 scene.add(hemi);
-scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+const ambient = new THREE.AmbientLight(0xffffff, 0.55);
+scene.add(ambient);
 const sun = new THREE.DirectionalLight(0xfff4e6, 1.9);
 sun.position.set(-3500, 5200, 2600);
 sun.castShadow = true;
@@ -37,6 +38,27 @@ sc.left = -6500; sc.right = 6500; sc.top = 6500; sc.bottom = -6500; sc.near = 10
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 1.5;
 scene.add(sun, sun.target);
+let nightMode = false;
+let airportInfo = null;
+let airportTick = () => {};
+function setNightMode(enabled) {
+  nightMode = !!enabled;
+  scene.background = new THREE.Color(nightMode ? 0x111b2b : 0xe7e3da);
+  scene.fog.color.setHex(nightMode ? 0x111b2b : 0xe7e3da);
+  hemi.color.setHex(nightMode ? 0x7f95c8 : 0xfdfbf6);
+  hemi.groundColor.setHex(nightMode ? 0x172235 : 0xc9c2b2);
+  hemi.intensity = nightMode ? 0.48 : 1.7;
+  ambient.intensity = nightMode ? 0.2 : 0.55;
+  sun.color.setHex(nightMode ? 0x8fa7d5 : 0xfff4e6);
+  sun.intensity = nightMode ? 0.12 : 1.9;
+  if (airportInfo?.setNight) airportInfo.setNight(nightMode);
+  const button = $("#btn-night");
+  if (button) {
+    button.classList.toggle("on", nightMode);
+    button.setAttribute("aria-pressed", String(nightMode));
+    button.textContent = nightMode ? "Day" : "Night";
+  }
+}
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -99,6 +121,21 @@ function setupViews(info) {
     crossing: () => {
       const tgt = r14.mid.clone().setY(5);
       flyTo(tgt, new THREE.Vector3(900, 750, 1300));
+    },
+    apron: () => flyTo(t2.clone().setY(9), new THREE.Vector3(-260, 230, 360)),
+    approach: () => {
+      const tgt = r27.a.clone().setY(8);
+      const off = r27.dir.clone().multiplyScalar(-r27.len * 0.28).add(new THREE.Vector3(460, 720, 560));
+      flyTo(tgt, off);
+    },
+    spotting: () => {
+      const tgt = r27.mid.clone().setY(32);
+      const side = new THREE.Vector3(r27.dir.z, 0, -r27.dir.x).normalize();
+      flyTo(tgt, side.multiplyScalar(620).add(r27.dir.clone().multiplyScalar(-180)).add(new THREE.Vector3(0, 260, 0)));
+    },
+    tower: () => {
+      const tgt = (info.places.tower || t2).clone().setY(45);
+      flyTo(tgt, new THREE.Vector3(180, 130, 220));
     },
   };
 }
@@ -801,6 +838,7 @@ for (const b of document.querySelectorAll(".camctl button")) {
 }
 
 $("#btn-turn").addEventListener("click", (e) => { controls.autoRotate = !controls.autoRotate; toggle(e.currentTarget, controls.autoRotate); });
+$("#btn-night").addEventListener("click", () => setNightMode(!nightMode));
 $("#btn-reset").addEventListener("click", () => { closeCard(); VIEWS.overview(); });
 $("#card-close").addEventListener("click", closeCard);
 $("#btn-follow").addEventListener("click", (e) => {
@@ -859,6 +897,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   fleet.tick(dt, camera, state.labels);
+  airportTick(now, dt);
 
   // follow mode: carry the camera along with the plane, but let the user orbit
   const fp = state.follow && fleet.planes.get(state.follow);
@@ -904,8 +943,11 @@ async function boot() {
   controls.target.set(0, 0, 0);
   const data = await fetch("/data/bom.json").then((r) => r.json());
   await new Promise((r) => setTimeout(r, 30)); // let the loading text paint
-  const { group, info } = buildScene(data, renderer);
+  const { group, info, tick } = buildScene(data, renderer);
   scene.add(group);
+  airportInfo = info;
+  airportTick = tick || (() => {});
+  setNightMode(nightMode);
   fleet.airport = new Airport(data);
   // a parked plane placed from the schedule can make room for a live arrival
   fleet.airport.evict = (hex) => {

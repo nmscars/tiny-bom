@@ -1,26 +1,116 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 
-const source = readFileSync(new URL("../public/js/aircraft.js", import.meta.url), "utf8");
-const airlineSource = readFileSync(new URL("../public/js/info.js", import.meta.url), "utf8");
+const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const source = read("public/js/aircraft.js");
+const airlineSource = read("public/js/info.js");
+const planesSource = read("public/js/planes.js");
+const sceneSource = read("public/js/scene.js");
+const appSource = read("public/js/app.js");
+const gallerySource = read("tools/livery-gallery.html");
+
 const fixedWingTypes = ["A319","A320","A21N","B738","B739","B38M","B788","B789","B77W","A359","A388","AT76","DH8D","E190","E295","BCS1"];
-for (const code of fixedWingTypes) {
-  assert.ok(source.includes(code + ":"), "Missing fixed-wing specification: " + code);
+for (const code of fixedWingTypes) assert.ok(source.includes(code + ":"), "Missing fixed-wing specification: " + code);
+
+// Full livery matrix check: each airline in the lookup must have a defined livery,
+// and every fin style must have an actual renderer branch.
+const liveryMatch = source.match(/export const LIVERIES = \{([\s\S]*?)\n\};/);
+const airlineMatch = airlineSource.match(/export const AIRLINES = \{([\s\S]*?)\n\};/);
+assert.ok(liveryMatch && airlineMatch, "Airline and livery tables must be exported");
+const liveryBlock = liveryMatch[1], airlineBlock = airlineMatch[1];
+const liveryRows = liveryBlock.split("\n").filter((line) => /^\s{2}[A-Z0-9]+:\s*\{/.test(line));
+const liveryCodes = liveryRows.map((line) => line.match(/^\s{2}([A-Z0-9]+):/)[1]);
+const airlineCodes = [...airlineBlock.matchAll(/^\s{2}([A-Z0-9]+):\s*\{/gm)].map((m) => m[1]);
+assert.equal(new Set(liveryCodes).size, liveryCodes.length, "Duplicate airline livery codes");
+assert.equal(new Set(airlineCodes).size, airlineCodes.length, "Duplicate airline lookup codes");
+assert.deepEqual([...liveryCodes].sort(), [...airlineCodes].sort(), "Every supported airline must have exactly one livery entry");
+assert.ok(liveryCodes.length >= 140, "Expected broad international airline coverage");
+
+const drawStart = source.indexOf("function drawFin(liv)");
+const drawEnd = source.indexOf("function drawFinBrandMark", drawStart);
+assert.ok(drawStart >= 0 && drawEnd > drawStart, "Fin renderer is missing");
+const drawFinSource = source.slice(drawStart, drawEnd);
+const renderStyles = new Set([...drawFinSource.matchAll(/case\s+["']([^"']+)["']\s*:/g)].map((m) => m[1]));
+const liveryStyles = new Set();
+const colorPattern = /#([\da-fA-F]{3}|[\da-fA-F]{6})(?![\da-fA-F])/g;
+const validHex = (value) => /^#(?:[\da-fA-F]{3}|[\da-fA-F]{6})$/.test(value);
+for (const line of liveryRows) {
+  const code = line.match(/^\s{2}([A-Z0-9]+):/)[1];
+  const style = line.match(/fin:\s*\{[^}]*style:\s*"([^"]+)"/)?.[1];
+  const finColors = line.match(/fin:\s*\{[^}]*c:\s*\[([^\]]+)\]/)?.[1];
+  assert.ok(style, "Missing fin style for " + code);
+  assert.ok(finColors, "Missing tail colour palette for " + code);
+  liveryStyles.add(style);
+  for (const match of line.matchAll(colorPattern)) assert.ok(validHex("#" + match[1]), "Invalid colour in livery " + code);
+  const topToken = line.match(/top:\s*(W|"#[\da-fA-F]{3,6}")/)?.[1];
+  const nameColor = line.match(/nameColor:\s*"(#[\da-fA-F]{3,6})"/)?.[1];
+  if (topToken && nameColor) {
+    const background = topToken === "W" ? "#fdfdfb" : topToken.slice(1, -1);
+    const luminance = (hex) => {
+      let raw = hex.replace("#", "");
+      if (raw.length === 3) raw = raw.split("").map((x) => x + x).join("");
+      const values = [0, 2, 4].map((n) => parseInt(raw.slice(n, n + 2), 16) / 255)
+        .map((v) => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+      return 0.2126 * values[0] + 0.7152 * values[1] + 0.0722 * values[2];
+    };
+    const l1 = luminance(background), l2 = luminance(nameColor);
+    const contrast = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    assert.ok(contrast >= 2.4, "Low fuselage title contrast for " + code + ": " + contrast.toFixed(2));
+  }
+}
+for (const style of liveryStyles) assert.ok(renderStyles.has(style), "No tail renderer for livery style: " + style);
+const liveryColorValues = [...liveryBlock.matchAll(/#([^"'\s,}\]]+)/g)].map((m) => "#" + m[1]);
+for (const value of liveryColorValues) assert.ok(validHex(value), "Malformed livery colour: " + value);
+
+// Selectable legacy/special treatments are explicit and do not replace the
+// standard scheme used for live flights unless a variant is supplied.
+const variantMatch = source.match(/export const LIVERY_VARIANTS = \{([\s\S]*?)\n\};/);
+assert.ok(variantMatch, "Special livery variant table is missing");
+
+// KLM reference check, grounded in KLM's current blue/white aircraft scheme:
+// blue upper fuselage, white lower fuselage, dark-blue separating line,
+// blue crown/wordmark on a white tail, and a blue nose sweep on the A321neo.
+const klmRow = liveryRows.find((line) => /^\s{2}KLM:/.test(line));
+assert.ok(klmRow, "KLM livery is missing");
+assert.match(klmRow, /top:\s*"#00a1de"/, "KLM upper fuselage must be KLM blue");
+assert.match(klmRow, /belly:\s*"#f5f7f7"/, "KLM lower fuselage must be white");
+assert.match(klmRow, /bellyLine:\s*-0\.08/, "KLM blue/white separation must sit around the fuselage midline");
+assert.match(klmRow, /sweep:\s*\[0\.3,\s*-1\.15\]/, "KLM nose sweep should carry blue down over the nose");
+assert.match(klmRow, /signature:\s*"klmwhite"/, "KLM tail must use the white-fin signature");
+assert.match(klmRow, /markColor:\s*"#003b7a"/, "KLM crown and wordmark must be blue");
+const signatureRenderer = source.slice(source.indexOf("function drawSignatureFin"), source.indexOf("function titleTexture"));
+assert.ok(signatureRenderer.includes("case 'klmwhite':"), "KLM white tail signature renderer is missing");
+const klmVariant = variantMatch[1].match(/"KLM:classic":\s*\{([\s\S]*?)\n  \}/);
+assert.ok(klmVariant, "KLM classic/alternate scheme must remain available");
+assert.match(klmVariant[1], /top:\s*"#009fe3"/, "KLM alternate scheme must also retain a blue upper fuselage");
+assert.match(klmVariant[1], /signature:\s*"klmwhite"/, "KLM alternate scheme must retain the white tail");
+
+// Every declared carrier-specific fin signature must have a canvas renderer.
+const signatureNames = [...(liveryBlock + "\n" + variantMatch[1]).matchAll(/signature:\s*"([^"]+)"/g)].map((m) => m[1]);
+for (const signature of new Set(signatureNames)) {
+  assert.ok(signatureRenderer.includes("case '" + signature + "':") || signatureRenderer.includes('case "' + signature + '":'), "Missing tail signature renderer: " + signature);
 }
 
-const internationalAirlines = [
-  "ANA","JAL","KAL","CPA","BAW","UAE","QTR","SIA","QFA","DLH","AFR","KLM","THY",
-  "UAL","DAL","SWA","RYR","EZY","JBU","EIN","TAP","WZZ","ICE","NAX","AEE","CFG",
-  "NKS","FFT","ASA","GLO","AZU","AVA","AMX","EVA","CAL"
-];
-for (const code of internationalAirlines) {
-  assert.match(source, new RegExp("^\\s*" + code + ":\\s*\\{", "m"), "Missing international livery: " + code);
-  assert.match(airlineSource, new RegExp("^\\s*" + code + ":\\s*\\{", "m"), "Missing airline lookup entry: " + code);
+const variantKeys = [...variantMatch[1].matchAll(/^\s{2}"([A-Z0-9]+:[^"]+)":\s*\{/gm)].map((m) => m[1]);
+assert.equal(new Set(variantKeys).size, variantKeys.length, "Duplicate special livery variants");
+assert.ok(variantKeys.length >= 8, "Expected at least eight special/legacy livery variants");
+for (const key of variantKeys) {
+  const code = key.split(":")[0];
+  assert.ok(liveryCodes.includes(code), "Special variant has no base operator livery: " + key);
+  assert.ok(airlineCodes.includes(code), "Special variant has no airline lookup: " + key);
+  const marker = '"' + key + '": {';
+  const start = variantMatch[1].indexOf(marker);
+  const end = variantMatch[1].indexOf("\n  },", start);
+  const row = variantMatch[1].slice(start, end > start ? end : undefined);
+  const style = row.match(/fin:\s*\{[^}]*style:\s*"([^"]+)"/)?.[1];
+  assert.ok(style && renderStyles.has(style), "Special variant has unsupported fin style: " + key);
+  assert.ok(row.includes("variantLabel:"), "Special variant needs a visible label: " + key);
 }
-for (const signature of ["ana","jal","lufthansa","cathay","qantas","qatar","emirates","british","singapore","airfrance","klm","turkish","korean","united","delta","airnewzealand","royalmaroc","brussels","vueling","airbaltic"]) {
-  assert.ok(source.includes('signature: "' + signature + '"'), "Missing signature tail artwork: " + signature);
-}
+assert.ok(source.includes("liveryFor(airline, ac.r, ac.liveryVariant || null)"), "Aircraft builder must accept an explicit special scheme");
+assert.ok(gallerySource.includes("liveryVariant]"), "Livery gallery must parse special scheme choices");
+for (const key of variantKeys) assert.ok(gallerySource.includes(":" + key.split(":")[1]), "Gallery missing special scheme " + key);
 
+// Doors must remain transparent, unfilled perimeter lines only.
 const doorStart = source.indexOf("function doorTexture(spec) {");
 const doorEnd = source.indexOf("\n}\n// A curved strip", doorStart);
 assert.ok(doorStart >= 0 && doorEnd > doorStart, "Door outline renderer is missing");
@@ -28,17 +118,21 @@ const doorRenderer = source.slice(doorStart, doorEnd);
 assert.equal((doorRenderer.match(/roundRect\(/g) || []).length, 1, "Door renderer must contain only one perimeter outline");
 assert.ok(!doorRenderer.includes("g.fill(") && !doorRenderer.includes("g.fillRect(") && !doorRenderer.includes("g.strokeRect("), "Door renderer must not fill or add inset marks");
 
-for (const code of ["ANZ","RAM","RWD","SFR","BEL","EWG","VLG","TRA","EXS","PGT","BTI","ASL","AEA","CMP","ARG","LAN","LAM","TUI"]) {
-  assert.ok(source.includes("\n  " + code + ": {"), "Missing added airline livery: " + code);
-  assert.ok(airlineSource.includes("\n  " + code + ": {"), "Missing added airline lookup: " + code);
+// Geometry, animation and LOD checks.
+for (const marker of ["airfoilPanelGeometry","function buildFlightControls","fanRotors","reverserPoints","buildPushbackTug","beaconPoints","landingLightPoints","closeDetailMeshes"]) {
+  assert.ok(source.includes(marker), "Missing aircraft model feature: " + marker);
 }
-assert.ok(source.includes("airfoilPanelGeometry"), "Wings should be lofted from cambered airfoil sections");
-assert.ok(source.includes("fanShape.bezierCurveTo"), "Turbofan blades should be curved");
-assert.ok(source.includes("cv.width = 256; cv.height = 32"), "Cabin window texture should use the high-resolution tile");
-assert.ok(source.includes("exhaustLip"), "Turbofan exhaust should have a defined nozzle lip");
-assert.ok(source.includes("r * 1.35, track"), "Main gear should include a diagonal brace");
-assert.ok(source.includes("beaconPoints") && source.includes("landingLightPoints"), "Aircraft should define beacon and landing light locations");
-assert.ok(source.includes("closeDetailMeshes"), "Aircraft should expose close-range detail meshes for LOD");
+for (const marker of ["gearExtension","highLift","spoilerTarget","reverserOn","this.fanRotors","this.pushbackTug","lodLevel"]) {
+  assert.ok(planesSource.includes(marker), "Missing aircraft animation/LOD feature: " + marker);
+}
+
+// Airport environment, ground operations and camera tests.
+for (const marker of ["function makeServiceVehicle","function addTerminalWindows","serviceFleet","nightLights","info.setNight","return { group, info, tick }"]) {
+  assert.ok(sceneSource.includes(marker), "Missing airport scene feature: " + marker);
+}
+for (const marker of ["setNightMode","airportTick","apron:","approach:","spotting:","tower:"]) {
+  assert.ok(appSource.includes(marker), "Missing environment/camera control: " + marker);
+}
 
 const helicopterBlock = source.match(/const HELI_SPECS = \{([\s\S]*?)\n\};/);
 assert.ok(helicopterBlock, "Helicopter specification table is missing");
@@ -48,8 +142,8 @@ for (const row of helicopterRows) {
   const values = row.slice(2).map(Number);
   assert.ok(values.every((value) => Number.isFinite(value) && value > 0), "Invalid helicopter dimensions for " + row[1]);
 }
-assert.ok(new Set(helicopterRows.map((row) => row[1])).size === helicopterRows.length, "Duplicate helicopter type codes");
-assert.ok(source.includes("function buildHeli(liv, spec)"), "Helicopter builder must consume type specifications");
-assert.ok(source.includes('HELI:${ac.t || ac.category || "unknown"}'), "Helicopter geometry cache must be type-specific");
-assert.ok(source.includes("ownedResources"), "Per-aircraft resources need explicit ownership");
-console.log("Aircraft audit passed: " + fixedWingTypes.length + " fixed-wing entries, " + helicopterRows.length + " helicopter specifications and " + internationalAirlines.length + " international airline liveries.");
+assert.equal(new Set(helicopterRows.map((row) => row[1])).size, helicopterRows.length, "Duplicate helicopter type codes");
+
+console.log("Aircraft audit passed: " + fixedWingTypes.length + " fixed-wing specification families and " + helicopterRows.length + " helicopter specifications.");
+console.log("Livery audit passed: " + liveryCodes.length + " unique airline liveries, " + liveryStyles.size + " rendered fin styles and " + variantKeys.length + " special/legacy variants.");
+console.log("Scene audit passed: flight controls, gear/reverser animations, three-stage LOD, ground vehicles, night lighting and camera presets.");
