@@ -178,7 +178,8 @@ function updateLabels() {
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     el.style.zIndex = String(100000 - Math.round(dist / 10));
     const ac = p.ac || {};
-    const name = ac.flight ? flightLabel(p) : registration || ac.hex;
+    const remembered = aircraftRegistry.get(ac.hex);
+    const name = ac.flight ? flightLabel(p) : ac.r || remembered?.registration || ac.hex;
     const txt = `${name}<small>${altText(p)}</small>`;
     if (el._txt !== txt) { el.innerHTML = txt; el._txt = txt; }
     el.classList.toggle("sel", p.hex === state.selected);
@@ -718,6 +719,8 @@ function renderList() {
   }
   ul.innerHTML = items.map((p) => {
     const ac = p.ac || {};
+    const remembered = aircraftRegistry.get(ac.hex);
+    const registration = ac.r || remembered?.registration || null;
     const r = routeFor(p);
     const inbound = state.tab === "arr" || r?.destination?.icao_code === "VABB";
     const other = inbound ? place(r?.origin) : place(r?.destination);
