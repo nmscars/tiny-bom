@@ -161,7 +161,8 @@ function setLighting(mode) {
   });
 }
 
-\n// ---------------- labels ----------------
+
+// ---------------- labels ----------------
 const labelLayer = $("#labels");
 const labelEls = new Map();
 function labelFor(hex) {
