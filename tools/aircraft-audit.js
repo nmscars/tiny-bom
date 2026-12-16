@@ -111,23 +111,42 @@ assert.ok(source.includes("liveryFor(airline, ac.r, ac.liveryVariant || null)"),
 assert.ok(gallerySource.includes("liveryVariant]"), "Livery gallery must parse special scheme choices");
 for (const key of variantKeys) assert.ok(gallerySource.includes(":" + key.split(":")[1]), "Gallery missing special scheme " + key);
 
-// Fuselage text and registrations must have the same readable nose-to-tail
-// orientation on both sides. The body-strip UV direction is shared by both sides.
-const titleStart = source.indexOf("function titleTexture(liv)");
+// Text is side-aware: the +Z side uses the natural texture, while the -Z
+// side receives a horizontal flip because the viewer looks from the opposite axis.
+const titleStart = source.indexOf("function titleTexture(liv, mirror = false)");
 const titleEnd = source.indexOf("\nfunction registrationTexture", titleStart);
 assert.ok(titleStart >= 0 && titleEnd > titleStart, "Airline title texture builder is missing");
 const titleRenderer = source.slice(titleStart, titleEnd);
-assert.ok(titleRenderer.includes("g.translate(W2, 0)") && titleRenderer.includes("g.scale(-1, 1)"), "Airline titles must be flipped into readable nose-to-tail order");
-assert.ok(source.includes("titleTexture(liv)"), "Both fuselage sides must use the same title orientation");
-assert.ok(!source.includes("titleTexture(liv, s.side"), "Do not reverse only one fuselage side");
-const regStart = source.indexOf("function registrationTexture(reg)");
+assert.ok(titleRenderer.includes("if (mirror) { g.translate(W2, 0); g.scale(-1, 1); }"), "Airline title texture must mirror conditionally by side");
+assert.ok(source.includes("titleTexture(liv, strip.side < 0)"), "Fuselage titles must use side-aware orientation");
+const regStart = source.indexOf("function registrationTexture(reg, mirror = false)");
 const regEnd = source.indexOf("\nfunction windowTexture", regStart);
 assert.ok(regStart >= 0 && regEnd > regStart, "Registration texture builder is missing");
 const regRenderer = source.slice(regStart, regEnd);
-assert.ok(regRenderer.includes("g.translate(W, 0)") && regRenderer.includes("g.scale(-1, 1)"), "Aircraft registrations must be readable on both sides");
-assert.ok(source.includes("registrationTexture(registration)"), "Both sides must use the same registration orientation");
-assert.ok(!source.includes("registrationTexture(registration, s.side"), "Do not mirror only one aircraft side");
+assert.ok(regRenderer.includes("if (mirror) { g.translate(W, 0); g.scale(-1, 1); }"), "Registration texture must mirror conditionally by side");
+assert.ok(source.includes("registrationTexture(registration, s.side < 0)"), "Registrations must use side-aware orientation");
 
+// Vertical stabiliser artwork needs independent front/back textures. A single
+// canvas on both faces mirrors asymmetric marks such as the Union Flag.
+assert.ok(source.includes("geo.addGroup(0, 6, 0)") && source.includes("geo.addGroup(6, 6, 1)") && source.includes("geo.addGroup(12, 24, 2)"), "Tail fin geometry must split both faces and the edge");
+assert.ok(source.includes("drawFin(liv, false)") && source.includes("drawFin(liv, true)"), "Tail art must be separately oriented on each face");
+assert.ok(source.includes("group.add(new THREE.Mesh(t.fin, [finFront, finBack, finEdge]))"), "Tail fin must use front/back artwork materials");
+
+const bawRow = liveryRows.find((line) => /^\s{2}BAW:/.test(line));
+assert.ok(bawRow, "British Airways livery is missing");
+assert.match(bawRow, /signature:\s*"british"/, "British Airways tail must use the Union Flag treatment");
+assert.ok(!/mark:\s*"BAW"/.test(bawRow), "British Airways tail must not be overprinted with an isolated BA badge");
+const britishRenderer = source.slice(source.indexOf("function drawSignatureFin"), source.indexOf("function titleTexture"));
+assert.ok(britishRenderer.includes("case 'british':"), "British Airways flag renderer is missing");
+assert.ok(britishRenderer.includes("g.fillRect(0, S*.395, S, S*.21)"), "British Airways tail should contain the Union Flag cross");
+assert.ok(britishRenderer.includes("line(-S*.08, -S*.08, S*1.08, S*1.08, '#ffffff'"), "British Airways tail should contain the diagonal saltire");
+
+const klmRow = liveryRows.find((line) => /^\s{2}KLM:/.test(line));
+assert.ok(klmRow, "KLM livery is missing");
+assert.match(klmRow, /top:\s*"#00a1de"/, "KLM upper fuselage must remain blue");
+assert.match(klmRow, /belly:\s*"#f5f7f7"/, "KLM lower fuselage must remain white");
+assert.match(klmRow, /signature:\s*"klmwhite"/, "KLM tail must remain white with blue crown");
+assert.match(klmRow, /mark:\s*"KLM"/, "KLM tail must carry the KLM wordmark");
 const dlhRow = liveryRows.find((line) => /^\s{2}DLH:/.test(line));
 assert.ok(dlhRow, "Lufthansa livery is missing");
 assert.match(dlhRow, /signature:\s*"lufthansa"/, "Current Lufthansa gold crane roundel is missing");
