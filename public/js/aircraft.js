@@ -7,22 +7,22 @@ import { mergeGeometries } from "three/addons/BufferGeometryUtils.js";
 // --------------------------------------------------------------------------
 // Aircraft types (approximate real dimensions)
 // --------------------------------------------------------------------------
-const NB = { L: 37.6, D: 3.95, span: 35.8, sweep: 27, cr: 0.17, taper: 0.25, eng: 2, engPos: "wing", engR: 1.1, engL: 4.6, engZ: 0.34, wing: "low", tail: "conv", tip: "sharklet", finH: 0.19, nose: 1.25 };
-const B737 = { ...NB, L: 39.5, D: 3.76, span: 35.8, sweep: 28, cr: 0.19, engR: 1.0, engL: 4.2, engZ: 0.3, tip: "blended", nose: 1.45, finH: 0.17, flatEngine: true };
-const WB = { L: 58.8, D: 5.64, span: 60.3, sweep: 31, cr: 0.17, taper: 0.22, eng: 2, engPos: "wing", engR: 1.55, engL: 6.5, engZ: 0.33, wing: "low", tail: "conv", tip: "sharklet", finH: 0.17, nose: 1.25 };
+const NB = { L: 37.6, D: 3.95, span: 35.8, sweep: 27, cr: 0.17, taper: 0.25, eng: 2, engPos: "wing", engR: 1.1, engL: 4.6, engZ: 0.34, wing: "low", tail: "conv", tip: "sharklet", finH: 0.19, nose: 1.25, windowPitch: 0.96 };
+const B737 = { ...NB, L: 39.5, D: 3.76, span: 35.8, sweep: 28, cr: 0.19, engR: 1.0, engL: 4.2, engZ: 0.3, tip: "blended", nose: 1.45, finH: 0.17, flatEngine: true, windowPitch: 0.94 };
+const WB = { L: 58.8, D: 5.64, span: 60.3, sweep: 31, cr: 0.17, taper: 0.22, eng: 2, engPos: "wing", engR: 1.55, engL: 6.5, engZ: 0.33, wing: "low", tail: "conv", tip: "sharklet", finH: 0.17, nose: 1.25, windowPitch: 1.08 };
 const B78 = { ...WB, L: 56.7, D: 5.77, span: 60.1, sweep: 32, engR: 1.6, engL: 7.0, tip: "raked", nose: 1.15 };
 const B77 = { ...WB, L: 73.9, D: 6.2, span: 64.8, sweep: 31.6, engR: 1.95, engL: 7.6, engZ: 0.31, tip: "raked", finH: 0.19, nose: 1.2 };
 const A35 = { ...WB, L: 66.8, D: 5.96, span: 64.75, sweep: 31.9, engR: 1.7, engL: 7.2, tip: "curved", nose: 1.15 };
 const QUAD = { ...WB, L: 70.7, D: 6.5, span: 64.4, sweep: 37.5, eng: 4, engR: 1.3, engL: 5.6, engZ: 0.36, engZ2: 0.64, tip: "winglet", hump: 0.38, upperDeck: 0.42, nose: 1.15, finH: 0.14, windowPitch: 0.9 };
 const A380 = { ...QUAD, L: 72.7, D: 7.1, span: 79.75, sweep: 33.5, cr: 0.16, taper: 0.22, engR: 1.55, engL: 6.4, engZ: 0.3, engZ2: 0.55, tip: "fence", hump: 1, upperDeck: 0.72, nose: 1.05, finH: 0.19, windowPitch: 0.92 };
-const TPROP = { L: 27.2, D: 2.8, span: 27.05, sweep: 3, cr: 0.13, taper: 0.55, eng: 2, engPos: "prop", engR: 0.6, engL: 3.5, engZ: 0.3, wing: "high", tail: "conv", tip: "none", finH: 0.2, nose: 1.1, prop: 1.97, propBlades: 6, windowPitch: 0.68 };
-const RJ = { ...NB, L: 36.2, D: 3.0, span: 28.7, sweep: 27, engR: 0.85, engL: 3.6, engZ: 0.33, tip: "blended", finH: 0.18, nose: 1.4 };
-const REAR = { L: 30.3, D: 2.65, span: 28.7, sweep: 30, cr: 0.15, taper: 0.3, eng: 2, engPos: "rear", engR: 0.8, engL: 4.0, wing: "low", tail: "T", tip: "sharklet", finH: 0.17, nose: 1.6 };
-const BIZ = { ...REAR, L: 30, D: 2.5, span: 28.6, sweep: 33, engR: 0.75, engL: 3.8, finH: 0.2, nose: 1.9 };
-const SMALLBIZ = { ...BIZ, L: 16, D: 1.8, span: 17, engR: 0.45, engL: 2.4, finH: 0.22, nose: 1.7, tip: "none" };
+const TPROP = { L: 27.2, D: 2.8, span: 27.05, sweep: 3, cr: 0.13, taper: 0.55, eng: 2, engPos: "prop", engR: 0.6, engL: 3.5, engZ: 0.3, wing: "high", tail: "conv", tip: "none", finH: 0.2, nose: 1.1, prop: 1.97, propBlades: 6, windowPitch: 0.72 };
+const RJ = { ...NB, L: 36.2, D: 3.0, span: 28.7, sweep: 27, engR: 0.85, engL: 3.6, engZ: 0.33, tip: "blended", finH: 0.18, nose: 1.4, windowPitch: 0.82 };
+const REAR = { L: 30.3, D: 2.65, span: 28.7, sweep: 30, cr: 0.15, taper: 0.3, eng: 2, engPos: "rear", engR: 0.8, engL: 4.0, wing: "low", tail: "T", tip: "sharklet", finH: 0.17, nose: 1.6, windowPitch: 0.78 };
+const BIZ = { ...REAR, L: 30, D: 2.5, span: 28.6, sweep: 33, engR: 0.75, engL: 3.8, finH: 0.2, nose: 1.9, windowPitch: 0.82 };
+const SMALLBIZ = { ...BIZ, L: 16, D: 1.8, span: 17, engR: 0.45, engL: 2.4, finH: 0.22, nose: 1.7, tip: "none", windowPitch: 0.68 };
 const SINGLEPROP = { L: 12.7, D: 1.7, span: 15.9, sweep: 2, cr: 0.11, taper: 0.7, eng: 1, engPos: "nose", engR: 0.55, engL: 2.2, wing: "high", tail: "conv", tip: "none", finH: 0.22, nose: 1.0, prop: 1.3, propBlades: 3, windowPitch: 0.72 };
 const TWINPROP = { ...SINGLEPROP, L: 14.2, D: 1.6, span: 17.65, eng: 2, engPos: "prop", engZ: 0.3, wing: "low", tail: "conv", prop: 1.2, propBlades: 4, windowPitch: 0.72 };
-const MILJET = { ...WB, L: 53, D: 6.85, span: 51.75, sweep: 25, eng: 4, engR: 1.2, engL: 5.4, engZ: 0.3, engZ2: 0.55, wing: "high", tail: "T", tip: "winglet", finH: 0.2, nose: 1.0 };
+const MILJET = { ...WB, L: 53, D: 6.85, span: 51.75, sweep: 25, eng: 4, engR: 1.2, engL: 5.4, engZ: 0.3, engZ2: 0.55, wing: "high", tail: "T", tip: "winglet", finH: 0.2, nose: 1.0, windowPitch: 1.02 };
 const MILPROP = { ...TPROP, L: 29.8, D: 4.3, span: 40.4, eng: 4, engZ: 0.25, engZ2: 0.5, tail: "conv", prop: 2.05 };
 
 export const TYPE_SPECS = {
@@ -788,15 +788,24 @@ function titleTexture(liv, mirror) {
 }
 
 function windowTexture() {
+  // Eight individually framed cabin windows per texture tile. The texture is
+  // repeated at a type-specific pitch, so narrowbodies, regional jets and
+  // business aircraft no longer inherit one generic window count.
   const cv = document.createElement("canvas");
-  cv.width = 64; cv.height = 16;
+  cv.width = 128; cv.height = 16;
   const g = cv.getContext("2d");
-  g.clearRect(0, 0, 64, 16);
-  g.fillStyle = "#2a3138";
-  for (let i = 0; i < 4; i++) { g.beginPath(); g.roundRect(i * 16 + 4, 3, 8, 10, 3); g.fill(); }
+  g.clearRect(0, 0, 128, 16);
+  for (let i = 0; i < 8; i++) {
+    const x = i * 16 + 5;
+    g.fillStyle = "#18232d";
+    g.beginPath(); g.roundRect(x, 3, 6, 10, 2.8); g.fill();
+    g.fillStyle = "rgba(151,184,205,0.42)";
+    g.fillRect(x + 1, 4, 1, 6);
+  }
   const t = new THREE.CanvasTexture(cv);
   t.wrapS = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
   return t;
 }
 
@@ -963,10 +972,10 @@ export function buildAircraft(ac, airline) {
   }
   if (!winTex) winTex = windowTexture();
   for (const s of t.winStrips) {
-    const m = material(`win${Math.round(s.len)}`, () => {
+    const m = material(`win${Math.round(s.len)}-${Math.round((s.pitch || 0.96) * 100)}`, () => {
       const tex = winTex.clone();
       tex.needsUpdate = true;
-      tex.repeat.set(s.len / (4 * (s.pitch || 0.86)), 1);
+      tex.repeat.set(s.len / (8 * (s.pitch || 0.96)), 1);
       return new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     });
     group.add(new THREE.Mesh(s.geo, m));
