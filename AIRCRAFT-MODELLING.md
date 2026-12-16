@@ -144,3 +144,10 @@ The KLM standard livery was checked against KLM's own A321neo livery announcemen
 Airline names and registrations use the same mirrored texture orientation on both fuselage sides. The side strips share one tail-to-nose UV direction, so side-specific mirroring made one side display its lettering in reverse. The corrected renderer now mirrors the artwork consistently on both sides, so brand names and registrations remain readable.
 
 The Lufthansa standard scheme follows the current reference: a dark navy tail with a gold roundel and navy crane silhouette, without a second Lufthansa wordmark on the tail. The selectable classic scheme uses the white crane and white circular outline on navy. The standard fuselage Lufthansa title is bold and unobstructed. The regression audit checks the two-sided text orientation and both tail emblem variants.
+
+
+## British Airways and KLM two-sided livery correction
+
+The fuselage-side UVs increase from tail to nose on both sides. Because the viewer looks along opposite world axes on the +Z and -Z sides, the -Z title/registration textures are mirrored conditionally while the +Z textures remain natural. Vertical-tail decals now use independent +Z and -Z materials with separate texture orientation; the fin's front, back and exposed edges are separate geometry groups.
+
+British Airways uses a Chatham Dockyard-inspired Union Flag tail on a navy field. The previous isolated "BA" tail badge and abstract ribbon mash-up are removed. KLM retains its blue upper fuselage, white lower fuselage, dark-blue separator and white tail with blue crown/wordmark. These specific paint-layout and texture-orientation rules are covered by regression checks.

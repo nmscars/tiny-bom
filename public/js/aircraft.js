@@ -116,7 +116,7 @@ export const LIVERIES = {
   THA: { top: W, belly: W, cheat: [{ c: "#5a2a82", y0: -0.3, y1: -0.2 }], fin: { style: "bands", c: ["#5a2a82", "#c2185b", "#d4a017", "#5a2a82"] }, engine: "#5a2a82", name: "THAI", nameColor: "#5a2a82", font: "600" },
   MAS: { top: W, belly: W, cheat: [{ c: "#c8102e", y0: -0.3, y1: -0.22 }, { c: "#00338d", y0: -0.4, y1: -0.3 }], fin: { style: "diag", c: ["#00338d", "#c8102e", "#ffffff"] }, engine: W, name: "malaysia", nameColor: "#00338d", font: "600" },
   CPA: { top: W, belly: "#d9ddda", bellyLine: -0.56, cheat: [{ c: "#006b62", y0: -0.24, y1: -0.17, t0: 0.22, t1: 0.96 }], fin: { style: "cathay", signature: "cathay", c: ["#f8f9f6", "#006b62"], mark: "CPA", markColor: "#006b62" }, engine: W, winglet: "#006b62", name: "CATHAY PACIFIC", nameColor: "#006b62", font: "600" },
-  BAW: { top: W, belly: "#19254b", bellyLine: -0.32, cheat: [{ c: "#c8102e", y0: -0.31, y1: -0.25, t0: 0.18, t1: 0.82 }], wedges: [{ c: "#1c2a5a", t0: 0.04, t1: 0.38, y0: -0.32, y1: 0.08, width0: 0.18, width1: 0.4 }], fin: { style: "british", signature: "british", c: ["#0b1f53", "#c8102e", "#ffffff", "#3d63a2"], mark: "BAW", markColor: "#ffffff" }, engine: "#d9dbdf", winglet: "#1c2a5a", name: "BRITISH AIRWAYS", nameColor: "#1c2a5a", font: "600" },
+  BAW: { top: W, belly: "#19254b", bellyLine: -0.32, cheat: [{ c: "#c8102e", y0: -0.31, y1: -0.25, t0: 0.18, t1: 0.82 }], wedges: [{ c: "#1c2a5a", t0: 0.04, t1: 0.38, y0: -0.32, y1: 0.08, width0: 0.18, width1: 0.4 }], fin: { style: "british", signature: "british", c: ["#0b1f53", "#c8102e", "#ffffff", "#3d63a2"] }, engine: "#d9dbdf", winglet: "#1c2a5a", name: "BRITISH AIRWAYS", nameColor: "#1c2a5a", font: "600" },
   VIR: { top: "#eceef0", belly: "#eceef0", fin: { style: "solid", c: ["#c8102e"] }, engine: "#c8102e", winglet: "#c8102e", name: "virgin atlantic", nameColor: "#c8102e", font: "700 italic" },
   DLH: { top: W, belly: "#dfe1e1", bellyLine: -0.56, cheat: [{ c: "#0a1d3d", y0: -0.25, y1: -0.18, t0: 0.18, t1: 0.96 }], fin: { style: "lufthansa", signature: "lufthansa", c: ["#071b49", "#ffcc00"] }, engine: "#e5e7e8", winglet: "#0a1d3d", name: "Lufthansa", nameColor: "#0a1d3d", font: "700" },
   AFR: { top: W, belly: "#dfe2e4", bellyLine: -0.57, cheat: [{ c: "#0b2f6b", y0: -0.24, y1: -0.17, t0: 0.18, t1: 0.96 }, { c: "#d4202a", y0: -0.32, y1: -0.27, t0: 0.18, t1: 0.92 }], fin: { style: "airfrance", signature: "airfrance", c: ["#ffffff", "#0b2f6b", "#d4202a"], mark: "AFR", markColor: "#0b2f6b" }, engine: W, name: "AIRFRANCE", nameColor: "#0b2f6b", font: "700" },
@@ -803,6 +803,12 @@ function finGeometry(s, f) {
   const minX = Math.min(D.x, C.x), maxX = Math.max(A.x, B.x);
   const uvFn = (p) => [(p.x - minX) / (maxX - minX), (p.y - yRoot) / h];
   const geo = slab(A, B, C, D, cfr * 0.1, ctf * 0.1, uvFn);
+  // slab() emits 6 front vertices, 6 back vertices and 24 exposed side vertices.
+  // Give each outer face its own correctly oriented airline artwork.
+  geo.clearGroups();
+  geo.addGroup(0, 6, 0);
+  geo.addGroup(6, 6, 1);
+  geo.addGroup(12, 24, 2);
   return { geo, yRoot, h, A, B, C, D };
 }
 
@@ -1049,11 +1055,12 @@ function rand(seed) {
   return () => { x = (x * 16807) % 2147483647; return x / 2147483647; };
 }
 
-function drawFin(liv) {
+function drawFin(liv, mirror = false) {
   const S = 256;
   const cv = document.createElement("canvas");
   cv.width = cv.height = S;
   const g = cv.getContext("2d");
+  if (mirror) { g.translate(S, 0); g.scale(-1, 1); }
   const c = liv.fin.c;
   // canvas x: 0 = rear (trailing edge side), S = leading edge; canvas y: 0 = fin tip, S = root
   g.fillStyle = c[0];
@@ -1324,7 +1331,21 @@ function drawSignatureFin(g, style, c, S) {
       g.fillStyle='#f7f7f4'; g.fillRect(0,0,S,S); [color(1,'#d4202a'),color(2,'#00843d'),color(3,'#111')].forEach((v,i)=>{g.fillStyle=v;g.beginPath();const x=S*(.57+i*.12);g.moveTo(x,0);g.lineTo(x+S*.13,0);g.lineTo(x-S*.27,S);g.lineTo(x-S*.4,S);g.closePath();g.fill();}); g.fillStyle=color(1,'#d4202a');g.fillRect(0,S*.84,S*.16,S*.16); break;
     }
     case 'british': {
-      g.fillStyle=color(0,'#0b1f53'); g.fillRect(0,0,S,S); g.lineCap='square'; g.lineJoin='bevel'; line(-S*.1,S*.2,S*1.1,S*.72,color(2,'#fff'),S*.22); line(-S*.05,S*.28,S*1.05,S*.64,color(1,'#c8102e'),S*.1); line(-S*.08,S*.12,S*1.08,S*.56,color(3,'#3d63a2'),S*.045); break;
+      // British Airways current Chatham Dockyard Union Flag treatment.
+      // This is flag artwork, not the older abstract ribbon plus BA badge.
+      g.fillStyle = color(0, '#0b1f53'); g.fillRect(0, 0, S, S);
+      g.lineCap = 'butt'; g.lineJoin = 'miter';
+      line(-S*.08, -S*.08, S*1.08, S*1.08, '#ffffff', S*.25);
+      line(-S*.08, S*1.08, S*1.08, -S*.08, '#ffffff', S*.25);
+      line(-S*.08, -S*.08, S*1.08, S*1.08, color(1, '#c8102e'), S*.105);
+      line(-S*.08, S*1.08, S*1.08, -S*.08, color(1, '#c8102e'), S*.105);
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, S*.395, S, S*.21);
+      g.fillRect(S*.395, 0, S*.21, S);
+      g.fillStyle = color(1, '#c8102e');
+      g.fillRect(0, S*.445, S, S*.11);
+      g.fillRect(S*.445, 0, S*.11, S);
+      break;
     }
     case 'singapore': {
       g.fillStyle='#f8f8f5'; g.fillRect(0,0,S,S); g.strokeStyle=color(1,'#1d3c78'); g.lineWidth=S*.08; g.lineCap='round'; g.beginPath(); g.moveTo(S*.1,S*.72); g.bezierCurveTo(S*.44,S*.61,S*.55,S*.3,S*.9,S*.25); g.stroke(); g.strokeStyle=color(2,'#d6ad53'); g.lineWidth=S*.045; g.beginPath(); g.moveTo(S*.16,S*.82); g.bezierCurveTo(S*.45,S*.7,S*.61,S*.43,S*.92,S*.38); g.stroke(); break;
@@ -1420,7 +1441,7 @@ function drawFinBrandMark(g, mark, color, S) {
     case 'JAL': label('JAL',S*.84,48); break;
     case 'DLH': break;
     case 'CPA': break; case 'QFA': break; case 'QTR': label('QATAR',S*.84,40); break;
-    case 'UAE': label('Emirates',S*.8,58); break; case 'BAW': label('BA',S*.78,105); break;
+    case 'UAE': label('Emirates',S*.8,58); break; case 'BAW': break;
     case 'SIA': break; case 'AFR': label('AIR FRANCE',S*.82,38); break; case 'KLM': label('KLM',S*.8,76); break;
     case 'THY': label('TURKISH',S*.84,36); break; case 'KAL': break; case 'UAL': label('UNITED',S*.85,40); break;
     case 'DAL': label('DELTA',S*.84,45); break; case 'RYR': label('Ryanair',S*.84,48); break;
@@ -1436,7 +1457,7 @@ function drawFinBrandMark(g, mark, color, S) {
   } g.restore();
 }
 
-function titleTexture(liv) {
+function titleTexture(liv, mirror = false) {
   const W2 = 1024, H = 176;
   const cv = document.createElement("canvas");
   cv.width = W2; cv.height = H;
@@ -1447,10 +1468,9 @@ function titleTexture(liv) {
   g.font = (liv.font || "700") + " " + fontSize + 'px "Inter", "Helvetica Neue", Arial, sans-serif';
   g.textBaseline = "middle";
   g.textAlign = "center";
-  // bodyStrip UVs increase from tail to nose. Mirror the artwork once so
-  // the word reads nose-to-tail from outside, on either fuselage side.
-  g.translate(W2, 0);
-  g.scale(-1, 1);
+  // Opposite fuselage sides are viewed along opposite axes. Only mirror
+  // the -Z side so the word reads normally from outside on both sides.
+  if (mirror) { g.translate(W2, 0); g.scale(-1, 1); }
   g.fillText(liv.name || "", W2 / 2, liv.tagline ? H * 0.42 : H / 2 + 4, W2 * 0.96);
   if (liv.tagline) {
     g.globalAlpha = 0.9;
@@ -1463,7 +1483,7 @@ function titleTexture(liv) {
   return tex;
 }
 
-function registrationTexture(reg) {
+function registrationTexture(reg, mirror = false) {
   const W = 512, H = 96;
   const cv = document.createElement("canvas");
   cv.width = W; cv.height = H;
@@ -1473,9 +1493,7 @@ function registrationTexture(reg) {
   g.font = '600 48px "Inter", "Helvetica Neue", Arial, sans-serif';
   g.textBaseline = "middle";
   g.textAlign = "center";
-  // Match airline-title direction so registrations remain readable on both sides.
-  g.translate(W, 0);
-  g.scale(-1, 1);
+  if (mirror) { g.translate(W, 0); g.scale(-1, 1); }
   g.fillText(String(reg || "").trim().toUpperCase(), W / 2, H / 2 + 2, W * 0.94);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -1717,16 +1735,18 @@ export function buildAircraft(ac, airline) {
     return { group, rotor, tailRotor: tr, gear: null, props: [], L: t.L, span: t.span, top: t.top, heli: true };
   }
   group.add(new THREE.Mesh(t.body, bodyMat));
-  const finMat = material("fin" + lk, () => new THREE.MeshStandardMaterial({ map: drawFin(liv), roughness: 0.68, metalness: 0.025 }));
-  group.add(new THREE.Mesh(t.fin, finMat));
-  for (const s of t.strips) {
-    const m = material(`title${s.side}${lk}`, () => new THREE.MeshBasicMaterial({ map: titleTexture(liv), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, toneMapped: false }));
-    group.add(new THREE.Mesh(s.geo, m));
+  const finFront = material("finFront" + lk, () => new THREE.MeshStandardMaterial({ map: drawFin(liv, false), roughness: 0.68, metalness: 0.025 }));
+  const finBack = material("finBack" + lk, () => new THREE.MeshStandardMaterial({ map: drawFin(liv, true), roughness: 0.68, metalness: 0.025 }));
+  const finEdge = material("finEdge" + lk, () => new THREE.MeshStandardMaterial({ color: liv.fin.c[0], roughness: 0.72, metalness: 0.02 }));
+  group.add(new THREE.Mesh(t.fin, [finFront, finBack, finEdge]));
+  for (const strip of t.strips) {
+    const m = material(`title${strip.side}${lk}`, () => new THREE.MeshBasicMaterial({ map: titleTexture(liv, strip.side < 0), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, toneMapped: false }));
+    group.add(new THREE.Mesh(strip.geo, m));
   }
   const registration = !liv.reg ? String(ac.r || "").trim().toUpperCase() : "";
   if (registration && t.regStrips?.length) for (const s of t.regStrips) {
     const key = `registration:${registration}:${s.side}`;
-    const m = new THREE.MeshLambertMaterial({ map: registrationTexture(registration), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const m = new THREE.MeshLambertMaterial({ map: registrationTexture(registration, s.side < 0), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     group.add(new THREE.Mesh(s.geo, m));
     (group.userData.ownedResources ||= []).push(m);
   }
