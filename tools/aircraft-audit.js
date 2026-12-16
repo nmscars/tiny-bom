@@ -17,7 +17,7 @@ for (const code of internationalAirlines) {
   assert.match(source, new RegExp("^\\s*" + code + ":\\s*\\{", "m"), "Missing international livery: " + code);
   assert.match(airlineSource, new RegExp("^\\s*" + code + ":\\s*\\{", "m"), "Missing airline lookup entry: " + code);
 }
-for (const signature of ["ana","jal","lufthansa","cathay","qantas","qatar","emirates","british","singapore","airfrance","klm","turkish","korean","united","delta"]) {
+for (const signature of ["ana","jal","lufthansa","cathay","qantas","qatar","emirates","british","singapore","airfrance","klm","turkish","korean","united","delta","airnewzealand","royalmaroc","brussels","vueling","airbaltic"]) {
   assert.ok(source.includes('signature: "' + signature + '"'), "Missing signature tail artwork: " + signature);
 }
 
@@ -32,7 +32,9 @@ for (const code of ["ANZ","RAM","RWD","SFR","BEL","EWG","VLG","TRA","EXS","PGT",
   assert.ok(source.includes("\n  " + code + ": {"), "Missing added airline livery: " + code);
   assert.ok(airlineSource.includes("\n  " + code + ": {"), "Missing added airline lookup: " + code);
 }
+assert.ok(source.includes("airfoilPanelGeometry"), "Wings should be lofted from cambered airfoil sections");
 assert.ok(source.includes("fanShape.bezierCurveTo"), "Turbofan blades should be curved");
+assert.ok(source.includes("cv.width = 256; cv.height = 32"), "Cabin window texture should use the high-resolution tile");
 assert.ok(source.includes("exhaustLip"), "Turbofan exhaust should have a defined nozzle lip");
 assert.ok(source.includes("r * 1.35, track"), "Main gear should include a diagonal brace");
 assert.ok(source.includes("beaconPoints") && source.includes("landingLightPoints"), "Aircraft should define beacon and landing light locations");

@@ -7,7 +7,7 @@
     "node": "22.x"
   },
   "scripts": {
-    "test": "node tools/aircraft-audit.js",
+    "test": "node --check public/js/aircraft.js && node --check public/js/planes.js && node --check public/js/info.js && node tools/aircraft-audit.js",
     "test:aircraft": "node tools/aircraft-audit.js"
   }
 }

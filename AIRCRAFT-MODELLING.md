@@ -94,3 +94,16 @@ The canvas treatments are deliberately simplified, geometry-friendly interpretat
 - Phase 10: add carrier-specific international tail artwork, swept fuselage bands, larger titles and tagline support. Exact vector logos and registration-specific special liveries remain outside this procedural pass.
 - Phase 11: add a Node source-integrity audit and broaden the hangar set. This does not replace browser screenshot comparison or geometry-level tests.
 - Phase 12: registration materials and canvas textures are per-aircraft owned resources and are disposed when an aircraft is rebuilt or removed. Mobile rendering uses a lower pixel-ratio and shadow-map budget, and hidden tabs skip scene updates and rendering.
+
+
+## Fleet realism refinements
+
+- Turbofan intakes use swept, curved fan blades with 12 or 16 blades based on engine scale, a recessed spinner, intake lip, dark exhaust throat and a distinct nozzle ring.
+- Main and nose landing gear include tyre sidewall/bead definition, metallic hub and cap details, shock-strut sleeves, diagonal braces and bogie beams. Gear-unit and axle counts remain aircraft-specification driven.
+- Main wings are lofted from cambered upper/lower airfoil skins using 16 spanwise stations and 20 chordwise samples per panel. This gives the leading edge and wing thickness a rounded cross-section instead of a flat slab.
+- Navigation lights remain steady at the wingtips. White strobes flash, red anti-collision beacons flash on the upper/lower fuselage, and landing lamps illuminate on the ground and at low altitude.
+- Cockpit glazing, cabin windows and door outlines are treated as close-range detail. They are hidden beyond approximately 18 km from the camera, while airline markings and navigation lights remain visible.
+- Cabin windows use a larger 256 x 32 texture tile with dark frames and restrained glass reflections. Door decals remain single, unfilled perimeter outlines only.
+- Additional international livery and live callsign entries cover Air New Zealand, Royal Air Maroc, RwandAir, FlySafair, Brussels Airlines, Eurowings, Vueling, Transavia, Jet2, Pegasus, airBaltic, Air Serbia, Air Europa, Copa Airlines, Aerolineas Argentinas, LATAM, LAM Mozambique and TUI fly.
+
+This procedural work is intended to improve readability and visual identity in the live airport view. Brand marks remain simplified interpretations rather than exact vector reproductions. LOD is currently a single near/far detail switch, not a multi-resolution mesh replacement.
