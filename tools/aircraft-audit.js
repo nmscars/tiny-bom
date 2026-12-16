@@ -9,6 +9,8 @@ const groundSource = read("public/js/ground.js");
 const sceneSource = read("public/js/scene.js");
 const appSource = read("public/js/app.js");
 const gallerySource = read("tools/livery-gallery.html");
+const routesSource = read("api/routes.js");
+const flightPlanningSource = read("public/js/flight-planning.js");
 
 const fixedWingTypes = ["A319","A320","A21N","B738","B739","B38M","B788","B789","B77W","A359","A388","AT76","DH8D","E190","E295","BCS1"];
 for (const code of fixedWingTypes) assert.ok(source.includes(code + ":"), "Missing fixed-wing specification: " + code);
@@ -178,6 +180,21 @@ for (const marker of ["lineupDuration = 3.2","lineupElapsed","lineupComplete","l
 }
 assert.ok(appSource.includes("lining up · est."), "Departure label should distinguish runway line-up");
 assert.ok(appSource.includes("Take-off roll on"), "Departure details should distinguish the take-off roll");
+
+// Airport departure-board runway selection and arrival holding-pattern tests.
+assert.ok(routesSource.includes("runway: here?.runway || null"), "Airport board runway assignment must be exposed to the client");
+assert.ok(routesSource.includes("pushbackAt = plannedDepartureTime - 10 * 60 * 1000"), "Departure-board schedule must drive the pushback window");
+assert.ok(routesSource.includes('timeKind: runwayTime ? "runway"'), "Actual runway times must be distinguishable from planned departure times");
+assert.ok(flightPlanningSource.includes("export function resolveRunwayDesignation"), "Runway designator resolver is missing");
+assert.ok(flightPlanningSource.includes("export function buildHoldingCircuit"), "Finite racetrack holding geometry is missing");
+for (const marker of ["chooseDepartureRunway(boardRunway","this.lastLandingAt","runwaySource","plane?.boardArrival === true","buildHoldingCircuit(","holdingStartS","holdingEndS","return \"holding\""]) {
+  assert.ok(groundSource.includes(marker), "Missing airport runway/holding planner feature: " + marker);
+}
+assert.ok(planesSource.includes("p.boardArrival = !!(arrival && p.boardFlight?.dir === \"arr\")"), "Only board-confirmed arrivals should receive the estimated holding circuit");
+assert.ok(planesSource.includes("p.boardRunway = p.boardArrival ? p.boardFlight?.runway || null : null"), "Arrival runway assignment must come from the matched board record");
+for (const marker of ["pushbackAt","chooseDepartureRunway(d.runway","flightRecord: f","Following one simulated holding circuit","[\"approach\", \"holding\"].includes(p.mover.phase)"]) {
+  assert.ok(appSource.includes(marker), "Missing departure-board or arrival holding UI behaviour: " + marker);
+}
 
 // Airport environment, ground operations and camera tests.
 for (const marker of ["function makeServiceVehicle","function addTerminalWindows","serviceFleet","nightLights","info.setNight","return { group, info, tick }"]) {
