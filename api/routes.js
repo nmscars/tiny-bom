@@ -1,4 +1,5 @@
 // Today's arrivals and departures board for Mumbai (VABB), from AeroDataBox.
+import { scheduledPushbackAt } from "../public/js/flight-planning.js";
 // This is where the site gets each flight's real origin / destination.
 //
 // The key lives only in the server setting AERODATABOX_KEY (never in the page).
@@ -46,7 +47,7 @@ function slim(list, dir) {
     // Start the estimated pushback ten minutes before the board's planned
     // departure time. A recorded runwayTime is an actual movement, not a cue
     // to replay a departure that has already happened.
-    const pushbackAt = plannedDepartureTime ? plannedDepartureTime - 10 * 60 * 1000 : null;
+    const pushbackAt = scheduledPushbackAt(dir, revisedTime, scheduledTime, runwayTime);
     return {
       dir,
       hex: (f.aircraft?.modeS || "").toLowerCase() || null,

@@ -69,3 +69,15 @@ export function buildHoldingCircuit(fix, direction, options = {}) {
   points.push(point(fix.x, fix.z, { holdingEnd: true }));
   return points;
 }
+
+
+/**
+ * Calculate when a scheduled departure should begin its estimated pushback.
+ * A runwayTime is treated as an actual runway movement, so never replay it.
+ * Times are Unix milliseconds, as returned by Date.parse().
+ */
+export function scheduledPushbackAt(direction, revisedTime, scheduledTime, runwayTime) {
+  if (direction !== "dep" || runwayTime) return null;
+  const planned = Number(revisedTime || scheduledTime);
+  return Number.isFinite(planned) && planned > 0 ? planned - 10 * 60 * 1000 : null;
+}

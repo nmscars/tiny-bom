@@ -151,3 +151,14 @@ The Lufthansa standard scheme follows the current reference: a dark navy tail wi
 The fuselage-side UVs increase from tail to nose on both sides. Because the viewer looks along opposite world axes on the +Z and -Z sides, the -Z title/registration textures are mirrored conditionally while the +Z textures remain natural. Vertical-tail decals now use independent +Z and -Z materials with separate texture orientation; the fin's front, back and exposed edges are separate geometry groups.
 
 British Airways uses a Chatham Dockyard-inspired Union Flag tail on a navy field. The previous isolated "BA" tail badge and abstract ribbon mash-up are removed. KLM retains its blue upper fuselage, white lower fuselage, dark-blue separator and white tail with blue crown/wordmark. These specific paint-layout and texture-orientation rules are covered by regression checks.
+
+
+## Departure-board runway selection and arrival holding
+
+The AeroDataBox airport board response now carries the movement runway, gate/terminal, scheduled/revised times and runway time. A matched outbound flight only enters the estimated pushback sequence when the board provides a planned/revised departure time. Pushback is scheduled ten minutes before that time. A recorded runway time or a departed/en-route status is treated as an actual movement and is never replayed.
+
+For departures, runway selection uses this order: the runway for that flight from the board, recent actual departure runways from the board, a recently observed arrival runway, and finally a clearly-labelled default estimate. The movement plan retains the selection source so the aircraft detail can explain whether it came from board data or an estimate.
+
+For a board-confirmed arrival that is still well outside the threshold, close to the extended centreline and aligned with the approach, the simulator can add one finite racetrack circuit before final. The aircraft joins at an entry point about 13 km before the threshold, circles a holding fix about 9 km out, completes one lap and returns to that fix before continuing to the runway. Arrivals already on base/final, or without a matched arrival-board record, do not get sent back around the pattern.
+
+AeroDataBox describes runway/time enrichment as dependent on local ADS-B coverage and not guaranteed for every movement. Its runway data is generally retrospective, not a guaranteed pre-departure clearance. When a flight-specific runway is absent, Tiny BOM labels its choice as an estimate rather than presenting it as an assigned runway. The holding circuit is a visual simulation, not an ATC clearance, published procedure or navigation instruction.
