@@ -54,6 +54,31 @@ export const TYPE_SPECS = {
   P8: { ...B737, tip: "raked" }, B737P: { ...B737, tip: "raked" },
 };
 
+
+/*
+ * Additional airframe-specific entries for freighters, regional jets and
+ * less common widebodies. Dimensions are approximate metres and are used to
+ * preserve visible differences in fuselage length, span and engine layout.
+ */
+Object.assign(TYPE_SPECS, {
+  A310: { ...WB, L: 46.66, D: 5.64, span: 43.9, sweep: 28, engR: 1.42, engL: 5.8, tip: "none", gearAxles: 2 },
+  A338: { ...WB, L: 58.8, D: 5.64, span: 64.0, engR: 1.58, engL: 6.5, tip: "curved", gearAxles: 2 },
+  A342: { ...WB, L: 59.4, D: 5.64, span: 60.3, eng: 4, engR: 1.18, engL: 5.5, engZ: 0.3, engZ2: 0.61, tip: "winglet", gearAxles: 2 },
+  A345: { ...WB, L: 67.9, D: 5.64, span: 63.45, eng: 4, engR: 1.38, engL: 6.0, engZ: 0.31, engZ2: 0.62, tip: "winglet", gearAxles: 3 },
+  A21F: { ...NB, L: 44.5, engR: 1.02, engL: 4.5, doors: [0.045, 0.29, 0.71, 0.955], exits: [0.47, 0.53] },
+  B77F: { ...B77, L: 63.7, span: 64.8, engR: 1.78, engL: 7.6, tip: "raked", gearAxles: 3 },
+  B763F: { ...WB, L: 54.9, D: 5.03, span: 47.6, engR: 1.5, tip: "blended", nose: 1.35, gearAxles: 2 },
+  B744F: { ...QUAD, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }], doors: [0.035, 0.25, 0.5, 0.75, 0.965] },
+  B748F: { ...QUAD, L: 76.3, span: 68.4, tip: "raked", engR: 1.4, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }], doors: [0.035, 0.25, 0.5, 0.75, 0.965] },
+  E170: { ...RJ, L: 29.9, span: 26.0, engR: 0.78, engL: 3.4, windowPitch: 0.78, doors: [0.07, 0.93] },
+  E175: { ...RJ, L: 31.7, span: 26.0, engR: 0.8, engL: 3.5, windowPitch: 0.8, doors: [0.06, 0.94] },
+  CRJ1: { ...REAR, L: 26.8, D: 2.7, span: 21.2, engR: 0.72, engL: 3.5, nose: 1.55 },
+  CRJX: { ...REAR, L: 36.4, D: 2.65, span: 28.7, engR: 0.82, engL: 4.0, nose: 1.55 },
+  DH8A: { ...TPROP, L: 22.25, D: 2.7, span: 25.9, prop: 1.85, propBlades: 4, tail: "T" },
+  DH8B: { ...TPROP, L: 22.25, D: 2.7, span: 25.9, prop: 1.85, propBlades: 4, tail: "T" },
+  DH8C: { ...TPROP, L: 25.7, D: 2.7, span: 27.4, prop: 1.95, propBlades: 6, tail: "T" },
+});
+
 const HELI_SPECS = {
   B412:{heli:true,L:17.1,span:14,bodyL:8.1,bodyW:2,bodyH:2,boomL:7,rotorD:14,rotorBlades:4,tailRotorD:1.9},
   B429:{heli:true,L:13.1,span:11.6,bodyL:6.2,bodyW:1.7,bodyH:1.75,boomL:5.4,rotorD:11.6,rotorBlades:4,tailRotorD:1.55},
@@ -73,7 +98,7 @@ const HELI_SPECS = {
 const HELI_TYPES = /^(B412|B429|B407|B206|AS65|AS50|AS55|AS35|EC35|EC45|EC30|EC55|EC75|H160|A109|A119|A139|A169|A189|AW09|S76|S92|MI8|MI17|MI26|R44|R66|ALH|DHRU)/;
 
 export function specFor(ac) {
-  const t = ac.t || "";
+  const t = String(ac.t || "").trim().toUpperCase();
   if (HELI_SPECS[t]) return HELI_SPECS[t];
   if (HELI_TYPES.test(t) || ac.category === "A7") return {heli:true,L:13,span:13,bodyL:6.2,bodyW:1.65,bodyH:1.7,boomL:5.4,rotorD:11.5,rotorBlades:4,tailRotorD:1.5};
   if (TYPE_SPECS[t]) return TYPE_SPECS[t];
