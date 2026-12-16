@@ -47,12 +47,13 @@ export function collectFlightMatches(board, aircraft) {
 // identity and observed flight-leg history across reloads without pretending
 // that browser-local history is a shared authoritative database.
 export class AircraftRegistry {
-  constructor(storageKey = "tiny-bom-aircraft-registry-v1", storage = globalThis.localStorage) {
+  constructor(storageKey = "tiny-bom-aircraft-registry-v1", storage = null) {
     this.storageKey = storageKey;
     this.storage = storage;
     this.records = new Map();
     this.lastPersistedAt = 0;
     try {
+      if (!this.storage) this.storage = globalThis.localStorage;
       const saved = JSON.parse(this.storage?.getItem(this.storageKey) || "[]");
       for (const record of saved) {
         const key = normalizeAircraftIdentifier(record.hex) || normalizeAircraftIdentifier(record.registration);
