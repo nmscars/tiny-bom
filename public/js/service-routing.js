@@ -1,9 +1,28 @@
-// Deterministic routing for apron service vehicles over mapped airport roads.
+// Deterministic routing for apron service vehicles over mapped taxiway corridors.
+// Runway strips are excluded so service vehicles cannot route across runways.
 // Coordinates use world-space x/z (northing is negated by the scene loader).
 
 const keyFor = (x, z, tolerance) => `${Math.round(x / tolerance)},${Math.round(z / tolerance)}`;
 
-export function buildServiceRoadNetwork(roads = [], snapTolerance = 5) {
+function pointSegmentDistance(point, a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z;
+  const length2 = dx * dx + dz * dz || 1;
+  const t = Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.z - a.z) * dz) / length2));
+  return Math.hypot(point.x - (a.x + dx * t), point.z - (a.z + dz * t));
+}
+
+function segmentsIntersect(a, b, c, d) {
+  const cross = (p, q, r) => (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x);
+  const ab1 = cross(a, b, c), ab2 = cross(a, b, d), cd1 = cross(c, d, a), cd2 = cross(c, d, b);
+  return ab1 * ab2 <= 0 && cd1 * cd2 <= 0;
+}
+
+function segmentDistance(a, b, c, d) {
+  if (segmentsIntersect(a, b, c, d)) return 0;
+  return Math.min(pointSegmentDistance(a, c, d), pointSegmentDistance(b, c, d), pointSegmentDistance(c, a, b), pointSegmentDistance(d, a, b));
+}
+
+export function buildServiceRoadNetwork(ways = [], snapTolerance = 5, restrictedRunways = []) {
   const nodes = [];
   const edges = [];
   const byKey = new Map();
@@ -16,13 +35,20 @@ export function buildServiceRoadNetwork(roads = [], snapTolerance = 5) {
     }
     return byKey.get(key);
   };
-  for (const road of roads) {
+  const runwaySegments = restrictedRunways.map((runway) => ({
+    a: { x: runway.a[0], z: -runway.a[1] },
+    b: { x: runway.b[0], z: -runway.b[1] },
+    clearance: (runway.w || 45) * 0.5 + 8,
+  }));
+  for (const road of ways) {
     const p = road?.p || [];
     for (let i = 0; i + 3 < p.length; i += 2) {
       const a = getNode(p[i], -p[i + 1]);
       const b = getNode(p[i + 2], -p[i + 3]);
       if (a === b) continue;
-      const weight = Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z);
+      const start = nodes[a], end = nodes[b];
+      if (runwaySegments.some((runway) => segmentDistance(start, end, runway.a, runway.b) < runway.clearance)) continue;
+      const weight = Math.hypot(start.x - end.x, start.z - end.z);
       if (!edges[a].some((edge) => edge.to === b)) {
         edges[a].push({ to: b, weight });
         edges[b].push({ to: a, weight });
