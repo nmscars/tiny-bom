@@ -14,8 +14,8 @@ Tiny BOM builds aircraft in metres from ICAO type-code specifications in `public
 ## Phased modelling plan
 
 - Phase 1: family-level proportions, engine nacelles, cabin-window pitch and gallery coverage.
-- Phase 2: variant-aware passenger and emergency-exit placement, landing-gear stance and bogie detailing.
-- Phase 3: livery masking, tail graphics, engine colours and airline-specific markings.
+- Phase 2: family-specific passenger-door and emergency-exit overlays, plus metallic wheel hubs on multi-axle landing-gear bogies.
+- Phase 3: improved turbofan intake presentation with an intake lip, spinner and eight visible fan-stage blades; existing airline-specific fuselage and tail palettes remain stylised.
 - Phase 4: browser-based multi-angle visual QA, scale checks and regression review before merge.
 
 ## Reference dimensions
@@ -62,6 +62,6 @@ Check each model from top, side and front angles. Compare length-to-span ratio, 
 
 - The procedural geometry is intended for a live airport visualisation. It is not a substitute for certified CAD geometry. Engine and fuselage dimensions remain family-level approximations where the live feed does not identify the exact sub-variant.
 - Airline markings are stylised colour schemes and tail treatments. They do not reproduce every airline logo, registration font, special livery or fleet sub-variant.
-- Cabin windows are generated as a repeated texture with family-specific spacing. Exact per-airframe window counts and door positions still require variant-level data.
+- Cabin windows are generated as a repeated texture with family-specific spacing. Door and emergency-exit positions are family-level approximations, not exact per-airframe layouts.
 - Aircraft whose ADS-B type code is unknown use category-based fallback geometry.
 - The airport scene should continue to use the live aircraft tracking pipeline; this branch changes aircraft rendering and its test gallery only.
