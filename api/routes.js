@@ -37,8 +37,16 @@ function slim(list, dir) {
     const other = dir === "arr" ? f.departure?.airport : f.arrival?.airport;
     const digits = (f.number || "").replace(/^\S+\s*/, "");
     const here = dir === "arr" ? f.arrival : f.departure; // the Mumbai end of the flight
-    const ts = here?.runwayTime?.utc || here?.revisedTime?.utc || here?.scheduledTime?.utc;
-    const time = ts ? Date.parse(ts.replace(" ", "T")) || null : null;
+    const parseUtc = (value) => value ? (Date.parse(value.replace(" ", "T")) || null) : null;
+    const runwayTime = parseUtc(here?.runwayTime?.utc);
+    const revisedTime = parseUtc(here?.revisedTime?.utc);
+    const scheduledTime = parseUtc(here?.scheduledTime?.utc);
+    const time = runwayTime || revisedTime || scheduledTime;
+    const plannedDepartureTime = dir === "dep" ? (revisedTime || scheduledTime) : null;
+    // Start the estimated pushback ten minutes before the board's planned
+    // departure time. A recorded runwayTime is an actual movement, not a cue
+    // to replay a departure that has already happened.
+    const pushbackAt = plannedDepartureTime ? plannedDepartureTime - 10 * 60 * 1000 : null;
     return {
       dir,
       hex: (f.aircraft?.modeS || "").toLowerCase() || null,
@@ -50,6 +58,14 @@ function slim(list, dir) {
       ap: slimAirport(other),
       status: f.status || null,
       time,
+      timeKind: runwayTime ? "runway" : revisedTime ? "revised" : scheduledTime ? "scheduled" : null,
+      scheduledTime,
+      revisedTime,
+      runwayTime,
+      pushbackAt,
+      runway: here?.runway || null,
+      gate: here?.gate || null,
+      terminal: here?.terminal || null,
       model: f.aircraft?.model || null,
     };
   }).filter((f) => f.ap && (f.hex || f.cs || f.num));
