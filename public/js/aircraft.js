@@ -1657,6 +1657,7 @@ export function buildAircraft(ac, airline) {
   if (t.cockpit) {
     const glass = material("cockpitGlass", () => new THREE.MeshPhongMaterial({ color: 0x26313b, specular: 0x7f93a6, shininess: 70, polygonOffset: true, polygonOffsetFactor: -3 }));
     const cockpitMesh = new THREE.Mesh(t.cockpit, glass);
+    cockpitMesh.userData.detailType = "cockpit";
     group.add(cockpitMesh);
     closeDetailMeshes.push(cockpitMesh);
   }

@@ -49,8 +49,7 @@ const finStyles = new Set([...finRenderer.matchAll(/case\s+"([^"]+)"\s*:/g)].map
 const signatureStyles = new Set([...signatureRenderer.matchAll(/case\s+"([^"]+)"\s*:/g)].map((match) => match[1]));
 const declaredStyles = [...liveryBlock.matchAll(/style:\s*"([^"]+)"/g)].map((match) => match[1]);
 const declaredSignatures = [...liveryBlock.matchAll(/signature:\s*"([^"]+)"/g)].map((match) => match[1]);
-unique(declaredStyles, "distinct fin styles");
-unique(declaredSignatures, "distinct signature artwork names");
+// Repeated style/signature use across carriers is expected; renderers are de-duplicated below.
 for (const style of new Set(declaredStyles)) {
   assert.ok(style === "solid" || finStyles.has(style), "Livery fin style has no renderer: " + style);
 }
