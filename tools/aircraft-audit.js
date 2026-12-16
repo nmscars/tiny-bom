@@ -15,6 +15,17 @@ const flightPlanningSource = read("public/js/flight-planning.js");
 const fixedWingTypes = ["A319","A320","A21N","B738","B739","B38M","B788","B789","B77W","A359","A388","AT76","DH8D","E190","E295","BCS1"];
 for (const code of fixedWingTypes) assert.ok(source.includes(code + ":"), "Missing fixed-wing specification: " + code);
 
+const phaseThreeTypes = ["A310", "A338", "A342", "A345", "B77F", "B763F", "B744F", "B748F", "E170", "E175", "CRJ1", "CRJX", "DH8A", "DH8B", "DH8C"];
+for (const code of phaseThreeTypes) {
+  assert.ok(source.includes(code + ":"), "Missing Phase 3 aircraft geometry profile: " + code);
+  assert.ok(airlineSource.includes(code + ":"), "Missing Phase 3 aircraft display name: " + code);
+}
+assert.ok(source.includes('String(ac.t || "").trim().toUpperCase()'), "Aircraft type codes should be normalised before geometry lookup");
+assert.ok(planesSource.includes('${ac.liveryVariant || ""}'), "Changing a special livery variant must invalidate the cached model");
+assert.ok(planesSource.includes('${String(ac.r || "").trim().toUpperCase()}'), "Registration arrival must invalidate the cached model so the tail number is painted");
+assert.ok(source.includes('const typeCode = String(ac.t || "").trim().toUpperCase()'), "Model template cache must use normalized aircraft type codes");
+
+
 // Full livery matrix check: each airline in the lookup must have a defined livery,
 // and every fin style must have an actual renderer branch.
 const liveryMatch = source.match(/export const LIVERIES = \{([\s\S]*?)\n\};/);
@@ -109,7 +120,7 @@ for (const key of variantKeys) {
   assert.ok(style && renderStyles.has(style), "Special variant has unsupported fin style: " + key);
   assert.ok(row.includes("variantLabel:"), "Special variant needs a visible label: " + key);
 }
-assert.ok(source.includes("liveryFor(airline, ac.r, ac.liveryVariant || null)"), "Aircraft builder must accept an explicit special scheme");
+assert.ok(source.includes("liveryFor(airline, aircraft.r, aircraft.liveryVariant || null)"), "Aircraft builder must accept an explicit special scheme from the normalized aircraft record");
 assert.ok(gallerySource.includes("liveryVariant]"), "Livery gallery must parse special scheme choices");
 for (const key of variantKeys) assert.ok(gallerySource.includes(":" + key.split(":")[1]), "Gallery missing special scheme " + key);
 
