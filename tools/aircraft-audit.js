@@ -232,7 +232,7 @@ assert.ok(turnaroundSource.includes("export function advanceTurnaround"), "Turna
 assert.ok(turnaroundSource.includes("export function turnaroundSnapshot"), "Turnaround stage snapshot is missing");
 assert.ok(planesSource.includes("advanceTurnaround(this.turnaroundState"), "Parked aircraft must advance their turnaround workflow");
 assert.ok(appSource.includes("airportTick(now, dt, fleet.planes)"), "Scene service vehicles must receive live aircraft states");
-assert.ok(sceneSource.includes("plane.turnaround.service !== item.kind"), "Service vehicles must be dispatched by matching turnaround task");
+assert.ok(sceneSource.includes("plane.turnaround.service === item.kind"), "Service vehicles must be dispatched by matching turnaround task");
 assert.ok(sceneSource.includes("item.group.position.addScaledVector(delta"), "Dispatched service vehicles must move toward aircraft stands");
 assert.ok(sceneSource.includes("item.group.position.distanceTo(stand)"), "Service vehicle selection must use current vehicle position");
 assert.ok(appSource.includes("Ground handling:"), "Flight details must expose the active turnaround stage");
