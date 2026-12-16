@@ -4,23 +4,14 @@
 // World coordinates: x = east, z = south (-north), y = up (metres).
 import * as THREE from "three";
 import { buildHoldingCircuit, resolveRunwayDesignation } from "./flight-planning.js";
+import { rankGateCandidates } from "./gate-allocation.js";
+export { rankGateCandidates } from "./gate-allocation.js";
 
 // Gate allocations at BOM aren't in any free data feed, so arrivals simply head
 // for a free gate near where they leave the runway.
 
 const W = (x, north) => new THREE.Vector2(x, -north); // (x, z)
 
-// Stable nearest-stand ordering: avoid random gate changes between identical
-// flight plans and make tie-breaks reproducible across refreshes.
-export function rankGateCandidates(gates, near) {
-  return [...gates].sort((a, b) => {
-    const distance = a.door.distanceTo(near) - b.door.distanceTo(near);
-    if (Math.abs(distance) > 0.01) return distance;
-    const terminal = String(a.term || "").localeCompare(String(b.term || ""));
-    if (terminal) return terminal;
-    return a.door.x - b.door.x || a.door.y - b.door.y;
-  });
-}
 
 class Heap {
   constructor() { this.a = []; }
