@@ -16,3 +16,93 @@ export function flightRecordMatchesAircraft(record, aircraft, hex) {
   const liveCallsign = normalizeAircraftIdentifier(aircraft.flight);
   return !!(liveCallsign && callsigns.includes(liveCallsign));
 }
+
+
+// Return every distinct board record for this airframe. Callsigns identify a
+// flight leg; registration and ICAO hex identify the physical aircraft.
+// Keeping all candidates prevents a callsign hit on the wrong leg from hiding
+// the matching arrival/departure record found by registration.
+export function collectFlightMatches(board, aircraft) {
+  if (!board || !aircraft) return [];
+  const candidates = [];
+  const seen = new Set();
+  const add = (records) => {
+    for (const record of records || []) {
+      const key = [record.dir, normalizeAircraftIdentifier(record.hex), normalizeAircraftIdentifier(record.reg), normalizeAircraftIdentifier(record.cs), normalizeAircraftIdentifier(record.num), record.time || ""].join("|");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      candidates.push(record);
+    }
+  };
+  const callsign = normalizeAircraftIdentifier(aircraft.flight);
+  if (callsign) add(board.byCs?.get(callsign));
+  const hex = normalizeAircraftIdentifier(aircraft.hex);
+  if (hex) add(board.byHex?.get(hex.toLowerCase()) || board.byHex?.get(hex));
+  const registration = normalizeAircraftIdentifier(aircraft.r || aircraft.reg);
+  if (registration) add(board.byReg?.get(registration));
+  return candidates;
+}
+
+// A lightweight, per-browser aircraft registry. It preserves verified tail
+// identity and observed flight-leg history across reloads without pretending
+// that browser-local history is a shared authoritative database.
+export class AircraftRegistry {
+  constructor(storageKey = "tiny-bom-aircraft-registry-v1", storage = null) {
+    this.storageKey = storageKey;
+    this.storage = storage;
+    this.records = new Map();
+    this.lastPersistedAt = 0;
+    try {
+      if (!this.storage) this.storage = globalThis.localStorage;
+      const saved = JSON.parse(this.storage?.getItem(this.storageKey) || "[]");
+      for (const record of saved) {
+        const key = normalizeAircraftIdentifier(record.hex) || normalizeAircraftIdentifier(record.registration);
+        if (key) this.records.set(key, record);
+      }
+    } catch {}
+  }
+
+  observe(aircraft, observedAt = Date.now()) {
+    if (!aircraft) return null;
+    const hex = normalizeAircraftIdentifier(aircraft.hex);
+    const registration = normalizeAircraftIdentifier(aircraft.r || aircraft.reg);
+    const key = hex || registration;
+    if (!key) return null;
+    let record = this.records.get(key);
+    if (!record) record = { hex: aircraft.hex || null, registration: aircraft.r || aircraft.reg || null, type: aircraft.t || null, operator: aircraft.flight ? aircraft.flight.slice(0, 3) : null, firstSeen: observedAt, lastSeen: observedAt, flights: [] };
+    const previousFlight = record.flights.at(-1)?.callsign;
+    const callsign = String(aircraft.flight || "").trim().toUpperCase() || null;
+    const changed = !this.records.has(key) ||
+      (registration && normalizeAircraftIdentifier(record.registration) !== registration) ||
+      (callsign && callsign !== previousFlight) ||
+      observedAt - (record.lastPersistedAt || 0) >= 60000;
+    if (registration) record.registration = aircraft.r || aircraft.reg;
+    if (aircraft.t) record.type = aircraft.t;
+    if (callsign) {
+      record.operator = callsign.slice(0, 3);
+      if (callsign !== previousFlight) {
+        record.flights.push({ callsign, firstSeen: observedAt, lastSeen: observedAt });
+        if (record.flights.length > 30) record.flights.shift();
+      } else if (record.flights.length) record.flights[record.flights.length - 1].lastSeen = observedAt;
+    }
+    record.lastSeen = observedAt;
+    record.lastPersistedAt = record.lastPersistedAt || 0;
+    this.records.set(key, record);
+    while (this.records.size > 500) this.records.delete(this.records.keys().next().value);
+    if (changed) this.persist(observedAt);
+    return record;
+  }
+
+  get(hexOrRegistration) {
+    const key = normalizeAircraftIdentifier(hexOrRegistration);
+    return this.records.get(key) || null;
+  }
+
+  persist(now = Date.now()) {
+    try {
+      this.storage?.setItem(this.storageKey, JSON.stringify([...this.records.values()]));
+      this.lastPersistedAt = now;
+      for (const record of this.records.values()) record.lastPersistedAt = now;
+    } catch {}
+  }
+}
