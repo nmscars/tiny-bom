@@ -120,7 +120,7 @@ for (const key of variantKeys) {
   assert.ok(style && renderStyles.has(style), "Special variant has unsupported fin style: " + key);
   assert.ok(row.includes("variantLabel:"), "Special variant needs a visible label: " + key);
 }
-assert.ok(source.includes("liveryFor(airline, ac.r, ac.liveryVariant || null)"), "Aircraft builder must accept an explicit special scheme");
+assert.ok(source.includes("liveryFor(airline, aircraft.r, aircraft.liveryVariant || null)"), "Aircraft builder must accept an explicit special scheme from the normalized aircraft record");
 assert.ok(gallerySource.includes("liveryVariant]"), "Livery gallery must parse special scheme choices");
 for (const key of variantKeys) assert.ok(gallerySource.includes(":" + key.split(":")[1]), "Gallery missing special scheme " + key);
 
