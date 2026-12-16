@@ -11,6 +11,13 @@ Tiny BOM builds aircraft in metres from ICAO type-code specifications in `public
 - The window material cache key includes both strip length and window pitch. This prevents one aircraft's texture repeat from being reused for a different cabin layout.
 - The comparison gallery now includes narrowbody, widebody, regional, turboprop, business, helicopter and military examples.
 
+## Phased modelling plan
+
+- Phase 1: family-level proportions, engine nacelles, cabin-window pitch and gallery coverage.
+- Phase 2: variant-aware passenger and emergency-exit placement, landing-gear stance and bogie detailing.
+- Phase 3: livery masking, tail graphics, engine colours and airline-specific markings.
+- Phase 4: browser-based multi-angle visual QA, scale checks and regression review before merge.
+
 ## Reference dimensions
 
 Selected dimensions below are approximate public manufacturer specifications in metres. They are useful for scale checks in the scene.
