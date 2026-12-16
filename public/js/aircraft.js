@@ -26,19 +26,19 @@ const MILJET = { ...WB, L: 53, D: 6.85, span: 51.75, sweep: 25, eng: 4, engR: 1.
 const MILPROP = { ...TPROP, L: 29.8, D: 4.3, span: 40.4, eng: 4, engZ: 0.25, engZ2: 0.5, tail: "conv", prop: 2.05 };
 
 export const TYPE_SPECS = {
-  A19N: { ...NB, L: 33.8 }, A319: { ...NB, L: 33.8, tip: "fence" }, BCS1: { ...NB, L: 35.0, D: 3.28, span: 35.1, sweep: 25, cr: 0.16, engR: 0.9, engL: 3.8, tip: "blended", nose: 1.25 }, BCS3: { ...NB, L: 38.7, D: 3.28, span: 35.1, sweep: 25, cr: 0.16, engR: 0.9, engL: 3.8, tip: "blended", nose: 1.25 },
-  A20N: { ...NB, engR: 1.02, engL: 4.5 }, A320: { ...NB, tip: "fence" },
-  A21N: { ...NB, L: 44.5, engR: 1.02, engL: 4.5 }, A321: { ...NB, L: 44.5, tip: "fence" },
-  B737: { ...B737, L: 33.6 }, B738: B737, B739: { ...B737, L: 42.1 },
+  A19N: { ...NB, L: 33.8, doors: [0.055, 0.31, 0.69, 0.945], exits: [0.46, 0.54] }, A319: { ...NB, L: 33.8, tip: "fence", doors: [0.055, 0.31, 0.69, 0.945], exits: [0.46, 0.54] }, BCS1: { ...NB, L: 35.0, D: 3.28, span: 35.1, sweep: 25, cr: 0.16, engR: 0.9, engL: 3.8, tip: "blended", nose: 1.25 }, BCS3: { ...NB, L: 38.7, D: 3.28, span: 35.1, sweep: 25, cr: 0.16, engR: 0.9, engL: 3.8, tip: "blended", nose: 1.25 },
+  A20N: { ...NB, engR: 1.02, engL: 4.5, doors: [0.055, 0.31, 0.69, 0.945], exits: [0.46, 0.54] }, A320: { ...NB, tip: "fence", doors: [0.055, 0.31, 0.69, 0.945], exits: [0.46, 0.54] },
+  A21N: { ...NB, L: 44.5, engR: 1.02, engL: 4.5, doors: [0.045, 0.29, 0.71, 0.955], exits: [0.47, 0.53] }, A321: { ...NB, L: 44.5, tip: "fence", doors: [0.045, 0.29, 0.71, 0.955], exits: [0.47, 0.53] },
+  B737: { ...B737, L: 33.6 }, B738: { ...B737, doors: [0.05, 0.29, 0.71, 0.95], exits: [0.445, 0.555] }, B739: { ...B737, L: 42.1, doors: [0.045, 0.3, 0.7, 0.955], exits: [0.46, 0.54] },
   B37M: { ...B737, L: 35.6, tip: "scimitar", engR: 1.06, engL: 4.5 }, B38M: { ...B737, tip: "scimitar", engR: 1.06, engL: 4.5 }, B39M: { ...B737, L: 42.2, tip: "scimitar", engR: 1.06, engL: 4.5 },
   B752: { ...NB, L: 47.3, D: 3.76, span: 38.05, sweep: 25, engR: 1.2, engL: 5.2, tip: "blended", nose: 1.4, gearAxles: 2 },
   B763: { ...WB, L: 54.9, D: 5.03, span: 47.6, engR: 1.5, tip: "blended", nose: 1.35, gearAxles: 2 },
   A306: { ...WB, L: 54.1, D: 5.64, span: 44.84, sweep: 28, tip: "fence" },
-  A332: { ...WB, gearAxles: 2 }, A333: { ...WB, L: 63.7, gearAxles: 2 }, A339: { ...WB, L: 63.7, span: 64, engR: 1.75, engL: 7, gearAxles: 2 }, A343: { ...WB, L: 63.6, eng: 4, engR: 1.2, engZ: 0.32, engZ2: 0.6, tip: "winglet", gearAxles: 2 }, A346: { ...WB, L: 75.36, D: 5.64, span: 63.45, eng: 4, engR: 1.4, engL: 6, engZ: 0.32, engZ2: 0.6, tip: "winglet", finH: 0.18, gearAxles: 3 },
-  A359: { ...A35, gearAxles: 3 }, A35K: { ...A35, L: 73.8, gearAxles: 3 },
-  B788: { ...B78, gearAxles: 2 }, B789: { ...B78, L: 62.8, gearAxles: 2 }, B78X: { ...B78, L: 68.3, gearAxles: 3 },
-  B772: { ...B77, L: 63.7, span: 60.9, engR: 1.75, gearAxles: 3 }, B77L: { ...B77, L: 63.7, gearAxles: 3 }, B77W: { ...B77, gearAxles: 3 }, B779: { ...B77, L: 76.7, span: 71.8, tip: "raked", gearAxles: 3 },
-  B744: { ...QUAD, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }] }, B748: { ...QUAD, L: 76.3, span: 68.4, tip: "raked", engR: 1.4, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }] }, A388: { ...A380, gearUnits: [{ z: 0.045, x: 0, axles: 3 }, { z: 0.145, x: 0, axles: 2 }] },
+  A332: { ...WB, gearAxles: 2 }, A333: { ...WB, L: 63.7, gearAxles: 2 }, A339: { ...WB, L: 63.7, span: 64, engR: 1.75, engL: 7, gearAxles: 2 }, A343: { ...WB, L: 63.6, eng: 4, engR: 1.2, engZ: 0.32, engZ2: 0.6, tip: "winglet", gearAxles: 2 }, A346: { ...WB, L: 75.36, D: 5.64, span: 63.45, eng: 4, engR: 1.4, engL: 6, engZ: 0.32, engZ2: 0.6, tip: "winglet", finH: 0.18, gearAxles: 3, centerGearAxles: 2, doors: [0.035, 0.23, 0.48, 0.74, 0.965] },
+  A359: { ...A35, gearAxles: 3, doors: [0.04, 0.31, 0.69, 0.96] }, A35K: { ...A35, L: 73.8, gearAxles: 3, doors: [0.04, 0.31, 0.69, 0.96] },
+  B788: { ...B78, gearAxles: 2, doors: [0.04, 0.31, 0.69, 0.96] }, B789: { ...B78, L: 62.8, gearAxles: 2, doors: [0.04, 0.31, 0.69, 0.96] }, B78X: { ...B78, L: 68.3, gearAxles: 3 },
+  B772: { ...B77, L: 63.7, span: 60.9, engR: 1.75, gearAxles: 3, doors: [0.035, 0.23, 0.48, 0.74, 0.965] }, B77L: { ...B77, L: 63.7, gearAxles: 3, doors: [0.035, 0.23, 0.48, 0.74, 0.965] }, B77W: { ...B77, gearAxles: 3, doors: [0.035, 0.23, 0.48, 0.74, 0.965] }, B779: { ...B77, L: 76.7, span: 71.8, tip: "raked", gearAxles: 3, doors: [0.035, 0.23, 0.48, 0.74, 0.965] },
+  B744: { ...QUAD, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }], doors: [0.035, 0.25, 0.5, 0.75, 0.965] }, B748: { ...QUAD, L: 76.3, span: 68.4, tip: "raked", engR: 1.4, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }], doors: [0.035, 0.25, 0.5, 0.75, 0.965] }, A388: { ...A380, gearUnits: [{ z: 0.045, x: 0, axles: 3 }, { z: 0.145, x: 0, axles: 2 }], doors: [0.035, 0.23, 0.43, 0.68, 0.965] },
   AT72: TPROP, AT75: { ...TPROP, propBlades: 4 }, AT76: TPROP, AT43: { ...TPROP, L: 22.7, span: 24.6, propBlades: 4 }, AT45: { ...TPROP, L: 22.7, span: 24.6, propBlades: 4 }, AT46: { ...TPROP, L: 22.7, span: 24.6 },
   DH8D: { ...TPROP, L: 32.8, D: 2.7, span: 28.4, engL: 3.8, prop: 2.05, nose: 1.4, tail: "T", propBlades: 6, windowPitch: 0.72 },
   E190: RJ, E195: { ...RJ, L: 38.7 }, E75L: { ...RJ, L: 31.7, span: 26 }, E75S: { ...RJ, L: 31.7, span: 26 }, E290: { ...RJ, L: 36.2, span: 33.7, tip: "raked" }, E295: { ...RJ, L: 41.5, D: 3.0, span: 35.1, engR: 1.0, engL: 4.2, tip: "raked", finH: 0.18 },
@@ -635,6 +635,15 @@ function gearGeometry(s, f, w, bottom) {
   const mainX = s.engPos === "rear" ? w.xLE - w.cr * 0.8 : w.xLE - w.cr * 0.75;
   const baseZ = s.wing === "high" ? f.R * 0.9 : Math.max(f.R * 1.1, s.span * 0.1);
   const units = s.gearUnits || [{ z: null, x: 0, axles: s.gearAxles || 1 }];
+  if (s.centerGearAxles) {
+    const x = mainX + (s.centerGearX || 0);
+    leg(x, 0, bottom + f.R * 0.4);
+    for (let axle = 0; axle < s.centerGearAxles; axle++) {
+      const xWheel = x + (axle - (s.centerGearAxles - 1) / 2) * r * 1.65;
+      wheel(xWheel, -r * 0.72, r, r * 0.72);
+      wheel(xWheel, r * 0.72, r, r * 0.72);
+    }
+  }
   for (const side of [1, -1]) {
     for (const unit of units) {
       const x = mainX + (unit.x || 0);
