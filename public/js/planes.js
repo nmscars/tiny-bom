@@ -154,7 +154,8 @@ class Plane {
     this.targetPitch = onGround || gs < 20 ? 0 : attitude(vs, gs);
     const now = Date.now();
     const p = this.extrapolate(now);
-    if (before) this.offset.copy(before).sub(p);
+    if (before && !(this.fleet.snapUntil > Date.now())) this.offset.copy(before).sub(p);
+    else if (before) { this.offset.set(0, 0, 0); this.pos.copy(p); }
     else { this.pos.copy(p); this.heading = this.targetHeading(); this.first = false; }
     this.applyLivery(ac);
   }
@@ -502,6 +503,26 @@ export class Fleet {
       if (this.airport) this.airport.release(hex);
       this.remove(hex);
       if (this.onGaveUp) this.onGaveUp(p);
+    }
+  }
+
+  // Catch up after the page was paused (another tab, phone asleep): run every
+  // estimated movement forward by the time missed, in small steps, and drop any
+  // smoothing so nothing slides across the map to its new place.
+  fastForward(sec) {
+    sec = Math.min(sec, 3 * 3600) * (window.__timeScale || 1);
+    const now = Date.now();
+    for (const p of this.planes.values()) {
+      p.offset.set(0, 0, 0);
+      const m = p.mover;
+      if (!m) continue;
+      m.hold = false;
+      let left = sec;
+      while (left > 0 && !m.done) { const st = Math.min(1, left); m.step(st); left -= st; }
+      m.position(p.pos);
+      p.trackDeg = m.track();
+      p.heading = p.targetHeading ? p.targetHeading() : p.heading;
+      if (m.done && !p.parkedAt) p.parkedAt = now - left * 1000 / (window.__timeScale || 1);
     }
   }
 

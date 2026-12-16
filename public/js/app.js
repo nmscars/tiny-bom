@@ -796,7 +796,12 @@ async function poll() {
   }
 }
 setInterval(poll, POLL_MS);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  fleet.snapUntil = Date.now() + 8000; // next position updates jump rather than glide
+  poll();
+  syncScheduled();
+});
 
 // ---------------- picking ----------------
 const ray = new THREE.Raycaster();
@@ -903,9 +908,13 @@ window.addEventListener("resize", () => {
 let last = performance.now();
 let lastFollowPos = null;
 function frame(now) {
-  if (document.hidden) { last = now; requestAnimationFrame(frame); return; }
-  const dt = Math.min(0.1, (now - last) / 1000);
+  if (document.hidden) { requestAnimationFrame(frame); return; }
+  const real = (now - last) / 1000;
+  const dt = Math.min(0.1, real);
   last = now;
+  // Back from another tab (or the page stalled): the browser paused us, so move the
+  // estimated planes on by the time we missed, and jump live ones to where they are now.
+  if (real > 1) fleet.fastForward(real - dt);
   fleet.tick(dt, camera, state.labels);
   airportTick(now, dt);
 
