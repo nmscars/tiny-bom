@@ -8,7 +8,6 @@ const planesSource = read("public/js/planes.js");
 const groundSource = read("public/js/ground.js");
 const gateAllocationSource = read("public/js/gate-allocation.js");
 const taxiwayControlSource = read("public/js/taxiway-control.js");
-const planesSource = read("public/js/planes.js");
 const sceneSource = read("public/js/scene.js");
 const appSource = read("public/js/app.js");
 const gallerySource = read("tools/livery-gallery.html");
