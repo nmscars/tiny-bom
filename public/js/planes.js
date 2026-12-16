@@ -95,6 +95,10 @@ class Plane {
     this.gear = m.gear;
     this.props = m.props;
     this.strobeLights = m.strobeLights || [];
+    this.beaconLights = m.beaconLights || [];
+    this.landingLights = m.landingLights || [];
+    this.closeDetailMeshes = m.closeDetailMeshes || [];
+    this.detailVisible = null;
     this.heli = m.heli;
     this.len = m.L;
     this.span = m.span;
@@ -225,8 +229,19 @@ class Plane {
     const zoom = THREE.MathUtils.clamp(dist / 4500, 1, 3);
     this.zoom = zoom;
     this.group.scale.setScalar(zoom);
-    // wheels down near the ground, up once properly airborne
+    // Fine cabin detail is retained when close, while the wide-area view keeps
+    // titles, tail artwork and navigation lights but drops tiny window/door meshes.
+    const detailsVisible = dist < 18000;
+    if (this.detailVisible !== detailsVisible) {
+      for (const mesh of this.closeDetailMeshes || []) mesh.visible = detailsVisible;
+      this.detailVisible = detailsVisible;
+    }
+    // Wheels down near the ground, up once properly airborne.
     if (this.gear) this.gear.visible = this.onGround || this.pos.y < 700;
+    const approachLightsOn = this.onGround || this.pos.y < 1100;
+    for (const lamp of this.landingLights || []) lamp.visible = approachLightsOn;
+    const beaconOn = (Math.floor(now / 720) % 2) === 0;
+    for (const lamp of this.beaconLights || []) lamp.visible = beaconOn;
 
     if (this.rotor) this.rotor.rotation.y += dt * 25;
     if (this.tailRotor) this.tailRotor.rotation.x += dt * 35;
