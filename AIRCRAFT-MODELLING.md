@@ -127,8 +127,13 @@ Service vehicles are placed from the mapped gate/jet-bridge geometry, not from a
 
 The aircraft audit checks that the airline lookup table and livery table contain exactly matching unique codes, that every configured fin style has a renderer, that livery colours are valid hexadecimal values, and that fuselage titles have a minimum 2.4:1 contrast against the top paint colour. It also verifies the eight explicit special/heritage variants and their gallery entries.
 
-The audit currently covers 145 airline/livery entries, 35 fin render styles and eight explicit special/legacy gallery variants. The special variants are illustrative reconstructions, not claims that a particular registration operated that historic paint scheme. Standard live-flight rendering continues to use the mapped airline livery unless a variant is selected explicitly in the gallery.
+The audit currently covers 145 airline/livery entries, 34 fin render styles and eight explicit special/legacy gallery variants. The special variants are illustrative reconstructions, not claims that a particular registration operated that historic paint scheme. Standard live-flight rendering continues to use the mapped airline livery unless a variant is selected explicitly in the gallery.
 
 ### Validation scope
 
 The automated test command syntax-checks the aircraft, fleet, airline lookup, scene and application modules, then runs the source-level aircraft/livery/scene audit. It does not replace visual WebGL inspection. Geometry, paint layouts, terminal glazing and ground equipment still require review in the deployed preview at both close and airport-wide scales.
+
+
+### KLM reference correction
+
+The KLM standard livery was checked against KLM's own A321neo livery announcement and current fleet imagery. The aircraft now uses a KLM-blue upper fuselage, white lower fuselage, dark-blue dividing cheatline, blue sweep over the nose, and a white vertical tail carrying a blue crown/wordmark. The KLM alternate gallery scheme keeps the same recognisable blue-over-white identity. A dedicated regression check asserts these properties so KLM cannot silently revert to a white-top / blue-tail treatment.
