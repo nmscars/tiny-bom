@@ -62,7 +62,7 @@ Check each model from top, side and front angles. Compare length-to-span ratio, 
 ## Known limitations
 
 - The procedural geometry is intended for a live airport visualisation. It is not a substitute for certified CAD geometry. Engine and fuselage dimensions remain family-level approximations where the live feed does not identify the exact sub-variant.
-- Airline markings are stylised colour schemes and tail treatments. They do not reproduce every airline logo, registration font, special livery or fleet sub-variant.
-- Cabin windows are generated as a repeated texture with family-specific spacing. Door and emergency-exit positions are variant-family approximations, not exact per-registration layouts. A340-600 centre gear is explicitly modelled; other special gear arrangements still need variant-specific review.
+- Airline markings are stylised colour schemes and tail treatments. Live registrations are shown on the aft fuselage, but airline logos, exact registration typography, special liveries and fleet sub-variants are not comprehensively reproduced.
+- Cabin windows are generated as a repeated texture with family-specific spacing. Door and emergency-exit positions are variant-family approximations, not exact per-registration layouts. Live aircraft registrations are rendered as small aft-fuselage markings on airline liveries; private-aircraft registrations remain the primary fuselage title. A340-600 centre gear is explicitly modelled; other special gear arrangements still need variant-specific review.
 - Aircraft whose ADS-B type code is unknown use category-based fallback geometry.
 - The airport scene should continue to use the live aircraft tracking pipeline; this branch changes aircraft rendering and its test gallery only.
