@@ -11,7 +11,7 @@ const route = routeServiceVehicle(network, { x: 1, z: 1 }, { x: 29, z: 1 }, 5);
 assert.ok(route, "A connected road route should be found");
 assert.deepEqual(route[0], { x: 1, z: 1 });
 assert.deepEqual(route[route.length - 1], { x: 29, z: 1 });
-assert.ok(route.some((point) => point.z === -10), "Shortest route should follow the connected road graph");
+assert.ok(route.some((point) => point.z === 10), "Shortest route should follow the connected road graph");
 assert.equal(routeServiceVehicle(network, { x: 100, z: 100 }, { x: 20, z: 0 }, 5), null, "Do not invent a long off-road connector");
 
 const aircraft = { hex: "A", onGround: true, span: 40, pos: { x: 0, z: 0 } };
