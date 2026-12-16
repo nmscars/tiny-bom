@@ -137,3 +137,10 @@ The automated test command syntax-checks the aircraft, fleet, airline lookup, sc
 ### KLM reference correction
 
 The KLM standard livery was checked against KLM's own A321neo livery announcement and current fleet imagery. The aircraft now uses a KLM-blue upper fuselage, white lower fuselage, dark-blue dividing cheatline, blue sweep over the nose, and a white vertical tail carrying a blue crown/wordmark. The KLM alternate gallery scheme keeps the same recognisable blue-over-white identity. A dedicated regression check asserts these properties so KLM cannot silently revert to a white-top / blue-tail treatment.
+
+
+## Airline lettering and Lufthansa reference correction
+
+Airline names and registrations use the same mirrored texture orientation on both fuselage sides. The side strips share one tail-to-nose UV direction, so side-specific mirroring made one side display its lettering in reverse. The corrected renderer now mirrors the artwork consistently on both sides, so brand names and registrations remain readable.
+
+The Lufthansa standard scheme follows the current reference: a dark navy tail with a gold roundel and navy crane silhouette, without a second Lufthansa wordmark on the tail. The selectable classic scheme uses the white crane and white circular outline on navy. The standard fuselage Lufthansa title is bold and unobstructed. The regression audit checks the two-sided text orientation and both tail emblem variants.
