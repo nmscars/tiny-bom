@@ -7,11 +7,11 @@ import { mergeGeometries } from "three/addons/BufferGeometryUtils.js";
 // --------------------------------------------------------------------------
 // Aircraft types (approximate real dimensions)
 // --------------------------------------------------------------------------
-const NB = { L: 37.6, D: 3.95, span: 35.8, sweep: 27, cr: 0.17, taper: 0.25, eng: 2, engPos: "wing", engR: 1.1, engL: 4.6, engZ: 0.34, wing: "low", tail: "conv", tip: "sharklet", finH: 0.19, nose: 1.25, windowPitch: 0.96 };
-const B737 = { ...NB, L: 39.5, D: 3.76, span: 35.8, sweep: 28, cr: 0.19, engR: 1.0, engL: 4.2, engZ: 0.3, tip: "blended", nose: 1.45, finH: 0.17, flatEngine: true, windowPitch: 0.94 };
+const NB = { L: 37.6, D: 3.95, span: 35.8, sweep: 27, cr: 0.17, taper: 0.25, eng: 2, engPos: "wing", engR: 0.94, engL: 4.3, engZ: 0.34, wing: "low", tail: "conv", tip: "sharklet", finH: 0.19, nose: 1.25, windowPitch: 0.96 };
+const B737 = { ...NB, L: 39.5, D: 3.76, span: 35.8, sweep: 28, cr: 0.19, engR: 0.98, engL: 4.2, engZ: 0.3, tip: "blended", nose: 1.45, finH: 0.17, flatEngine: true, windowPitch: 0.94 };
 const WB = { L: 58.8, D: 5.64, span: 60.3, sweep: 31, cr: 0.17, taper: 0.22, eng: 2, engPos: "wing", engR: 1.55, engL: 6.5, engZ: 0.33, wing: "low", tail: "conv", tip: "sharklet", finH: 0.17, nose: 1.25, windowPitch: 1.08 };
-const B78 = { ...WB, L: 56.7, D: 5.77, span: 60.1, sweep: 32, engR: 1.6, engL: 7.0, tip: "raked", nose: 1.15 };
-const B77 = { ...WB, L: 73.9, D: 6.2, span: 64.8, sweep: 31.6, engR: 1.95, engL: 7.6, engZ: 0.31, tip: "raked", finH: 0.19, nose: 1.2 };
+const B78 = { ...WB, L: 56.7, D: 5.77, span: 60.1, sweep: 32, engR: 1.48, engL: 7.0, tip: "raked", nose: 1.15 };
+const B77 = { ...WB, L: 73.9, D: 6.2, span: 64.8, sweep: 31.6, engR: 1.78, engL: 7.6, engZ: 0.31, tip: "raked", finH: 0.19, nose: 1.2 };
 const A35 = { ...WB, L: 66.8, D: 5.96, span: 64.75, sweep: 31.9, engR: 1.7, engL: 7.2, tip: "curved", nose: 1.15 };
 const QUAD = { ...WB, L: 70.7, D: 6.5, span: 64.4, sweep: 37.5, eng: 4, engR: 1.3, engL: 5.6, engZ: 0.36, engZ2: 0.64, tip: "winglet", hump: 0.38, upperDeck: 0.42, nose: 1.15, finH: 0.14, windowPitch: 0.9 };
 const A380 = { ...QUAD, L: 72.7, D: 7.1, span: 79.75, sweep: 33.5, cr: 0.16, taper: 0.22, engR: 1.55, engL: 6.4, engZ: 0.3, engZ2: 0.55, tip: "fence", hump: 1, upperDeck: 0.72, nose: 1.05, finH: 0.19, windowPitch: 0.92 };
@@ -27,10 +27,10 @@ const MILPROP = { ...TPROP, L: 29.8, D: 4.3, span: 40.4, eng: 4, engZ: 0.25, eng
 
 export const TYPE_SPECS = {
   A19N: { ...NB, L: 33.8 }, A319: { ...NB, L: 33.8, tip: "fence" }, BCS1: { ...NB, L: 35.0, D: 3.28, span: 35.1, sweep: 25, cr: 0.16, engR: 0.9, engL: 3.8, tip: "blended", nose: 1.25 }, BCS3: { ...NB, L: 38.7, D: 3.28, span: 35.1, sweep: 25, cr: 0.16, engR: 0.9, engL: 3.8, tip: "blended", nose: 1.25 },
-  A20N: NB, A320: { ...NB, tip: "fence" },
-  A21N: { ...NB, L: 44.5 }, A321: { ...NB, L: 44.5, tip: "fence" },
+  A20N: { ...NB, engR: 1.02, engL: 4.5 }, A320: { ...NB, tip: "fence" },
+  A21N: { ...NB, L: 44.5, engR: 1.02, engL: 4.5 }, A321: { ...NB, L: 44.5, tip: "fence" },
   B737: { ...B737, L: 33.6 }, B738: B737, B739: { ...B737, L: 42.1 },
-  B37M: { ...B737, L: 35.6, tip: "scimitar" }, B38M: { ...B737, tip: "scimitar", engR: 1.1, engL: 4.6 }, B39M: { ...B737, L: 42.2, tip: "scimitar", engR: 1.1 },
+  B37M: { ...B737, L: 35.6, tip: "scimitar", engR: 1.06, engL: 4.5 }, B38M: { ...B737, tip: "scimitar", engR: 1.06, engL: 4.5 }, B39M: { ...B737, L: 42.2, tip: "scimitar", engR: 1.06, engL: 4.5 },
   B752: { ...NB, L: 47.3, D: 3.76, span: 38.05, sweep: 25, engR: 1.2, engL: 5.2, tip: "blended", nose: 1.4, gearAxles: 2 },
   B763: { ...WB, L: 54.9, D: 5.03, span: 47.6, engR: 1.5, tip: "blended", nose: 1.35, gearAxles: 2 },
   A306: { ...WB, L: 54.1, D: 5.64, span: 44.84, sweep: 28, tip: "fence" },
@@ -525,10 +525,21 @@ function engines(s, f, w, liv) {
     const g = colorize(clean(nacelleGeo(R, Ln, flat)), engCol);
     g.translate(x - Ln, y, z);
     parts.push(g);
-    const intake = colorize(clean(new THREE.CircleGeometry(R * 0.8, 16)), dark);
+    const intakeX = x - Ln * 0.03;
+    const intake = colorize(clean(new THREE.CircleGeometry(R * 0.8, 24)), dark);
     intake.rotateY(Math.PI / 2);
-    intake.translate(x - Ln * 0.03, y, z);
+    intake.translate(intakeX, y, z);
     parts.push(intake);
+    // A visible intake lip and spinner make high-bypass turbofan nacelles read
+    // more clearly at the small scales used by the live airport scene.
+    const lip = clean(new THREE.TorusGeometry(R * 0.9, Math.max(0.045, R * 0.075), 8, 24));
+    lip.rotateY(Math.PI / 2);
+    lip.translate(intakeX + 0.015, y, z);
+    parts.push(colorize(lip, "#c5cbd0"));
+    const spinner = clean(new THREE.ConeGeometry(R * 0.34, R * 0.9, 16));
+    spinner.rotateZ(-Math.PI / 2);
+    spinner.translate(intakeX + R * 0.34, y, z);
+    parts.push(colorize(spinner, "#89939b"));
   };
   const props = [];
   const wingAt = (z) => {
