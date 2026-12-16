@@ -540,6 +540,13 @@ function engines(s, f, w, liv) {
     spinner.rotateZ(-Math.PI / 2);
     spinner.translate(intakeX + R * 0.34, y, z);
     parts.push(colorize(spinner, "#89939b"));
+    for (let i = 0; i < 8; i++) {
+      const blade = clean(new THREE.BoxGeometry(R * 0.07, R * 0.62, 0.035));
+      blade.rotateY(Math.PI / 2);
+      blade.rotateX((Math.PI * 2 * i) / 8);
+      blade.translate(intakeX + 0.035, y, z);
+      parts.push(colorize(blade, "#aeb6bd"));
+    }
   };
   const props = [];
   const wingAt = (z) => {
