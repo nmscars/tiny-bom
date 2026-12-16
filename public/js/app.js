@@ -290,10 +290,10 @@ async function loadBoard() {
     const byHex = new Map(), byReg = new Map(), byCs = new Map();
     const push = (m, k, f) => { if (!k) return; if (!m.has(k)) m.set(k, []); m.get(k).push(f); };
     for (const f of d.flights || []) {
-      push(byHex, f.hex, f);
+      push(byHex, normalizeAircraftIdentifier(f.hex).toLowerCase(), f);
       push(byReg, normalizeAircraftIdentifier(f.reg), f);
-      push(byCs, f.cs, f);
-      if (f.num !== f.cs) push(byCs, f.num, f);
+      push(byCs, normalizeAircraftIdentifier(f.cs), f);
+      if (normalizeAircraftIdentifier(f.num) !== normalizeAircraftIdentifier(f.cs)) push(byCs, normalizeAircraftIdentifier(f.num), f);
     }
     state.board = { byHex, byReg, byCs };
     state.boardList = d.flights || [];
@@ -729,7 +729,7 @@ function renderList() {
     const where = registration ? `${whereBase} · ${registration}` : whereBase;
     return `<li><button data-hex="${p.hex}" class="${p.hex === state.selected ? "sel" : ""}" style="--c:${p.color}">
       <span class="dot"></span>
-      <span class="f">${ac.flight ? flightLabel(p) : ac.r || ac.hex}</span>
+      <span class="f">${ac.flight ? flightLabel(p) : registration || ac.hex}</span>
       <span class="w">${where}</span>
       <span class="a">${p.onGround ? altText(p) : `${kmFromBom(p).toFixed(0)} km`}</span></button></li>`;
   }).join("");
