@@ -86,6 +86,7 @@ class Plane {
     this.color = al ? al.color : "#7d8894";
     this.airline = al ? al.code : null;
     this.priv = isPrivate(ac, al);
+    this.disposeModelResources();
     this.model.clear();
     const m = buildAircraft(ac, al);
     this.model.add(m.group);
@@ -257,6 +258,17 @@ class Plane {
     this.scene.remove(this.trail);
     this.trailGeo.dispose();
     this.trail.material.dispose();
+    this.disposeModelResources();
+  }
+
+  disposeModelResources() {
+    this.model.traverse((o) => {
+      const resources = o.userData && o.userData.ownedResources;
+      if (resources) for (const resource of resources) {
+        if (resource.map) resource.map.dispose();
+        resource.dispose();
+      }
+    });
   }
 }
 

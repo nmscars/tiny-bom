@@ -13,7 +13,8 @@ const BOM = toWorld(19.0887, 72.8679);
 // ---------------- renderer, scene, camera ----------------
 const canvasWrap = $("#stage");
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, logarithmicDepthBuffer: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const isMobileDevice = matchMedia('(max-width: 760px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.35 : 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -30,7 +31,7 @@ scene.add(new THREE.AmbientLight(0xffffff, 0.55));
 const sun = new THREE.DirectionalLight(0xfff4e6, 1.9);
 sun.position.set(-3500, 5200, 2600);
 sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.mapSize.set(isMobileDevice ? 1536 : 2048, isMobileDevice ? 1536 : 2048);
 const sc = sun.shadow.camera;
 sc.left = -6500; sc.right = 6500; sc.top = 6500; sc.bottom = -6500; sc.near = 100; sc.far = 16000;
 sun.shadow.bias = -0.0004;
@@ -817,11 +818,13 @@ window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.35 : 1.75));
 });
 
 let last = performance.now();
 let lastFollowPos = null;
 function frame(now) {
+  if (document.hidden) { last = now; requestAnimationFrame(frame); return; }
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   fleet.tick(dt, camera, state.labels);
