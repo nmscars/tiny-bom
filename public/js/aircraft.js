@@ -630,6 +630,39 @@ function wingGeometry(s, f, liv) {
   return { parts, xLE, y0, cr, ct, semi, b, z0, tanS, dihedral, tip };
 }
 
+function buildPushbackTug(fuselageLength) {
+  const tug = new THREE.Group();
+  const yellow = new THREE.MeshStandardMaterial({ color: 0xe4b530, roughness: 0.78 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x263039, roughness: 0.62 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x38515e, roughness: 0.25, metalness: 0.08 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(4.1, 1.05, 2.15), yellow);
+  body.position.set(fuselageLength / 2 + 3.8, 1.05, 0);
+  tug.add(body);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.1, 1.9), glass);
+  cab.position.set(fuselageLength / 2 + 2.65, 1.95, 0);
+  tug.add(cab);
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(4.25, 0.32, 2.25), dark);
+  chassis.position.set(fuselageLength / 2 + 3.8, 0.57, 0);
+  tug.add(chassis);
+  const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.24, 10);
+  wheelGeo.rotateX(Math.PI / 2);
+  for (const x of [fuselageLength / 2 + 2.5, fuselageLength / 2 + 5.0]) {
+    for (const z of [-1.02, 1.02]) {
+      const wheel = new THREE.Mesh(wheelGeo, dark);
+      wheel.position.set(x, 0.42, z);
+      tug.add(wheel);
+    }
+  }
+  const towbar = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.12, 0.14), dark);
+  towbar.position.set(fuselageLength / 2 + 0.9, 0.58, 0);
+  tug.add(towbar);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa91e, toneMapped: false }));
+  beacon.position.set(fuselageLength / 2 + 3.1, 2.55, 0);
+  tug.add(beacon);
+  tug.visible = false;
+  return tug;
+}
+
 function buildFlightControls(s, w, lift) {
   const flaps = [], slats = [], spoilers = [];
   const flapMat = new THREE.MeshStandardMaterial({ color: 0xc8cdd1, roughness: 0.78, metalness: 0.04 });
@@ -1600,6 +1633,8 @@ export function buildAircraft(ac, airline) {
   const gear = new THREE.Group();
   gear.add(gearMesh);
   group.add(gear);
+  const pushbackTug = buildPushbackTug(t.L);
+  group.add(pushbackTug);
   const flaps = [], slats = [], spoilers = [];
   for (const pivot of t.flightControls.flaps) { group.add(pivot); flaps.push(pivot); }
   for (const pivot of t.flightControls.slats) { group.add(pivot); slats.push(pivot); }
@@ -1726,5 +1761,5 @@ export function buildAircraft(ac, airline) {
     return rotor;
   });
   group.traverse((o) => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
-  return { group, rotor: null, gear, props, fanRotors, reverserPanels, flaps, slats, spoilers, strobeLights, beaconLights, landingLights, closeDetailMeshes, L: t.L, span: t.span, top: t.top, heli: false };
+  return { group, rotor: null, gear, pushbackTug, props, fanRotors, reverserPanels, flaps, slats, spoilers, strobeLights, beaconLights, landingLights, closeDetailMeshes, L: t.L, span: t.span, top: t.top, heli: false };
 }

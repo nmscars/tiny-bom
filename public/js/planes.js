@@ -103,6 +103,7 @@ class Plane {
     this.spoilers = m.spoilers || [];
     this.fanRotors = m.fanRotors || [];
     this.reverserPanels = m.reverserPanels || [];
+    this.pushbackTug = m.pushbackTug || null;
     this.gearExtension = 1;
     this.fanSpeed = 8;
     this.lodLevel = -1;
@@ -264,6 +265,7 @@ class Plane {
     }
     for (const spoiler of this.spoilers || []) spoiler.rotation.z += ((spoilerTarget * -0.85) - spoiler.rotation.z) * smooth;
     const reverserOn = rolloutPhase && groundSpeed > 18;
+    if (this.pushbackTug) this.pushbackTug.visible = this.mover?.phase === "pushback";
     for (const panel of this.reverserPanels || []) {
       panel.visible = reverserOn;
       panel.position.x += ((panel.userData.stowedX - (reverserOn ? 0.42 : 0)) - panel.position.x) * smooth;
