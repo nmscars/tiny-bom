@@ -1743,9 +1743,11 @@ function material(key, make) {
 }
 
 export function buildAircraft(ac, airline) {
-  const spec = specFor(ac);
-  const liv = liveryFor(airline, ac.r, ac.liveryVariant || null);
-  const typeKey = spec.heli ? `HELI:${ac.t || ac.category || "unknown"}` : (TYPE_SPECS[ac.t] ? ac.t : "cat" + (ac.category || "A3"));
+  const typeCode = String(ac.t || "").trim().toUpperCase();
+  const aircraft = typeCode === ac.t ? ac : { ...ac, t: typeCode };
+  const spec = specFor(aircraft);
+  const liv = liveryFor(airline, aircraft.r, aircraft.liveryVariant || null);
+  const typeKey = spec.heli ? `HELI:${typeCode || aircraft.category || "unknown"}` : (TYPE_SPECS[typeCode] ? typeCode : "cat" + (aircraft.category || "A3"));
   const t = template(spec, liv, typeKey);
   const group = new THREE.Group();
   const closeDetailMeshes = [];
