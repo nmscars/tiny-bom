@@ -7,19 +7,19 @@ import { mergeGeometries } from "three/addons/BufferGeometryUtils.js";
 // --------------------------------------------------------------------------
 // Aircraft types (approximate real dimensions)
 // --------------------------------------------------------------------------
-const NB = { L: 37.6, D: 3.95, span: 35.8, sweep: 27, cr: 0.17, taper: 0.25, eng: 2, engPos: "wing", engR: 0.94, engL: 4.3, engZ: 0.34, wing: "low", tail: "conv", tip: "sharklet", finH: 0.19, nose: 1.25, windowPitch: 0.96 };
+const NB = { L: 37.6, D: 3.95, span: 35.8, sweep: 27, cr: 0.17, taper: 0.25, eng: 2, engPos: "wing", engR: 0.94, engL: 4.3, engZ: 0.34, wing: "low", tail: "conv", tip: "sharklet", finH: 0.19, nose: 1.25, windowPitch: 0.96, doors: [0.06, 0.3, 0.7, 0.94], exits: [0.44, 0.56] };
 const B737 = { ...NB, L: 39.5, D: 3.76, span: 35.8, sweep: 28, cr: 0.19, engR: 0.98, engL: 4.2, engZ: 0.3, tip: "blended", nose: 1.45, finH: 0.17, flatEngine: true, windowPitch: 0.94 };
-const WB = { L: 58.8, D: 5.64, span: 60.3, sweep: 31, cr: 0.17, taper: 0.22, eng: 2, engPos: "wing", engR: 1.55, engL: 6.5, engZ: 0.33, wing: "low", tail: "conv", tip: "sharklet", finH: 0.17, nose: 1.25, windowPitch: 1.08 };
+const WB = { L: 58.8, D: 5.64, span: 60.3, sweep: 31, cr: 0.17, taper: 0.22, eng: 2, engPos: "wing", engR: 1.55, engL: 6.5, engZ: 0.33, wing: "low", tail: "conv", tip: "sharklet", finH: 0.17, nose: 1.25, windowPitch: 1.08, doors: [0.045, 0.27, 0.73, 0.955] };
 const B78 = { ...WB, L: 56.7, D: 5.77, span: 60.1, sweep: 32, engR: 1.48, engL: 7.0, tip: "raked", nose: 1.15 };
 const B77 = { ...WB, L: 73.9, D: 6.2, span: 64.8, sweep: 31.6, engR: 1.78, engL: 7.6, engZ: 0.31, tip: "raked", finH: 0.19, nose: 1.2 };
 const A35 = { ...WB, L: 66.8, D: 5.96, span: 64.75, sweep: 31.9, engR: 1.7, engL: 7.2, tip: "curved", nose: 1.15 };
 const QUAD = { ...WB, L: 70.7, D: 6.5, span: 64.4, sweep: 37.5, eng: 4, engR: 1.3, engL: 5.6, engZ: 0.36, engZ2: 0.64, tip: "winglet", hump: 0.38, upperDeck: 0.42, nose: 1.15, finH: 0.14, windowPitch: 0.9 };
 const A380 = { ...QUAD, L: 72.7, D: 7.1, span: 79.75, sweep: 33.5, cr: 0.16, taper: 0.22, engR: 1.55, engL: 6.4, engZ: 0.3, engZ2: 0.55, tip: "fence", hump: 1, upperDeck: 0.72, nose: 1.05, finH: 0.19, windowPitch: 0.92 };
-const TPROP = { L: 27.2, D: 2.8, span: 27.05, sweep: 3, cr: 0.13, taper: 0.55, eng: 2, engPos: "prop", engR: 0.6, engL: 3.5, engZ: 0.3, wing: "high", tail: "conv", tip: "none", finH: 0.2, nose: 1.1, prop: 1.97, propBlades: 6, windowPitch: 0.72 };
-const RJ = { ...NB, L: 36.2, D: 3.0, span: 28.7, sweep: 27, engR: 0.85, engL: 3.6, engZ: 0.33, tip: "blended", finH: 0.18, nose: 1.4, windowPitch: 0.82 };
-const REAR = { L: 30.3, D: 2.65, span: 28.7, sweep: 30, cr: 0.15, taper: 0.3, eng: 2, engPos: "rear", engR: 0.8, engL: 4.0, wing: "low", tail: "T", tip: "sharklet", finH: 0.17, nose: 1.6, windowPitch: 0.78 };
+const TPROP = { L: 27.2, D: 2.8, span: 27.05, sweep: 3, cr: 0.13, taper: 0.55, eng: 2, engPos: "prop", engR: 0.6, engL: 3.5, engZ: 0.3, wing: "high", tail: "conv", tip: "none", finH: 0.2, nose: 1.1, prop: 1.97, propBlades: 6, windowPitch: 0.72, doors: [0.07, 0.93] };
+const RJ = { ...NB, L: 36.2, D: 3.0, span: 28.7, sweep: 27, engR: 0.85, engL: 3.6, engZ: 0.33, tip: "blended", finH: 0.18, nose: 1.4, windowPitch: 0.82, doors: [0.06, 0.94] };
+const REAR = { L: 30.3, D: 2.65, span: 28.7, sweep: 30, cr: 0.15, taper: 0.3, eng: 2, engPos: "rear", engR: 0.8, engL: 4.0, wing: "low", tail: "T", tip: "sharklet", finH: 0.17, nose: 1.6, windowPitch: 0.78, doors: [0.06, 0.94] };
 const BIZ = { ...REAR, L: 30, D: 2.5, span: 28.6, sweep: 33, engR: 0.75, engL: 3.8, finH: 0.2, nose: 1.9, windowPitch: 0.82 };
-const SMALLBIZ = { ...BIZ, L: 16, D: 1.8, span: 17, engR: 0.45, engL: 2.4, finH: 0.22, nose: 1.7, tip: "none", windowPitch: 0.68 };
+const SMALLBIZ = { ...BIZ, L: 16, D: 1.8, span: 17, engR: 0.45, engL: 2.4, finH: 0.22, nose: 1.7, tip: "none", windowPitch: 0.68, doors: [0.12, 0.88] };
 const SINGLEPROP = { L: 12.7, D: 1.7, span: 15.9, sweep: 2, cr: 0.11, taper: 0.7, eng: 1, engPos: "nose", engR: 0.55, engL: 2.2, wing: "high", tail: "conv", tip: "none", finH: 0.22, nose: 1.0, prop: 1.3, propBlades: 3, windowPitch: 0.72 };
 const TWINPROP = { ...SINGLEPROP, L: 14.2, D: 1.6, span: 17.65, eng: 2, engPos: "prop", engZ: 0.3, wing: "low", tail: "conv", prop: 1.2, propBlades: 4, windowPitch: 0.72 };
 const MILJET = { ...WB, L: 53, D: 6.85, span: 51.75, sweep: 25, eng: 4, engR: 1.2, engL: 5.4, engZ: 0.3, engZ2: 0.55, wing: "high", tail: "T", tip: "winglet", finH: 0.2, nose: 1.0, windowPitch: 1.02 };
@@ -820,6 +820,20 @@ function windowTexture() {
   return t;
 }
 
+function doorTexture(spec) {
+  const cv = document.createElement("canvas"); cv.width = 512; cv.height = 128;
+  const g = cv.getContext("2d");
+  const drawDoor = (u, emergency = false) => {
+    const x = u * cv.width, w = emergency ? 9 : 15, h = emergency ? 52 : 92, y = cv.height - h - 8;
+    g.fillStyle = "rgba(31,42,52,0.9)"; g.strokeStyle = "rgba(224,231,236,0.95)"; g.lineWidth = 3;
+    g.beginPath(); g.roundRect(x - w / 2, y, w, h, [w / 2, w / 2, 2, 2]); g.fill(); g.stroke();
+    g.strokeStyle = "rgba(154,190,207,0.9)"; g.lineWidth = 2; g.strokeRect(x - w / 2 + 3, y + 7, w - 6, emergency ? 13 : 20);
+  };
+  for (const u of (spec.doors || [0.06, 0.94])) drawDoor(u);
+  for (const u of (spec.exits || [])) drawDoor(u, true);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; return tex;
+}
+
 // A curved strip that sits just outside the fuselage, between two angles (0 = top),
 // running from x0 to x1 along the body. Texture u runs along the body (tail -> nose).
 function bodyStrip(f, x0, x1, a0, a1, side, lift) {
@@ -928,9 +942,12 @@ function template(spec, liv, typeKey) {
       strips.push({ geo: g, side });
     }
     const winStrips = [];
+    const doorStrips = [];
     const cabinStart = x0 + f.L * 0.02;
     const cabinEnd = f.xNose - f.noseLen * 0.15;
     for (const side of [1, -1]) {
+      const doors = bodyStrip(f, cabinStart, cabinEnd, 0.72, 1.5, side, 0.014);
+      doors.translate(0, lift, 0); doorStrips.push({ geo: doors, side });
       const lower = bodyStrip(f, cabinStart, cabinEnd, 1.2, 1.38, side, 0.01);
       lower.translate(0, lift, 0);
       winStrips.push({ geo: lower, len: cabinEnd - cabinStart, pitch: spec.windowPitch || 0.86 });
@@ -943,7 +960,7 @@ function template(spec, liv, typeKey) {
     }
     const cockpit = cockpitGeometry(spec, f);
     cockpit.translate(0, lift, 0);
-    t = { body, fin: fin.geo, gear, strips, winStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
+    t = { body, fin: fin.geo, gear, strips, winStrips, doorStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
   }
   cache.set(key, t);
   return t;
@@ -980,6 +997,10 @@ export function buildAircraft(ac, airline) {
   if (t.cockpit) {
     const glass = material("cockpitGlass", () => new THREE.MeshPhongMaterial({ color: 0x26313b, specular: 0x7f93a6, shininess: 70, polygonOffset: true, polygonOffsetFactor: -3 }));
     group.add(new THREE.Mesh(t.cockpit, glass));
+  }
+  if (t.doorStrips?.length) {
+    const doorMat = material(`doors${lk}`, () => new THREE.MeshLambertMaterial({ map: doorTexture(spec), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
+    for (const d of t.doorStrips) group.add(new THREE.Mesh(d.geo, doorMat));
   }
   if (!winTex) winTex = windowTexture();
   for (const s of t.winStrips) {
