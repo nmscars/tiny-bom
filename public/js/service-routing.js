@@ -42,6 +42,41 @@ function nearestNode(network, point, maxDistance) {
   return best <= maxDistance ? { index, distance: best } : null;
 }
 
+class MinHeap {
+  constructor() { this.items = []; }
+  push(distance, node) {
+    const items = this.items;
+    items.push([distance, node]);
+    let index = items.length - 1;
+    while (index > 0) {
+      const parent = (index - 1) >> 1;
+      if (items[parent][0] <= items[index][0]) break;
+      [items[parent], items[index]] = [items[index], items[parent]];
+      index = parent;
+    }
+  }
+  pop() {
+    const items = this.items;
+    if (!items.length) return null;
+    const first = items[0], last = items.pop();
+    if (items.length) {
+      items[0] = last;
+      let index = 0;
+      for (;;) {
+        const left = index * 2 + 1, right = left + 1;
+        let smallest = index;
+        if (left < items.length && items[left][0] < items[smallest][0]) smallest = left;
+        if (right < items.length && items[right][0] < items[smallest][0]) smallest = right;
+        if (smallest === index) break;
+        [items[index], items[smallest]] = [items[smallest], items[index]];
+        index = smallest;
+      }
+    }
+    return first;
+  }
+  get size() { return this.items.length; }
+}
+
 export function routeServiceVehicle(network, from, to, maxConnector = 180) {
   if (!network?.nodes?.length || !from || !to) return null;
   const start = nearestNode(network, from, maxConnector);
@@ -50,11 +85,11 @@ export function routeServiceVehicle(network, from, to, maxConnector = 180) {
   const count = network.nodes.length;
   const distances = new Float64Array(count).fill(Infinity);
   const previous = new Int32Array(count).fill(-1);
-  const open = [[0, start.index]];
+  const open = new MinHeap();
   distances[start.index] = 0;
-  while (open.length) {
-    open.sort((a, b) => a[0] - b[0]);
-    const [distance, node] = open.shift();
+  open.push(0, start.index);
+  while (open.size) {
+    const [distance, node] = open.pop();
     if (distance !== distances[node]) continue;
     if (node === finish.index) break;
     for (const edge of network.edges[node]) {
@@ -62,7 +97,7 @@ export function routeServiceVehicle(network, from, to, maxConnector = 180) {
       if (next < distances[edge.to]) {
         distances[edge.to] = next;
         previous[edge.to] = node;
-        open.push([next, edge.to]);
+        open.push(next, edge.to);
       }
     }
   }
