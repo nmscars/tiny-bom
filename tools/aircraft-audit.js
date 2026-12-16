@@ -8,6 +8,7 @@ const planesSource = read("public/js/planes.js");
 const groundSource = read("public/js/ground.js");
 const gateAllocationSource = read("public/js/gate-allocation.js");
 const taxiwayControlSource = read("public/js/taxiway-control.js");
+const turnaroundSource = read("public/js/turnaround.js");
 const sceneSource = read("public/js/scene.js");
 const appSource = read("public/js/app.js");
 const gallerySource = read("tools/livery-gallery.html");
@@ -221,6 +222,14 @@ assert.ok(planesSource.includes("const reservationBlocked = resolveTaxiwayReserv
 assert.ok(appSource.includes("rankGateCandidates(free, centre)[0]") || read("public/js/planes.js").includes("rankGateCandidates(free, centre)[0]"), "Board-only parked aircraft must use stable terminal stand allocation");
 
 // Airport environment, ground operations and camera tests.
+assert.ok(turnaroundSource.includes("export function advanceTurnaround"), "Turnaround stage controller is missing");
+assert.ok(turnaroundSource.includes("export function turnaroundSnapshot"), "Turnaround stage snapshot is missing");
+assert.ok(planesSource.includes("advanceTurnaround(this.turnaroundState"), "Parked aircraft must advance their turnaround workflow");
+assert.ok(appSource.includes("airportTick(now, dt, fleet.planes)"), "Scene service vehicles must receive live aircraft states");
+assert.ok(sceneSource.includes("plane.turnaround.service !== item.kind"), "Service vehicles must be dispatched by matching turnaround task");
+assert.ok(sceneSource.includes("item.group.position.addScaledVector(delta"), "Dispatched service vehicles must move toward aircraft stands");
+assert.ok(sceneSource.includes("item.group.position.distanceTo(stand)"), "Service vehicle selection must use current vehicle position");
+assert.ok(appSource.includes("Ground handling:"), "Flight details must expose the active turnaround stage");
 for (const marker of ["function makeServiceVehicle","function addTerminalWindows","serviceFleet","nightLights","info.setNight","return { group, info, tick }"]) {
   assert.ok(sceneSource.includes(marker), "Missing airport scene feature: " + marker);
 }
