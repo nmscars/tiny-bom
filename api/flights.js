@@ -61,22 +61,82 @@ async function flyItaly() {
   return aged();
 }
 
+// A fourth volunteer network, OpenSky. Without an account it allows only a few hundred
+// asks a day, so it is asked every 4 minutes; with a free account (server settings
+// OPENSKY_CLIENT_ID and OPENSKY_CLIENT_SECRET) every 30 s. It can be slow, so we never
+// wait more than ~3 s for it: a late answer is kept for the next request.
+const OS_ID = process.env.OPENSKY_CLIENT_ID, OS_SECRET = process.env.OPENSKY_CLIENT_SECRET;
+const OS_EVERY = OS_ID && OS_SECRET ? 30000 : 240000;
+const D = RADIUS_NM / 60;
+const OS_URL = `https://opensky-network.org/api/states/all?lamin=${(LAT - D).toFixed(2)}&lamax=${(LAT + D).toFixed(2)}&lomin=${(LON - D * 1.06).toFixed(2)}&lomax=${(LON + D * 1.06).toFixed(2)}&extended=1`;
+const os = { at: 0, tried: 0, data: null, restUntil: 0, pending: null, token: null, tokenUntil: 0, err: null };
+async function osToken() {
+  if (!OS_ID || !OS_SECRET) return null;
+  if (os.token && Date.now() < os.tokenUntil) return os.token;
+  const r = await fetch("https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "client_credentials", client_id: OS_ID, client_secret: OS_SECRET }),
+  });
+  if (!r.ok) throw new Error(`token HTTP ${r.status}`);
+  const j = await r.json();
+  os.token = j.access_token;
+  os.tokenUntil = Date.now() + Math.max(60, (j.expires_in || 1800) - 120) * 1000;
+  return os.token;
+}
+const CAT = { 2: "A1", 3: "A2", 4: "A3", 5: "A4", 6: "A5", 7: "A6", 8: "A7" };
+function fromOpenSky(d, t) {
+  const now = Date.now() / 1000;
+  return (d.states || []).filter((s) => typeof s[5] === "number" && typeof s[6] === "number").map((s) => ({
+    hex: String(s[0]).toLowerCase(),
+    flight: (s[1] || "").trim() || undefined,
+    lat: s[6], lon: s[5],
+    alt_baro: s[8] ? "ground" : typeof s[7] === "number" ? Math.round(s[7] * 3.28084) : undefined,
+    alt_geom: typeof s[13] === "number" ? Math.round(s[13] * 3.28084) : undefined,
+    gs: typeof s[9] === "number" ? Math.round(s[9] * 1.94384) : undefined,
+    track: typeof s[10] === "number" ? s[10] : undefined,
+    baro_rate: typeof s[11] === "number" ? Math.round(s[11] * 196.85) : undefined,
+    category: CAT[s[17]],
+    squawk: s[14] || undefined,
+    seen_pos: Math.max(0, now - (s[3] || s[4] || now)) + (Date.now() - t) / 1000,
+  }));
+}
+async function openSky() {
+  const now = Date.now();
+  if (now - os.tried >= OS_EVERY && now >= os.restUntil && !os.pending) {
+    os.tried = now;
+    os.pending = (async () => {
+      const tok = await osToken();
+      const d = await fetchWithTimeout(OS_URL, 15000, tok ? { Authorization: `Bearer ${tok}` } : {});
+      os.data = d; os.at = Date.now(); os.err = null;
+    })()
+      .catch((e) => { os.err = e.message; if (/429/.test(e.message)) os.restUntil = Date.now() + 10 * 60000; })
+      .finally(() => { os.pending = null; });
+  }
+  if (os.pending) await Promise.race([os.pending, new Promise((r) => setTimeout(r, 3000))]);
+  // positions older than ~5 min are no use (anonymous answers can be up to 4 min old)
+  if (!os.data || Date.now() - os.at > 300000) throw new Error(os.err || "no recent answer");
+  return { ac: fromOpenSky(os.data, os.at).filter((a) => a.seen_pos < 60) };
+}
+
 // Ask every feed at once and merge them, keeping the freshest report per aircraft.
 export async function getFlights() {
-  const asks = [...SOURCES.map((s) => ({ name: s.name, go: () => fetchWithTimeout(s.url, 6000) })), { name: "FlyItalyADSB", go: flyItaly }];
+  const asks = [...SOURCES.map((s) => ({ name: s.name, go: () => fetchWithTimeout(s.url, 6000) })), { name: "FlyItalyADSB", go: flyItaly }, { name: "OpenSky", go: openSky }];
   const results = await Promise.allSettled(asks.map((a) => a.go()));
   const merged = new Map();
-  const used = [];
+  const used = [], counts = {};
   results.forEach((r, i) => {
-    if (r.status !== "fulfilled") return;
+    if (r.status !== "fulfilled") { counts[asks[i].name] = String(r.reason?.message || "failed").slice(0, 60); return; }
     used.push(asks[i].name);
-    for (const a of clean(r.value.ac || r.value.aircraft || [])) {
+    const list = clean(r.value.ac || r.value.aircraft || []);
+    counts[asks[i].name] = list.length;
+    for (const a of list) {
       const prev = merged.get(a.hex);
       if (!prev || (a.seen_pos ?? 99) < (prev.seen_pos ?? 99)) merged.set(a.hex, { ...prev, ...a });
     }
   });
   if (!used.length) throw new Error("no source");
-  return { source: used.join("+"), now: Date.now(), ac: [...merged.values()] };
+  return { source: used.join("+"), sources: counts, now: Date.now(), ac: [...merged.values()] };
 }
 
 export default async function handler(req, res) {
