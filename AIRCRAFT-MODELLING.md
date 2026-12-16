@@ -18,6 +18,7 @@ Tiny BOM builds aircraft in metres from ICAO type-code specifications in `public
 - Phase 3: variant-level door station layouts for major A320/A321, 737, 777, 787, 747, A350 and A380 families; an additional centreline main-gear bogie for the A340-600 (A346).
 - Phase 4: improved turbofan intake presentation with an intake lip, spinner and eight visible fan-stage blades; existing airline-specific fuselage and tail palettes remain stylised.
 - Phase 5: browser-based multi-angle visual QA, scale checks and regression review before merge.
+- Phase 6: live registration markings on the aft fuselage for airline-operated aircraft; private aircraft retain their registration as the main fuselage title.
 
 ## Reference dimensions
 
@@ -57,7 +58,7 @@ Open `http://localhost:5173/gallery` to inspect the comparison hangar. The galle
 /gallery?list=A20N:IGO1,B738:SEJ1,B789:AIC1,A388:UAE1,AT76:IGO1
 ```
 
-Check each model from top, side and front angles. Compare length-to-span ratio, fuselage diameter, nose and tail taper, engine count and placement, wingtip shape, landing gear stance, cockpit glazing and cabin-window count.
+Check each model from top, side and front angles. Compare length-to-span ratio, fuselage diameter, nose and tail taper, engine count and placement, wingtip shape, landing gear stance, cockpit glazing, cabin-window count and aft-fuselage registration placement on both sides.
 
 ## Known limitations
 
