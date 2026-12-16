@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { rankGateCandidates } from "../public/js/ground.js";
+import { rankGateCandidates } from "../public/js/gate-allocation.js";
 
 function point(x, y) {
   return { x, y, distanceTo(other) { return Math.hypot(this.x - other.x, this.y - other.y); } };
