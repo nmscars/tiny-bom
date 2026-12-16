@@ -1,6 +1,6 @@
 // Flight identity matching across published flight legs and live ADS-B aircraft.
 // Callsigns identify a leg; ICAO hex and registration identify the airframe.
-const norm = (value) => String(value || "").trim().toUpperCase().replace(/[\\s-]+/g, "");
+const norm = (value) => String(value || "").trim().toUpperCase().replace(/[\s-]+/g, "");
 
 export function sameAircraftIdentity(a, b) {
   if (!a || !b) return false;
