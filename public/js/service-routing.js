@@ -63,6 +63,7 @@ export function buildApronRouteNetwork(ways = [], snapTolerance = 5, restrictedR
 function nearestNode(network, point, maxDistance) {
   let index = -1, best = Infinity;
   for (let i = 0; i < network.nodes.length; i++) {
+    if (!network.edges[i]?.length) continue;
     const node = network.nodes[i];
     const distance = Math.hypot(node.x - point.x, node.z - point.z);
     if (distance < best) { best = distance; index = i; }
