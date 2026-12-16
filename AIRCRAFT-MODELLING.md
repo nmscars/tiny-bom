@@ -67,3 +67,13 @@ Check each model from top, side and front angles. Compare length-to-span ratio, 
 - Cabin windows are generated as a repeated texture with family-specific spacing. Door and emergency-exit positions are variant-family approximations, not exact per-registration layouts. Live aircraft registrations are rendered as small aft-fuselage markings on airline liveries; private-aircraft registrations remain the primary fuselage title. A340-600 centre gear is explicitly modelled; other special gear arrangements still need variant-specific review.
 - Aircraft whose ADS-B type code is unknown use category-based fallback geometry.
 - The airport scene should continue to use the live aircraft tracking pipeline; this branch changes aircraft rendering and its test gallery only.
+
+
+## Livery reference notes
+The Indian-carrier tail treatments in this phase were refined against published brand references:
+- Air India: [official livery announcement](https://www.airindia.com/in/en/newsroom/press-release/a-new-air-india-is-unveiled--representing-bold-new-india-on-the-.html) describes deep red, aubergine and gold with a chakra-inspired pattern.
+- IndiGo: [official fleet imagery](https://www.goindigo.in/content/dam/goindigo/investor-relations/policies/2025/Annual_Report_FY25.pdf) shows the white-and-blue aircraft treatment.
+- Akasa Air: [official brand identity announcement](https://www.akasaair.com/news-room/akasa-press-releases/akasa-air-unveils-its-brand-identity-with-the-rising-a-symbol) identifies Sunrise Orange, Passionate Purple and the Rising A symbol.
+- Air India Express: [official Tales of India description](https://www.airindiaexpress.com/en/book-flights/) explains that aircraft tails use different Indian art-form inspirations, including Bandhani, Kalamkari, Warli and Patola.
+
+The canvas treatments are deliberately simplified, geometry-friendly interpretations, not exact vector reproductions of airline marks. Air India Express' registration-based motif selection is illustrative only and does not identify the actual artwork assigned to a specific tail.
