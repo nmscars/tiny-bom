@@ -1,6 +1,26 @@
 // Airline colours (by ICAO callsign prefix) and friendly aircraft type names.
 
 export const AIRLINES = {
+  SWA: { name: "Southwest", color: "#24477f" },
+  RYR: { name: "Ryanair", color: "#062b66" },
+  EZY: { name: "easyJet", color: "#f36b21" },
+  JBU: { name: "JetBlue", color: "#0a2b50" },
+  EIN: { name: "Aer Lingus", color: "#006b4f" },
+  TAP: { name: "TAP Air Portugal", color: "#008b69" },
+  WZZ: { name: "Wizz Air", color: "#4c185f" },
+  ICE: { name: "Icelandair", color: "#0b2751" },
+  NAX: { name: "Norwegian", color: "#c8102e" },
+  AEE: { name: "Aegean Airlines", color: "#0b3d91" },
+  CFG: { name: "Condor", color: "#111111" },
+  NKS: { name: "Spirit Airlines", color: "#252525" },
+  FFT: { name: "Frontier Airlines", color: "#007a4b" },
+  ASA: { name: "Alaska Airlines", color: "#05365e" },
+  GLO: { name: "GOL", color: "#f58220" },
+  AZU: { name: "Azul", color: "#003b73" },
+  AVA: { name: "Avianca", color: "#c8102e" },
+  AMX: { name: "Aeromexico", color: "#0b2751" },
+  EVA: { name: "EVA Air", color: "#007b50" },
+  CAL: { name: "China Airlines", color: "#b21e23" },
   RXI: { name: "Riyadh Air", color: "#4a2a6f" },
   HVN: { name: "Vietnam Airlines", color: "#006885" },
   VJC: { name: "VietJet", color: "#e31b23" },
@@ -155,7 +175,7 @@ export function airlineFor(callsign) {
 }
 
 // Turn ICAO callsign (IGO6045) into IATA-style (6E 6045) when we know it, purely cosmetic.
-const IATA = { IGO: "6E", AIC: "AI", AXB: "IX", AKJ: "QP", SEJ: "SG", VTI: "UK", UAE: "EK", ETD: "EY", QTR: "QR", FDB: "FZ", ABY: "G9", OMA: "WY", GFA: "GF", KAC: "KU", SVA: "SV", SIA: "SQ", THA: "TG", MAS: "MH", CPA: "CX", BAW: "BA", VIR: "VS", DLH: "LH", AFR: "AF", KLM: "KL", SWR: "LX", UAL: "UA", ALK: "UL", ETH: "ET", KQA: "KQ", THY: "TK", LLR: "9I", SDG: "S5", JZR: "J9", FAD: "F3", KNE: "XY", AAL: "AA", DAL: "DL", ACA: "AC", QFA: "QF", MSR: "MS", RJA: "RJ", BBC: "BG", UBG: "BS" , RXI: "RX", HVN: "VN", VJC: "VJ", TVJ: "VZ", MXD: "OD", AHY: "J2", PAL: "PR", OMS: "OV", ADY: "3L", TGW: "TR", AXM: "AK", XAX: "D7", AIQ: "FD", TLM: "SL", MAU: "MK", SEY: "HM", UZB: "HY", DRK: "KB", BTN: "B3", ELY: "LY", IYE: "IY", GIA: "GA", KZR: "KC", FLG: "IC", AFL: "SU", JAL: "JL", ANA: "NH", KAL: "KE"};
+const IATA = { SWA: "WN", RYR: "FR", EZY: "U2", JBU: "B6", EIN: "EI", TAP: "TP", WZZ: "W6", ICE: "FI", NAX: "DY", AEE: "A3", CFG: "DE", NKS: "NK", FFT: "F9", ASA: "AS", GLO: "G3", AZU: "AD", AVA: "AV", AMX: "AM", EVA: "BR", CAL: "CI", IGO: "6E", AIC: "AI", AXB: "IX", AKJ: "QP", SEJ: "SG", VTI: "UK", UAE: "EK", ETD: "EY", QTR: "QR", FDB: "FZ", ABY: "G9", OMA: "WY", GFA: "GF", KAC: "KU", SVA: "SV", SIA: "SQ", THA: "TG", MAS: "MH", CPA: "CX", BAW: "BA", VIR: "VS", DLH: "LH", AFR: "AF", KLM: "KL", SWR: "LX", UAL: "UA", ALK: "UL", ETH: "ET", KQA: "KQ", THY: "TK", LLR: "9I", SDG: "S5", JZR: "J9", FAD: "F3", KNE: "XY", AAL: "AA", DAL: "DL", ACA: "AC", QFA: "QF", MSR: "MS", RJA: "RJ", BBC: "BG", UBG: "BS" , RXI: "RX", HVN: "VN", VJC: "VJ", TVJ: "VZ", MXD: "OD", AHY: "J2", PAL: "PR", OMS: "OV", ADY: "3L", TGW: "TR", AXM: "AK", XAX: "D7", AIQ: "FD", TLM: "SL", MAU: "MK", SEY: "HM", UZB: "HY", DRK: "KB", BTN: "B3", ELY: "LY", IYE: "IY", GIA: "GA", KZR: "KC", FLG: "IC", AFL: "SU", JAL: "JL", ANA: "NH", KAL: "KE"};
 export function prettyFlight(callsign) {
   if (!callsign) return "";
   const m = callsign.toUpperCase().match(/^([A-Z]{3})(\d[0-9A-Z]*)$/);
