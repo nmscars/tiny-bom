@@ -15,8 +15,9 @@ Tiny BOM builds aircraft in metres from ICAO type-code specifications in `public
 
 - Phase 1: family-level proportions, engine nacelles, cabin-window pitch and gallery coverage.
 - Phase 2: family-specific passenger-door and emergency-exit overlays, plus metallic wheel hubs on multi-axle landing-gear bogies.
-- Phase 3: improved turbofan intake presentation with an intake lip, spinner and eight visible fan-stage blades; existing airline-specific fuselage and tail palettes remain stylised.
-- Phase 4: browser-based multi-angle visual QA, scale checks and regression review before merge.
+- Phase 3: variant-level door station layouts for major A320/A321, 737, 777, 787, 747, A350 and A380 families; an additional centreline main-gear bogie for the A340-600 (A346).
+- Phase 4: improved turbofan intake presentation with an intake lip, spinner and eight visible fan-stage blades; existing airline-specific fuselage and tail palettes remain stylised.
+- Phase 5: browser-based multi-angle visual QA, scale checks and regression review before merge.
 
 ## Reference dimensions
 
@@ -62,6 +63,6 @@ Check each model from top, side and front angles. Compare length-to-span ratio, 
 
 - The procedural geometry is intended for a live airport visualisation. It is not a substitute for certified CAD geometry. Engine and fuselage dimensions remain family-level approximations where the live feed does not identify the exact sub-variant.
 - Airline markings are stylised colour schemes and tail treatments. They do not reproduce every airline logo, registration font, special livery or fleet sub-variant.
-- Cabin windows are generated as a repeated texture with family-specific spacing. Door and emergency-exit positions are family-level approximations, not exact per-airframe layouts.
+- Cabin windows are generated as a repeated texture with family-specific spacing. Door and emergency-exit positions are variant-family approximations, not exact per-registration layouts. A340-600 centre gear is explicitly modelled; other special gear arrangements still need variant-specific review.
 - Aircraft whose ADS-B type code is unknown use category-based fallback geometry.
 - The airport scene should continue to use the live aircraft tracking pipeline; this branch changes aircraft rendering and its test gallery only.
