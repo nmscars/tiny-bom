@@ -363,7 +363,7 @@ function clipTri(P, F, out) {
 
 function cockpitGeometry(s, f) {
   const D = f.R * 2;
-  const NX = 48, NA = 96;
+  const NX = 64, NA = 112;
   const xa = f.L / 2 - D * 1.15;
   const xs = [];
   for (let i = 0; i <= NX; i++) xs.push(Math.min(f.L / 2 - 0.02, xa + ((f.L / 2 - xa) * i) / NX));
@@ -397,11 +397,11 @@ function buildFuselage(s, liv) {
   const f = fuselageFrame(s);
   const xs = [];
   const add = (a, b, n) => { for (let i = 0; i < n; i++) xs.push(a + ((b - a) * i) / n); };
-  add(-f.L / 2, f.xTail, 14);
-  add(f.xTail, f.xNose, 10);
-  add(f.xNose, f.L / 2, 18);
+  add(-f.L / 2, f.xTail, 22);
+  add(f.xTail, f.xNose, 18);
+  add(f.xNose, f.L / 2, 28);
   xs.push(f.L / 2 - 0.001);
-  const SEG = 28;
+  const SEG = 40;
   const pos = [], col = [], idx = [];
   const c = new THREE.Color();
   xs.forEach((x, i) => {
@@ -537,7 +537,7 @@ function nacelleGeo(R, Ln, flat) {
     new THREE.Vector2(R, Ln * 0.88),
     new THREE.Vector2(R * 0.82, Ln),
   ];
-  const g = new THREE.LatheGeometry(pts, 18);
+  const g = new THREE.LatheGeometry(pts, 28);
   g.rotateZ(-Math.PI / 2); // lathe axis (y) -> +x, intake forward
   if (flat) g.scale(1, 0.85, 1);
   return g;
@@ -949,13 +949,23 @@ function windowTexture() {
 }
 
 function doorTexture(spec) {
+  // Door markings are restrained outline decals, not opaque door panels.
+  // The fuselage paint and windows remain visible beneath the markings.
   const cv = document.createElement("canvas"); cv.width = 512; cv.height = 128;
   const g = cv.getContext("2d");
   const drawDoor = (u, emergency = false) => {
-    const x = u * cv.width, w = emergency ? 9 : 15, h = emergency ? 52 : 92, y = cv.height - h - 8;
-    g.fillStyle = "rgba(31,42,52,0.9)"; g.strokeStyle = "rgba(224,231,236,0.95)"; g.lineWidth = 3;
-    g.beginPath(); g.roundRect(x - w / 2, y, w, h, [w / 2, w / 2, 2, 2]); g.fill(); g.stroke();
-    g.strokeStyle = "rgba(154,190,207,0.9)"; g.lineWidth = 2; g.strokeRect(x - w / 2 + 3, y + 7, w - 6, emergency ? 13 : 20);
+    const x = u * cv.width, w = emergency ? 8 : 12, h = emergency ? 48 : 82, y = cv.height - h - 10;
+    g.strokeStyle = "rgba(35,48,60,0.82)";
+    g.lineWidth = emergency ? 2.2 : 2.8;
+    g.lineJoin = "round";
+    g.beginPath();
+    g.roundRect(x - w / 2, y, w, h, [w / 2, w / 2, 1.5, 1.5]);
+    g.stroke();
+    // Small upper inspection/window outline, with no filled rectangle.
+    g.lineWidth = emergency ? 1.2 : 1.5;
+    g.beginPath();
+    g.roundRect(x - w * 0.27, y + h * 0.12, w * 0.54, h * 0.18, [2, 2, 1, 1]);
+    g.stroke();
   };
   for (const u of (spec.doors || [0.06, 0.94])) drawDoor(u);
   for (const u of (spec.exits || [])) drawDoor(u, true);
