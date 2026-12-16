@@ -1103,21 +1103,27 @@ function windowTexture() {
 }
 
 function doorTexture(spec) {
-  // One perimeter line only. No filled panel, inset window, handle or second mark.
+  // Door markings are unfilled outlines only. Keep the transparent canvas clean
+  // and use a light, low-contrast stroke so no dark panel or black blot appears.
   const cv = document.createElement("canvas"); cv.width = 512; cv.height = 128;
   const g = cv.getContext("2d");
+  g.clearRect(0, 0, cv.width, cv.height);
   const drawDoor = (u, emergency = false) => {
     const x = u * cv.width, w = emergency ? 8 : 12, h = emergency ? 48 : 82, y = cv.height - h - 10;
-    g.strokeStyle = "rgba(65,74,82,0.68)";
-    g.lineWidth = emergency ? 1.25 : 1.6;
+    g.strokeStyle = "rgba(112,124,132,0.72)";
+    g.lineWidth = emergency ? 1.05 : 1.3;
     g.lineJoin = "round";
+    g.lineCap = "round";
     g.beginPath();
     g.roundRect(x - w / 2, y, w, h, [w / 2, w / 2, 1.5, 1.5]);
     g.stroke();
   };
   for (const u of (spec.doors || [0.06, 0.94])) drawDoor(u);
   for (const u of (spec.exits || [])) drawDoor(u, true);
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; return tex;
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
 }
 // A curved strip that sits just outside the fuselage, between two angles (0 = top),
 // running from x0 to x1 along the body. Texture u runs along the body (tail -> nose).
@@ -1315,7 +1321,7 @@ export function buildAircraft(ac, airline) {
     group.add(new THREE.Mesh(t.cockpit, glass));
   }
   if (t.doorStrips?.length) {
-    const doorMat = material(`doors${lk}`, () => new THREE.MeshLambertMaterial({ map: doorTexture(spec), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
+    const doorMat = material(`doors${lk}`, () => new THREE.MeshBasicMaterial({ map: doorTexture(spec), transparent: true, alphaTest: 0.08, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3 }));
     for (const d of t.doorStrips) group.add(new THREE.Mesh(d.geo, doorMat));
   }
   if (!winTex) winTex = windowTexture();
