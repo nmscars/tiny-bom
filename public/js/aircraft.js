@@ -1072,7 +1072,7 @@ function buildHeli(liv, spec) {
 // --------------------------------------------------------------------------
 const cache = new Map();
 const matCache = new Map();
-const bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.035 });
 const rotorMat = new THREE.MeshLambertMaterial({ color: 0x33373c });
 let winTex = null;
 
@@ -1142,7 +1142,7 @@ function template(spec, liv, typeKey) {
     }
     const cockpit = cockpitGeometry(spec, f);
     cockpit.translate(0, lift, 0);
-    t = { body, fin: fin.geo, gear, strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
+    t = { body, fin: fin.geo, gear, strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), wingTipLights: [{ x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: -(spec.span / 2) - 0.08 }, { x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: (spec.span / 2) + 0.08 }], L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
   }
   cache.set(key, t);
   return t;
@@ -1170,10 +1170,10 @@ export function buildAircraft(ac, airline) {
     return { group, rotor, tailRotor: tr, gear: null, props: [], L: t.L, span: t.span, top: t.top, heli: true };
   }
   group.add(new THREE.Mesh(t.body, bodyMat));
-  const finMat = material("fin" + lk, () => new THREE.MeshLambertMaterial({ map: drawFin(liv) }));
+  const finMat = material("fin" + lk, () => new THREE.MeshStandardMaterial({ map: drawFin(liv), roughness: 0.68, metalness: 0.025 }));
   group.add(new THREE.Mesh(t.fin, finMat));
   for (const s of t.strips) {
-    const m = material(`title${s.side}${lk}`, () => new THREE.MeshLambertMaterial({ map: titleTexture(liv, s.side < 0), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const m = material(`title${s.side}${lk}`, () => new THREE.MeshBasicMaterial({ map: titleTexture(liv, s.side < 0), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, toneMapped: false }));
     group.add(new THREE.Mesh(s.geo, m));
   }
   const registration = !liv.reg ? String(ac.r || "").trim().toUpperCase() : "";
@@ -1203,6 +1203,29 @@ export function buildAircraft(ac, airline) {
   }
   const gear = new THREE.Mesh(t.gear, bodyMat);
   group.add(gear);
+  const strobeLights = [];
+  if (t.wingTipLights?.length) {
+    const navMats = [
+      new THREE.MeshBasicMaterial({ color: 0xff2638, toneMapped: false }),
+      new THREE.MeshBasicMaterial({ color: 0x20ff78, toneMapped: false }),
+    ];
+    const strobeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+    const glowMats = [
+      new THREE.MeshBasicMaterial({ color: 0xff2638, transparent: true, opacity: 0.24, depthWrite: false, toneMapped: false }),
+      new THREE.MeshBasicMaterial({ color: 0x20ff78, transparent: true, opacity: 0.24, depthWrite: false, toneMapped: false }),
+    ];
+    t.wingTipLights.forEach((pt, i) => {
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), navMats[i]);
+      lamp.position.set(pt.x, pt.y, pt.z);
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), glowMats[i]);
+      glow.position.copy(lamp.position);
+      const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), strobeMat);
+      strobe.position.set(pt.x - 0.32, pt.y + 0.035, pt.z);
+      group.add(glow, lamp, strobe);
+      strobeLights.push(strobe);
+    });
+    (group.userData.ownedResources ||= []).push(...navMats, strobeMat, ...glowMats);
+  }
   const propMat = material("propellerBlades", () => new THREE.MeshLambertMaterial({ color: 0x30343a, side: THREE.DoubleSide }));
   const hubMat = material("propellerHub", () => new THREE.MeshLambertMaterial({ color: 0x9aa0a6 }));
   const props = t.props.map((p) => {
@@ -1228,5 +1251,5 @@ export function buildAircraft(ac, airline) {
     return rotor;
   });
   group.traverse((o) => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
-  return { group, rotor: null, gear, props, L: t.L, span: t.span, top: t.top, heli: false };
+  return { group, rotor: null, gear, props, strobeLights, L: t.L, span: t.span, top: t.top, heli: false };
 }
