@@ -13,8 +13,10 @@ function pointSegmentDistance(point, a, b) {
 
 function segmentsIntersect(a, b, c, d) {
   const cross = (p, q, r) => (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x);
+  const on = (p, q, r) => Math.abs(cross(p, q, r)) < 1e-8 && r.x >= Math.min(p.x, q.x) - 1e-8 && r.x <= Math.max(p.x, q.x) + 1e-8 && r.z >= Math.min(p.z, q.z) - 1e-8 && r.z <= Math.max(p.z, q.z) + 1e-8;
   const ab1 = cross(a, b, c), ab2 = cross(a, b, d), cd1 = cross(c, d, a), cd2 = cross(c, d, b);
-  return ab1 * ab2 <= 0 && cd1 * cd2 <= 0;
+  if (((ab1 > 0 && ab2 < 0) || (ab1 < 0 && ab2 > 0)) && ((cd1 > 0 && cd2 < 0) || (cd1 < 0 && cd2 > 0))) return true;
+  return on(a, b, c) || on(a, b, d) || on(c, d, a) || on(c, d, b);
 }
 
 function segmentDistance(a, b, c, d) {
@@ -22,7 +24,7 @@ function segmentDistance(a, b, c, d) {
   return Math.min(pointSegmentDistance(a, c, d), pointSegmentDistance(b, c, d), pointSegmentDistance(c, a, b), pointSegmentDistance(d, a, b));
 }
 
-export function buildServiceRoadNetwork(ways = [], snapTolerance = 5, restrictedRunways = []) {
+export function buildApronRouteNetwork(ways = [], snapTolerance = 5, restrictedRunways = []) {
   const nodes = [];
   const edges = [];
   const byKey = new Map();
