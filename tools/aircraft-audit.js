@@ -141,7 +141,6 @@ assert.ok(britishRenderer.includes("case 'british':"), "British Airways flag ren
 assert.ok(britishRenderer.includes("g.fillRect(0, S*.395, S, S*.21)"), "British Airways tail should contain the Union Flag cross");
 assert.ok(britishRenderer.includes("line(-S*.08, -S*.08, S*1.08, S*1.08, '#ffffff'"), "British Airways tail should contain the diagonal saltire");
 
-const klmRow = liveryRows.find((line) => /^\s{2}KLM:/.test(line));
 assert.ok(klmRow, "KLM livery is missing");
 assert.match(klmRow, /top:\s*"#00a1de"/, "KLM upper fuselage must remain blue");
 assert.match(klmRow, /belly:\s*"#f5f7f7"/, "KLM lower fuselage must remain white");
