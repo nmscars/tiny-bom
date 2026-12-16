@@ -240,6 +240,66 @@ export const LIVERIES = {
   TUI: { top: W, belly: W, fin: { style: "solid", c: ["#c8102e"] }, engine: W, winglet: "#c8102e", name: "TUI", nameColor: "#c8102e", font: "800" },
 };
 
+export const LIVERY_VARIANTS = {
+  "AIC:heritage": {
+    variantLabel: "Maharaja heritage",
+    fin: { style: "airindia", c: ["#b8173c", "#d5ad55", "#52213e"] },
+    belly: "#8b1838", bellyLine: -0.66,
+    cheat: [{ c: "#c9a14a", y0: -0.46, y1: -0.4 }],
+    engine: "#bd1738", winglet: "#8b1838",
+    name: "AIR INDIA", nameColor: "#b8173c",
+  },
+  "BAW:world-tail": {
+    variantLabel: "World Tail inspired",
+    fin: { style: "british", c: ["#0b1f53", "#c8102e", "#ffffff", "#3d63a2"] },
+    belly: "#19254b", bellyLine: -0.32,
+    cheat: [{ c: "#c8102e", y0: -0.31, y1: -0.25, t0: 0.18, t1: 0.82 }],
+    winglet: "#1c2a5a", engine: "#d9dbdf",
+  },
+  "JAL:classic": {
+    variantLabel: "Tsurumaru classic",
+    fin: { style: "jal", c: ["#ffffff", "#c8102e"] },
+    belly: "#ececea", bellyLine: -0.55,
+    cheat: [{ c: "#c8102e", y0: -0.25, y1: -0.17, t0: 0.18, t1: 0.98 }],
+    engine: "#ffffff", winglet: "#c8102e",
+  },
+  "KLM:classic": {
+    variantLabel: "Classic blue",
+    fin: { style: "stripes", c: ["#003b7a", "#ffffff", "#00a1de"] },
+    belly: "#e5e7e7", bellyLine: -0.57,
+    cheat: [{ c: "#003b7a", y0: -0.25, y1: -0.17, t0: 0.18, t1: 0.96 }],
+    engine: "#e5e8ec", winglet: "#003b7a",
+  },
+  "QFA:classic": {
+    variantLabel: "Classic flying kangaroo",
+    fin: { style: "qantas", c: ["#d71920", "#ffffff"] },
+    belly: "#e2e3e2", bellyLine: -0.58,
+    cheat: [{ c: "#d71920", y0: -0.25, y1: -0.17, t0: 0.18, t1: 0.97 }],
+    engine: "#f4f3f0", winglet: "#d71920",
+  },
+  "UAL:tulip": {
+    variantLabel: "Tulip heritage inspired",
+    fin: { style: "united", c: ["#0b2f62", "#59a2d8", "#ffffff"] },
+    belly: "#0b2c5d", bellyLine: -0.28,
+    cheat: [{ c: "#0b2c5d", y0: -0.29, y1: -0.18, t0: 0.18, t1: 0.97 }],
+    engine: "#0b2c5d", winglet: "#0b2c5d",
+  },
+  "DLH:retro": {
+    variantLabel: "Classic crane inspired",
+    fin: { style: "lufthansa", c: ["#071b49", "#ffcc00"] },
+    belly: "#dfe1e1", bellyLine: -0.56,
+    cheat: [{ c: "#0a1d3d", y0: -0.25, y1: -0.18, t0: 0.18, t1: 0.96 }],
+    engine: "#e5e7e8", winglet: "#0a1d3d",
+  },
+  "SIA:batik": {
+    variantLabel: "Batik inspired special",
+    fin: { style: "singapore", c: ["#f8f8f5", "#1d3c78", "#d6ad53"] },
+    belly: "#d8d9d6", bellyLine: -0.57,
+    cheat: [{ c: "#1d3c78", y0: -0.26, y1: -0.19, t0: 0.18, t1: 0.96 }],
+    engine: "#ffffff", winglet: "#1d3c78",
+  },
+};
+
 function defaultLivery(airline) {
   const c = airline?.color || "#7d8894";
   return { top: W, belly: W, cheat: [{ c, y0: -0.22, y1: -0.12 }], fin: { style: "solid", c: [c] }, engine: "#e4e6e8", winglet: c, name: airline?.name || "", nameColor: c, font: "700" };
@@ -248,9 +308,11 @@ function privateLivery(reg) {
   return { top: W, belly: W, cheat: [{ c: "#3d5a80", y0: -0.2, y1: -0.13 }, { c: "#98c1d9", y0: -0.28, y1: -0.22 }], fin: { style: "bands", c: [W, "#3d5a80", "#98c1d9", W] }, engine: "#e4e6e8", name: reg || "", nameColor: "#3d5a80", font: "600", reg: true };
 }
 
-export function liveryFor(airline, reg) {
+export function liveryFor(airline, reg, variant = null) {
   if (airline && LIVERIES[airline.code]) {
     const base = LIVERIES[airline.code];
+    const special = variant ? LIVERY_VARIANTS[`${airline.code}:${variant}`] : null;
+    if (special) return { ...base, ...special, fin: { ...base.fin, ...(special.fin || {}) }, specialScheme: `${airline.code}:${variant}` };
     // Air India Express applies a different Indian-art tail treatment to each
     // aircraft. Use the registration as a stable selector for an illustrative
     // motif family; this is not a claim about the real aircraft's assigned art.
@@ -994,6 +1056,7 @@ function drawFin(liv) {
   g.fillRect(0, 0, S, S);
   const r = rand(7);
   switch (liv.fin.style) {
+    case "solid": { break; }
     case "indigo": {
       // IndiGo's tail is a dark-blue field with a dense, pale dotted motif.
       // The dots follow a rising diagonal wave rather than a generic checker.
@@ -1574,7 +1637,7 @@ function material(key, make) {
 
 export function buildAircraft(ac, airline) {
   const spec = specFor(ac);
-  const liv = liveryFor(airline, ac.r);
+  const liv = liveryFor(airline, ac.r, ac.liveryVariant || null);
   const typeKey = spec.heli ? `HELI:${ac.t || ac.category || "unknown"}` : (TYPE_SPECS[ac.t] ? ac.t : "cat" + (ac.category || "A3"));
   const t = template(spec, liv, typeKey);
   const group = new THREE.Group();
