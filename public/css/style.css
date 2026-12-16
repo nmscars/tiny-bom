@@ -165,3 +165,14 @@ body.ready #loading { opacity: 0; }
   .camctl button { width: 38px; height: 36px; }
   .views .cta { order: -1; margin: 0 4px 0 0; }
 }
+
+/* ---------- lighting and camera mode controls ---------- */
+.tool-sep { width: 1px; align-self: stretch; margin: 2px 4px; background: var(--line); }
+.tools button[data-light] { padding: 7px 9px; font-size: 12px; }
+.tools button[data-light].on { background: #27313d; color: #fff; }
+.views { max-width: min(96vw, 960px); flex-wrap: wrap; justify-content: center; }
+@media (max-width: 760px) {
+  .tools { left: 12px; right: 12px; top: 12px; justify-content: center; flex-wrap: wrap; }
+  .tools button[data-light] { padding: 6px 8px; }
+  .views { max-height: 27vh; overflow-y: auto; }
+}

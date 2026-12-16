@@ -4,6 +4,7 @@ import { buildScene } from "./scene.js";
 import { Fleet, toWorld } from "./planes.js";
 import { Airport, Mover } from "./ground.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
+import { AirportOps } from "./airport-ops.js";
 
 const $ = (s) => document.querySelector(s);
 const POLL_MS = 5000;
@@ -27,7 +28,8 @@ const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerH
 
 const hemi = new THREE.HemisphereLight(0xfdfbf6, 0xc9c2b2, 1.7);
 scene.add(hemi);
-scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+const ambient = new THREE.AmbientLight(0xffffff, 0.55);
+scene.add(ambient);
 const sun = new THREE.DirectionalLight(0xfff4e6, 1.9);
 sun.position.set(-3500, 5200, 2600);
 sun.castShadow = true;
@@ -59,6 +61,9 @@ const state = {
   lastOk: 0,
 };
 const fleet = new Fleet(scene);
+let airportOps = null;
+let environmentInfo = null;
+let lightingMode = "day";
 window.__fleet = fleet; // handy for debugging in the browser console
 window.__camera = camera; window.__controls = controls;
 
@@ -90,6 +95,16 @@ function setupViews(info) {
     overview: () => flyTo(new THREE.Vector3(-300, 0, 200), new THREE.Vector3(-3600, 4200, 5600)),
     t2: () => flyTo(t2.clone().setY(10), new THREE.Vector3(-520, 380, 640)),
     t1: () => flyTo(t1.clone().setY(8), new THREE.Vector3(420, 300, 520)),
+    spotter: () => flyTo(t2.clone().setY(12), new THREE.Vector3(420, 105, 185)),
+    airside: () => flyTo(t1.clone().setY(10), new THREE.Vector3(-340, 90, 150)),
+    approach: () => {
+      const threshold = r27.a.clone().setY(12);
+      const offset = r27.dir.clone().multiplyScalar(-850)
+        .add(new THREE.Vector3(0, 95, 0))
+        .add(new THREE.Vector3(r27.dir.z, 0, -r27.dir.x).multiplyScalar(115));
+      flyTo(threshold, offset, 1900);
+    },
+    top: () => flyTo(new THREE.Vector3(-250, 0, 150), new THREE.Vector3(0, 7200, 0), 1900),
     runway: () => {
       // stand just past the 27 threshold, low, looking down the runway to the west
       const tgt = r27.mid.clone().setY(10);
@@ -103,7 +118,50 @@ function setupViews(info) {
   };
 }
 
-// ---------------- labels ----------------
+function setLighting(mode) {
+  const presets = {
+    day: {
+      sky: 0xe7e3da, fog: 0xe7e3da, hemi: 0xfdfbf6, ground: 0xc9c2b2,
+      hemiIntensity: 1.7, ambient: 0.55, sun: 0xfff4e6, sunIntensity: 1.9,
+      windows: 0x93b4c5, windowOpacity: 0.62, exposure: 1,
+    },
+    sunset: {
+      sky: 0xd49a83, fog: 0xd49a83, hemi: 0xffd5b1, ground: 0x725a60,
+      hemiIntensity: 1.15, ambient: 0.46, sun: 0xff9c65, sunIntensity: 1.55,
+      windows: 0xf5c98a, windowOpacity: 0.82, exposure: 1.05,
+    },
+    night: {
+      sky: 0x111a2b, fog: 0x172236, hemi: 0x6d8fb2, ground: 0x202b3a,
+      hemiIntensity: 0.62, ambient: 0.28, sun: 0x9dbbff, sunIntensity: 0.2,
+      windows: 0xffd58a, windowOpacity: 0.96, exposure: 0.92,
+    },
+  };
+  const preset = presets[mode] || presets.day;
+  lightingMode = mode in presets ? mode : "day";
+  scene.background = new THREE.Color(preset.sky);
+  scene.fog.color.setHex(preset.fog);
+  hemi.color.setHex(preset.hemi);
+  hemi.groundColor.setHex(preset.ground);
+  hemi.intensity = preset.hemiIntensity;
+  ambient.intensity = preset.ambient;
+  sun.color.setHex(preset.sun);
+  sun.intensity = preset.sunIntensity;
+  renderer.toneMappingExposure = preset.exposure;
+  if (environmentInfo?.environmentLights) {
+    environmentInfo.environmentLights.group.visible = lightingMode !== "day";
+  }
+  if (environmentInfo?.terminalWindowsMaterial) {
+    environmentInfo.terminalWindowsMaterial.color.setHex(preset.windows);
+    environmentInfo.terminalWindowsMaterial.opacity = preset.windowOpacity;
+  }
+  document.querySelectorAll("[data-light]").forEach((button) => {
+    const active = button.dataset.light === lightingMode;
+    button.classList.toggle("on", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+}
+
+\n// ---------------- labels ----------------
 const labelLayer = $("#labels");
 const labelEls = new Map();
 function labelFor(hex) {
@@ -801,6 +859,7 @@ for (const b of document.querySelectorAll(".camctl button")) {
 }
 
 $("#btn-turn").addEventListener("click", (e) => { controls.autoRotate = !controls.autoRotate; toggle(e.currentTarget, controls.autoRotate); });
+document.querySelectorAll("[data-light]").forEach((button) => button.addEventListener("click", () => setLighting(button.dataset.light)));
 $("#btn-reset").addEventListener("click", () => { closeCard(); VIEWS.overview(); });
 $("#card-close").addEventListener("click", closeCard);
 $("#btn-follow").addEventListener("click", (e) => {
@@ -859,6 +918,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   fleet.tick(dt, camera, state.labels);
+  if (airportOps) airportOps.tick(dt, now, lightingMode);
 
   // follow mode: carry the camera along with the plane, but let the user orbit
   const fp = state.follow && fleet.planes.get(state.follow);
@@ -906,7 +966,10 @@ async function boot() {
   await new Promise((r) => setTimeout(r, 30)); // let the loading text paint
   const { group, info } = buildScene(data, renderer);
   scene.add(group);
+  environmentInfo = info;
   fleet.airport = new Airport(data);
+  airportOps = new AirportOps(scene, fleet.airport);
+  setLighting("day");
   // a parked plane placed from the schedule can make room for a live arrival
   fleet.airport.evict = (hex) => {
     const q = fleet.planes.get(hex);
