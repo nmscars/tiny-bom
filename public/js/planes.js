@@ -94,6 +94,10 @@ class Plane {
     this.tailRotor = m.tailRotor || null;
     this.gear = m.gear;
     this.props = m.props;
+    this.fans = m.fans || [];
+    this.controlSurfaces = m.controlSurfaces || [];
+    this.gearExtension = 0;
+    this.gearStowHeight = Math.max(1.2, (m.len || m.L || 38) * 0.075);
     this.strobeLights = m.strobeLights || [];
     this.beaconLights = m.beaconLights || [];
     this.landingLights = m.landingLights || [];
@@ -232,12 +236,23 @@ class Plane {
     // Fine cabin detail is retained when close, while the wide-area view keeps
     // titles, tail artwork and navigation lights but drops tiny window/door meshes.
     const detailsVisible = dist < 18000;
-    if (this.detailVisible !== detailsVisible) {
-      for (const mesh of this.closeDetailMeshes || []) mesh.visible = detailsVisible;
+    const cockpitVisible = dist < 2600;
+    if (this.detailVisible !== detailsVisible || this.cockpitDetailVisible !== cockpitVisible) {
+      for (const mesh of this.closeDetailMeshes || []) {
+        const isCockpit = mesh.userData.detailType === "cockpit";
+        mesh.visible = isCockpit ? cockpitVisible : detailsVisible;
+      }
       this.detailVisible = detailsVisible;
+      this.cockpitDetailVisible = cockpitVisible;
     }
-    // Wheels down near the ground, up once properly airborne.
-    if (this.gear) this.gear.visible = this.onGround || this.pos.y < 700;
+    // Animate gear doors/struts into the fuselage after a positive climb,
+    // and extend again before landing. The transition is eased to avoid snapping.
+    const gearTarget = this.pos.y > 520 ? 1 : this.pos.y < 320 || this.onGround ? 0 : this.gearExtension;
+    this.gearExtension += (gearTarget - this.gearExtension) * Math.min(1, dt * 1.35);
+    if (this.gear) {
+      this.gear.position.y = this.gearStowHeight * this.gearExtension;
+      this.gear.visible = this.gearExtension < 0.98 || this.onGround;
+    }
     const approachLightsOn = this.onGround || this.pos.y < 1100;
     for (const lamp of this.landingLights || []) lamp.visible = approachLightsOn;
     const beaconOn = (Math.floor(now / 720) % 2) === 0;
@@ -246,6 +261,27 @@ class Plane {
     if (this.rotor) this.rotor.rotation.y += dt * 25;
     if (this.tailRotor) this.tailRotor.rotation.x += dt * 35;
     if (this.props) for (const d of this.props) d.rotation.x += dt * 30;
+    // Engine fan speed changes with the phase and aircraft speed, while propellers
+    // continue to use their own slower animation path.
+    const groundSpeed = this.mover ? this.mover.speed : ((this.ac?.gs || 0) * KT);
+    const fanRate = this.onGround ? 18 + Math.min(48, groundSpeed * 0.8) : 95;
+    for (const fan of this.fans || []) fan.rotation.x += dt * fanRate;
+    const phase = this.mover?.phase || null;
+    const altitudeFt = (this.pos.y || 0) / FT;
+    const descending = (this.ac?.baro_rate ?? this.ac?.geom_rate ?? 0) < -250;
+    const approach = phase === "approach" || (!this.onGround && altitudeFt < 8500 && descending);
+    const takeoff = phase === "takeoff" || (this.onGround && groundSpeed > 35);
+    const landing = phase === "rollout";
+    const flapTarget = approach ? 0.78 : landing ? 0.62 : takeoff ? 0.34 : 0;
+    const slatTarget = approach ? 0.62 : takeoff ? 0.36 : 0;
+    const spoilerTarget = landing ? 1 : 0;
+    for (const surface of this.controlSurfaces || []) {
+      let target = 0;
+      if (surface.userData.surfaceType === "flap") target = flapTarget * 0.42;
+      else if (surface.userData.surfaceType === "slat") target = slatTarget * 0.16;
+      else if (surface.userData.surfaceType === "spoiler") target = -spoilerTarget * 0.48;
+      surface.rotation.z += (target - surface.rotation.z) * Math.min(1, dt * 2.6);
+    }
     // Paired wingtip strobes flash together; navigation lamps remain steady.
     if (this.strobeLights?.length) {
       const flashOn = (Math.floor(now / 420) % 3) !== 1;
