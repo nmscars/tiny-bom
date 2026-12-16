@@ -5,6 +5,7 @@ Tiny BOM builds aircraft in metres from ICAO type-code specifications in `public
 ## Changes in this branch
 
 - Cabin window spacing is now selected by aircraft family instead of using one generic pitch.
+- Narrowbody and widebody turbofan radii have been tuned by engine family, and jet nacelles now include a visible intake lip and spinner to improve engine readability at airport-scene scale.
 - The window texture uses eight narrow, individually framed windows per repeat tile. This reduces the oversized, widely spaced appearance of the previous texture.
 - Regional jets, rear-engined regional aircraft, turboprops and small business aircraft use denser window spacing than long-haul widebodies.
 - The window material cache key includes both strip length and window pitch. This prevents one aircraft's texture repeat from being reused for a different cabin layout.
@@ -52,7 +53,7 @@ Check each model from top, side and front angles. Compare length-to-span ratio, 
 
 ## Known limitations
 
-- The procedural geometry is intended for a live airport visualisation. It is not a substitute for certified CAD geometry.
+- The procedural geometry is intended for a live airport visualisation. It is not a substitute for certified CAD geometry. Engine and fuselage dimensions remain family-level approximations where the live feed does not identify the exact sub-variant.
 - Airline markings are stylised colour schemes and tail treatments. They do not reproduce every airline logo, registration font, special livery or fleet sub-variant.
 - Cabin windows are generated as a repeated texture with family-specific spacing. Exact per-airframe window counts and door positions still require variant-level data.
 - Aircraft whose ADS-B type code is unknown use category-based fallback geometry.
