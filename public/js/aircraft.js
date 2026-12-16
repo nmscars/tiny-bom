@@ -822,6 +822,24 @@ function titleTexture(liv, mirror) {
   return tex;
 }
 
+function registrationTexture(reg, mirror) {
+  const W = 512, H = 96;
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const g = cv.getContext("2d");
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = "#343a40";
+  g.font = '600 48px "Inter", "Helvetica Neue", Arial, sans-serif';
+  g.textBaseline = "middle";
+  g.textAlign = "center";
+  if (mirror) { g.translate(W, 0); g.scale(-1, 1); }
+  g.fillText(String(reg || "").trim().toUpperCase(), W / 2, H / 2 + 2, W * 0.94);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 function windowTexture() {
   // Eight individually framed cabin windows per texture tile. The texture is
   // repeated at a type-specific pitch, so narrowbodies, regional jets and
@@ -967,9 +985,22 @@ function template(spec, liv, typeKey) {
     }
     const winStrips = [];
     const doorStrips = [];
+    const regStrips = [];
     const cabinStart = x0 + f.L * 0.02;
     const cabinEnd = f.xNose - f.noseLen * 0.15;
     for (const side of [1, -1]) {
+      // Registration marks sit on the aft fuselage, behind the cabin title.
+      // Geometry is shared by all aircraft; the live registration is a small
+      // per-model texture so it does not multiply the cached aircraft templates.
+      if (!liv.reg) {
+        const regStart = f.xTail + f.L * 0.02;
+        const regEnd = Math.min(f.xTail + f.L * 0.18, f.xNose - f.L * 0.04);
+        if (regEnd > regStart) {
+          const reg = bodyStrip(f, regStart, regEnd, 0.42, 1.12, side, 0.013);
+          reg.translate(0, lift, 0);
+          regStrips.push({ geo: reg, side });
+        }
+      }
       const doors = bodyStrip(f, cabinStart, cabinEnd, 0.72, 1.5, side, 0.014);
       doors.translate(0, lift, 0); doorStrips.push({ geo: doors, side });
       const lower = bodyStrip(f, cabinStart, cabinEnd, 1.2, 1.38, side, 0.01);
@@ -984,7 +1015,7 @@ function template(spec, liv, typeKey) {
     }
     const cockpit = cockpitGeometry(spec, f);
     cockpit.translate(0, lift, 0);
-    t = { body, fin: fin.geo, gear, strips, winStrips, doorStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
+    t = { body, fin: fin.geo, gear, strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
   }
   cache.set(key, t);
   return t;
@@ -1016,6 +1047,12 @@ export function buildAircraft(ac, airline) {
   group.add(new THREE.Mesh(t.fin, finMat));
   for (const s of t.strips) {
     const m = material(`title${s.side}${lk}`, () => new THREE.MeshLambertMaterial({ map: titleTexture(liv, s.side < 0), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    group.add(new THREE.Mesh(s.geo, m));
+  }
+  const registration = !liv.reg ? String(ac.r || "").trim().toUpperCase() : "";
+  if (registration && t.regStrips?.length) for (const s of t.regStrips) {
+    const key = `registration:${registration}:${s.side}`;
+    const m = material(key, () => new THREE.MeshLambertMaterial({ map: registrationTexture(registration, s.side < 0), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     group.add(new THREE.Mesh(s.geo, m));
   }
   if (t.cockpit) {
