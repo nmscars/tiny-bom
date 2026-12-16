@@ -10,6 +10,18 @@ import { buildHoldingCircuit, resolveRunwayDesignation } from "./flight-planning
 
 const W = (x, north) => new THREE.Vector2(x, -north); // (x, z)
 
+// Stable nearest-stand ordering: avoid random gate changes between identical
+// flight plans and make tie-breaks reproducible across refreshes.
+export function rankGateCandidates(gates, near) {
+  return [...gates].sort((a, b) => {
+    const distance = a.door.distanceTo(near) - b.door.distanceTo(near);
+    if (Math.abs(distance) > 0.01) return distance;
+    const terminal = String(a.term || "").localeCompare(String(b.term || ""));
+    if (terminal) return terminal;
+    return a.door.x - b.door.x || a.door.y - b.door.y;
+  });
+}
+
 class Heap {
   constructor() { this.a = []; }
   push(k, v) { const a = this.a; a.push([k, v]); let i = a.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } }
@@ -285,9 +297,8 @@ export class Airport {
     }
     if (!pool.length && term === "T2") pool = this.gates.filter((g) => !g.busy && g.term !== "T1" && g.term !== "GA" && this.fits(g, span));
     if (!pool.length) return null;
-    // a little randomness so not every flight heads to the same pier
-    pool.sort((a, b) => a.door.distanceTo(near) - b.door.distanceTo(near));
-    return pool[Math.floor(Math.random() * Math.min(4, pool.length))];
+    // Prefer the closest compatible stand, with stable tie-breaks.
+    return rankGateCandidates(pool, near)[0];
   }
 
   // ---------- planning ----------
