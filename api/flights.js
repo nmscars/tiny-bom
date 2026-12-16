@@ -140,7 +140,7 @@ export async function getFlights() {
     }
   });
   if (!used.length) throw new Error("no source");
-  return { source: used.join("+"), sources: counts, now: Date.now(), ac: [...merged.values()] };
+  return { source: used.join("+"), sources: counts, now: Date.now(), ac: [...merged.values()].map(fixReg) };
 }
 
 export default async function handler(req, res) {
@@ -153,4 +153,17 @@ export default async function handler(req, res) {
     res.setHeader("Cache-Control", "no-store");
     res.status(502).json({ error: "Flight data is taking a nap. Trying again shortly." });
   }
+}
+
+// The free feeds share a community aircraft database that has the odd typo (it lists
+// IndiGo's VT-NOC as "VY-NOC"). An aircraft's transponder code is allocated by country,
+// so a registration that doesn't carry that country's prefix is a typo. India's block is
+// 800000-83FFFF and every Indian registration starts "VT-".
+export function fixReg(a) {
+  const hex = parseInt(String(a.hex || "").replace(/^~/, ""), 16);
+  const r = String(a.r || "").trim().toUpperCase();
+  if (!r || !(hex >= 0x800000 && hex <= 0x83ffff)) return a;
+  if (r.startsWith("VT-")) return a;
+  const m = r.match(/^V[A-Z]-?([A-Z]{3})$/) || r.match(/^VT([A-Z]{3})$/);
+  return { ...a, r: m ? `VT-${m[1]}` : undefined };
 }
