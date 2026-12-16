@@ -75,10 +75,10 @@ export function specFor(ac) {
 // --------------------------------------------------------------------------
 const W = "#fdfdfb";
 export const LIVERIES = {
-  IGO: { top: W, belly: "#1d2b80", bellyLine: -0.42, sweep: [0.3, 0.9], fin: { style: "dots", c: ["#1d2b80", "#ffffff"] }, engine: "#1d2b80", winglet: "#1d2b80", name: "IndiGo", nameColor: "#1d2b80", font: "600" },
+  IGO: { top: W, belly: "#1d2b80", bellyLine: -0.42, sweep: [0.3, 0.9], fin: { style: "indigo", c: ["#1d2b80", "#ffffff", "#12a5c7"] }, engine: "#1d2b80", winglet: "#1d2b80", name: "IndiGo", nameColor: "#1d2b80", font: "600" },
   AIC: { top: W, belly: "#8b1838", bellyLine: -0.68, cheat: [{ c: "#c9a14a", y0: -0.47, y1: -0.405 }], fin: { style: "airindia", c: ["#b8173c", "#d5ad55", "#52213e"] }, engine: "#bd1738", winglet: "#8b1838", name: "AIR INDIA", nameColor: "#b8173c", font: "700" },
-  AXB: { top: W, belly: "#e85d24", bellyLine: -0.5, sweep: [0.25, 0.8], fin: { style: "diag", c: ["#e85d24", "#14a3a5", "#ffffff"] }, engine: "#14a3a5", winglet: "#e85d24", name: "Air India Express", nameColor: "#e85d24", font: "700" },
-  AKJ: { top: W, belly: W, fin: { style: "akasa", c: ["#552064", "#f36b35", "#ffffff"] }, engine: "#f36b35", winglet: "#552064", name: "akasa air", nameColor: "#552064", font: "600" },
+  AXB: { top: W, belly: "#e85d24", bellyLine: -0.5, sweep: [0.25, 0.8], fin: { style: "airindiaexpress", c: ["#e85d24", "#14a3a5", "#52213e", "#d7b56d"] }, engine: "#14a3a5", winglet: "#e85d24", name: "Air India Express", nameColor: "#e85d24", font: "700" },
+  AKJ: { top: W, belly: W, fin: { style: "akasa", c: ["#f36b35", "#552064", "#ffffff"] }, engine: "#f36b35", winglet: "#552064", name: "akasa air", nameColor: "#552064", font: "600" },
   SEJ: { top: W, belly: "#d71920", bellyLine: -0.4, sweep: [0.28, 1.2], fin: { style: "diag", c: ["#d71920", "#f7a823", "#d71920"] }, engine: "#d71920", winglet: "#d71920", name: "SpiceJet", nameColor: "#d71920", font: "700 italic" },
   VTI: { top: W, belly: "#5b2c6f", bellyLine: -0.5, cheat: [{ c: "#b8975a", y0: -0.52, y1: -0.47 }], fin: { style: "bands", c: ["#5b2c6f", "#5b2c6f", "#b8975a", "#5b2c6f"] }, engine: "#5b2c6f", winglet: "#5b2c6f", name: "VISTARA", nameColor: "#5b2c6f", font: "500" },
   LLR: { top: W, belly: W, cheat: [{ c: "#e8792b", y0: -0.25, y1: -0.15 }], fin: { style: "diag", c: ["#2d5fa8", "#e8792b", "#ffffff"] }, engine: W, name: "Alliance Air", nameColor: "#2d5fa8", font: "700" },
@@ -195,7 +195,17 @@ function privateLivery(reg) {
 }
 
 export function liveryFor(airline, reg) {
-  if (airline && LIVERIES[airline.code]) return LIVERIES[airline.code];
+  if (airline && LIVERIES[airline.code]) {
+    const base = LIVERIES[airline.code];
+    // Air India Express applies a different Indian-art tail treatment to each
+    // aircraft. Use the registration as a stable selector for an illustrative
+    // motif family; this is not a claim about the real aircraft's assigned art.
+    if (airline.code === "AXB" && reg) {
+      const selector = [...String(reg).toUpperCase()].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 4;
+      return { ...base, fin: { ...base.fin, variant: selector } };
+    }
+    return base;
+  }
   if (airline) return defaultLivery(airline);
   return privateLivery(reg);
 }
@@ -681,6 +691,19 @@ function drawFin(liv) {
   g.fillRect(0, 0, S, S);
   const r = rand(7);
   switch (liv.fin.style) {
+    case "indigo": {
+      // IndiGo's tail is a dark-blue field with a dense, pale dotted motif.
+      // The dots follow a rising diagonal wave rather than a generic checker.
+      for (let y = 12; y < S; y += 15) for (let x = 10; x < S; x += 15) {
+        const wave = Math.sin((x / S) * Math.PI * 1.6 + (y / S) * Math.PI * 0.7);
+        const density = Math.max(0, Math.min(1, 0.58 + wave * 0.34 - y / S * 0.18));
+        if (r() > density) continue;
+        const rad = 1.2 + 2.5 * density;
+        g.fillStyle = (x + y) % 4 === 0 ? c[2] : c[1];
+        g.beginPath(); g.arc(x + (y % 30 ? 5 : 0), y, rad, 0, Math.PI * 2); g.fill();
+      }
+      break;
+    }
     case "dots": {
       g.fillStyle = c[1];
       for (let y = 18; y < S; y += 17) for (let x = 12; x < S; x += 17) {
@@ -729,20 +752,67 @@ function drawFin(liv) {
     }
     case "akasa": {
       g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
-      // Sun disc and tapered rays, biased toward the leading edge like the fin mark.
+      // A simplified Rising A: a forward-leaning wing/sun form in passionate
+      // purple over Akasa's sunrise-orange tail.
       g.fillStyle = c[1];
-      g.beginPath(); g.arc(S * 0.68, S * 0.52, S * 0.19, 0, Math.PI * 2); g.fill();
-      for (let i = 0; i < 13; i++) {
-        const a = -Math.PI * 0.88 + (i / 12) * Math.PI * 1.25;
-        const r0 = S * 0.23, r1 = S * 0.49;
-        g.beginPath();
-        g.moveTo(S * 0.68 + Math.cos(a - 0.035) * r0, S * 0.52 + Math.sin(a - 0.035) * r0);
-        g.lineTo(S * 0.68 + Math.cos(a) * r1, S * 0.52 + Math.sin(a) * r1);
-        g.lineTo(S * 0.68 + Math.cos(a + 0.035) * r0, S * 0.52 + Math.sin(a + 0.035) * r0);
-        g.closePath(); g.fill();
+      g.beginPath();
+      g.moveTo(S * 0.18, S * 0.82);
+      g.quadraticCurveTo(S * 0.38, S * 0.38, S * 0.7, S * 0.12);
+      g.quadraticCurveTo(S * 0.66, S * 0.48, S * 0.91, S * 0.83);
+      g.lineTo(S * 0.68, S * 0.72);
+      g.lineTo(S * 0.55, S * 0.48);
+      g.lineTo(S * 0.39, S * 0.86);
+      g.closePath(); g.fill();
+      g.beginPath(); g.arc(S * 0.69, S * 0.18, S * 0.075, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = c[2]; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(S * 0.12, S * 0.9); g.quadraticCurveTo(S * 0.48, S * 0.78, S * 0.88, S * 0.94); g.stroke();
+      break;
+    }
+    case "airindiaexpress": {
+      // Each aircraft receives one of four illustrative Indian folk-art
+      // pattern families, reflecting the carrier's Tales of India concept.
+      const variant = liv.fin.variant || 0;
+      const bg = c[0], accent = c[1], dark = c[2], gold = c[3];
+      g.fillStyle = bg; g.fillRect(0, 0, S, S);
+      if (variant === 0) { // Bandhani-inspired dotted medallions
+        for (let y = 18; y < S; y += 28) for (let x = 18; x < S; x += 28) {
+          g.strokeStyle = gold; g.lineWidth = 2;
+          g.beginPath(); g.arc(x, y, 8, 0, Math.PI * 2); g.stroke();
+          for (let k = 0; k < 8; k++) {
+            const a = k * Math.PI / 4;
+            g.fillStyle = accent; g.beginPath();
+            g.arc(x + Math.cos(a) * 12, y + Math.sin(a) * 12, 2.2, 0, Math.PI * 2); g.fill();
+          }
+        }
+      } else if (variant === 1) { // Warli-inspired figures and circles
+        g.strokeStyle = gold; g.lineWidth = 3;
+        for (let y = 28; y < S; y += 54) for (let x = 24; x < S; x += 58) {
+          g.beginPath(); g.arc(x, y, 7, 0, Math.PI * 2); g.stroke();
+          g.beginPath(); g.moveTo(x, y + 8); g.lineTo(x, y + 28); g.moveTo(x - 12, y + 15); g.lineTo(x + 12, y + 15);
+          g.moveTo(x, y + 28); g.lineTo(x - 10, y + 42); g.moveTo(x, y + 28); g.lineTo(x + 10, y + 42); g.stroke();
+        }
+      } else if (variant === 2) { // Patola-inspired diamonds
+        for (let y = -S; y < S * 2; y += 32) for (let x = -S; x < S * 2; x += 32) {
+          g.save(); g.translate(x, y); g.rotate(Math.PI / 4);
+          g.fillStyle = accent; g.fillRect(-8, -8, 16, 16);
+          g.strokeStyle = gold; g.lineWidth = 2; g.strokeRect(-13, -13, 26, 26);
+          g.restore();
+        }
+      } else { // Kalamkari-inspired scrolling vine
+        g.strokeStyle = gold; g.lineWidth = 4;
+        for (let y = 18; y < S; y += 38) {
+          g.beginPath(); g.moveTo(0, y);
+          g.bezierCurveTo(S * 0.3, y - 24, S * 0.6, y + 24, S, y);
+          g.stroke();
+          for (let x = 35; x < S; x += 58) {
+            g.fillStyle = dark; g.beginPath(); g.ellipse(x, y, 7, 13, Math.PI / 4, 0, Math.PI * 2); g.fill();
+          }
+        }
       }
-      g.strokeStyle = c[2]; g.lineWidth = 7;
-      g.beginPath(); g.moveTo(S * 0.1, S * 0.83); g.quadraticCurveTo(S * 0.48, S * 0.75, S * 0.9, S * 0.9); g.stroke();
+      // A narrow contrasting leading-edge sweep ties the individual motifs
+      // back to the orange/turquoise airline palette.
+      g.fillStyle = dark;
+      g.beginPath(); g.moveTo(S * 0.82, 0); g.lineTo(S, 0); g.lineTo(S, S); g.lineTo(S * 0.94, S); g.closePath(); g.fill();
       break;
     }
     case "airindia": {
