@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { buildAircraft } from "/js/aircraft.js";
 import { airlineFor } from "/js/info.js";
 const q = new URLSearchParams(location.search);
-const list = (q.get("list") || "A20N:IGO1,A21N:AIC1,B38M:AKJ1,B738:SEJ1,A21N:AXB1,B77W:UAE1,A388:UAE1,B789:AIC1,A359:QTR1,B744:BAW1,B788:ETD1,A333:THA1,AT76:IGO1,DH8D:SEJ1,E190:XXX1,CL60:,B412:,C208:").split(",");
+const list = (q.get("list") || "A319:IGO1,A20N:IGO1,A21N:AIC1,B737:SEJ1,B738:IGO1,B739:AXB1,B38M:AKJ1,E190:XXX1,E295:IGO1,CRJ9:,B788:ETD1,B789:AIC1,B77W:UAE1,A359:QTR1,A388:UAE1,B744:BAW1,AT76:IGO1,DH8D:SEJ1,PC12:,C208:,CL60:,FA8X:,B412:,C17:").split(",");
 const r = new THREE.WebGLRenderer({ antialias: true });
 r.setPixelRatio(devicePixelRatio); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true;
 document.body.appendChild(r.domElement);
