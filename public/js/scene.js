@@ -2,6 +2,7 @@
 // World axes: x = east (metres), y = up, z = south (so north is -z).
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/BufferGeometryUtils.js";
+import { buildServiceRoadNetwork, routeServiceVehicle, isServiceStandClear, hasVehicleClearance } from "./service-routing.js";
 
 export const COLORS = {
   base: 0xeeeae0,
@@ -476,6 +477,7 @@ export function buildScene(data, renderer) {
     if (gateSpots.some((p) => p.door.distanceTo(door) < 30)) continue;
     gateSpots.push({ door, out });
   }
+  const serviceRoadNetwork = buildServiceRoadNetwork(data.roads || []);
   const serviceFleet = [];
   const serviceKinds = ["tug", "baggage", "fuel", "catering", "bus", "tug", "baggage", "catering", "fuel", "tug", "bus", "baggage"];
   gateSpots.slice(0, 18).forEach((gate, i) => {
@@ -488,7 +490,7 @@ export function buildScene(data, renderer) {
     group.add(vehicle);
     const moving = i % 6 === 0;
     const destination = start.clone().addScaledVector(new THREE.Vector3(-gate.out.z, 0, gate.out.x), 12 * side);
-    serviceFleet.push({ group: vehicle, kind: serviceKinds[i % serviceKinds.length], start, phase: i * 0.37, assignedHex: null });
+    serviceFleet.push({ group: vehicle, kind: serviceKinds[i % serviceKinds.length], start, phase: i * 0.37, assignedHex: null, path: null, pathIndex: 0 });
   });
 
   // Runway edge and taxiway lights are recessed points, switched on only in night mode.
@@ -621,33 +623,42 @@ export function buildScene(data, renderer) {
   info.places.center = new THREE.Vector3(0, 0, 0);
   info.setNight = (night) => { nightLights.visible = !!night; };
   const tick = (now, dt, planes = new Map()) => {
-    // Dispatch only a vehicle whose type matches the active turnaround task.
-    // Each aircraft and vehicle can receive at most one assignment per frame.
+    // Assign only compatible vehicles to active tasks and require a safe stand approach.
     const active = [...(planes?.values?.() || [])].filter((plane) =>
       plane.turnaround?.service && plane.plan?.gate && !plane.departing && plane.onGround && plane.mover?.done);
     const assigned = new Set();
     for (const item of serviceFleet) {
-      let target = null, targetHex = null, best = Infinity;
+      let target = null, targetHex = null, best = Infinity, targetRoute = null;
       for (const plane of active) {
         if (assigned.has(plane.hex) || plane.turnaround.service !== item.kind) continue;
         const gate = plane.plan.gate;
         const stand = new THREE.Vector3(gate.door.x + gate.out.x * 12, 0.48, gate.door.y + gate.out.y * 12);
-        const d = item.group.position.distanceTo(stand);
-        if (d < best) { best = d; target = stand; targetHex = plane.hex; }
+        if (!isServiceStandClear(stand, plane.hex, planes)) continue;
+        const route = routeServiceVehicle(serviceRoadNetwork, item.group.position, stand, 180);
+        if (!route) continue;
+        const distance = item.group.position.distanceTo(stand);
+        if (distance < best) { best = distance; target = stand; targetHex = plane.hex; targetRoute = route; }
       }
-      if (target) assigned.add(targetHex);
+      if (targetHex) assigned.add(targetHex);
       if (targetHex !== item.assignedHex) {
         item.assignedHex = targetHex;
         item.target = target || item.start;
+        const route = targetRoute || routeServiceVehicle(serviceRoadNetwork, item.group.position, item.start, 180);
+        item.path = route?.map((point) => new THREE.Vector3(point.x, 0.48, point.z)) || null;
+        item.pathIndex = item.path?.length > 1 ? 1 : 0;
       }
-      const destination = item.target || item.start;
-      const delta = destination.clone().sub(item.group.position);
-      const distance = delta.length();
-      if (distance > 0.2) {
-        delta.normalize();
-        item.group.position.addScaledVector(delta, Math.min(distance, dt * 4.5));
-        item.group.rotation.y = Math.atan2(delta.z, delta.x);
-        for (const wheel of item.group.userData.wheels || []) wheel.rotation.z += dt * 5;
+      const next = item.path?.[item.pathIndex];
+      if (next && hasVehicleClearance(next, serviceFleet.map((vehicle) => vehicle.group), item.group, 5.5)) {
+        const delta = next.clone().sub(item.group.position);
+        const distance = delta.length();
+        if (distance > 0.2) {
+          delta.normalize();
+          item.group.position.addScaledVector(delta, Math.min(distance, dt * 4.5));
+          item.group.rotation.y = Math.atan2(delta.z, delta.x);
+          for (const wheel of item.group.userData.wheels || []) wheel.rotation.z += dt * 5;
+        } else {
+          item.pathIndex++;
+        }
       }
       const beacon = item.group.userData.beacon;
       if (beacon) beacon.visible = !!item.assignedHex && Math.floor(now / 540 + item.phase * 10) % 2 === 0;
