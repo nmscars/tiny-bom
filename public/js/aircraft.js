@@ -703,10 +703,6 @@ function engines(s, f, w, liv) {
     lip.rotateY(Math.PI / 2);
     lip.translate(intakeX + 0.015, y, z);
     parts.push(colorize(lip, "#c5cbd0"));
-    const spinner = clean(new THREE.ConeGeometry(R * 0.34, R * 0.9, 16));
-    spinner.rotateZ(-Math.PI / 2);
-    spinner.translate(intakeX + R * 0.34, y, z);
-    parts.push(colorize(spinner, "#89939b"));
     // Curved, swept fan blades sit behind the intake lip instead of looking
     // like eight rectangular bars pasted across a dark disk.
     const fanShape = new THREE.Shape();
