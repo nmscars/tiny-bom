@@ -107,3 +107,28 @@ The canvas treatments are deliberately simplified, geometry-friendly interpretat
 - Additional international livery and live callsign entries cover Air New Zealand, Royal Air Maroc, RwandAir, FlySafair, Brussels Airlines, Eurowings, Vueling, Transavia, Jet2, Pegasus, airBaltic, Air Serbia, Air Europa, Copa Airlines, Aerolineas Argentinas, LATAM, LAM Mozambique and TUI fly.
 
 This procedural work is intended to improve readability and visual identity in the live airport view. Brand marks remain simplified interpretations rather than exact vector reproductions. LOD is currently a single near/far detail switch, not a multi-resolution mesh replacement.
+
+
+## Airport simulation extensions
+
+### Flight-control animation
+
+The fixed-wing models expose separate flap, leading-edge slat and spoiler groups. The live movement estimate drives these through broad flight phases: approach/low-altitude descent deploys high-lift devices, the take-off roll uses a partial setting, and the estimated landing rollout raises spoilers. These are illustrative phase estimates because the ADS-B position feed does not publish aircraft-specific flap or spoiler telemetry.
+
+Landing gear is grouped so it can retract after climb-out and deploy again during descent. It remains visible during taxi, pushback and take-off roll. Engine fan discs rotate separately from the static nacelle geometry; turboprop propellers use a phase-dependent illustrative speed. Reverser cowl panels are shown during estimated landing rollout. The pushback tug is visible only while the ground movement planner is in its pushback phase.
+
+### Airport environment and camera
+
+The scene adds procedural terminal window bands, jet-bridge glazing and support columns, apron service vehicles, a small amount of animated service traffic, runway edge lights, taxiway edge lights and taxiway centreline lights. The Night control changes the scene lighting and switches the airport-light instances on. The camera includes apron, approach, spotter and tower presets; the main-branch on-screen rotate/zoom/tilt pad remains available.
+
+Service vehicles are placed from the mapped gate/jet-bridge geometry, not from a surveyed vehicle-stand database. Their movement is decorative and does not yet include collision avoidance or route planning.
+
+### Livery regression audit
+
+The aircraft audit checks that the airline lookup table and livery table contain exactly matching unique codes, that every configured fin style has a renderer, that livery colours are valid hexadecimal values, and that fuselage titles have a minimum 2.4:1 contrast against the top paint colour. It also verifies the eight explicit special/heritage variants and their gallery entries.
+
+The audit currently covers 145 airline/livery entries, 35 fin render styles and eight explicit special/legacy gallery variants. The special variants are illustrative reconstructions, not claims that a particular registration operated that historic paint scheme. Standard live-flight rendering continues to use the mapped airline livery unless a variant is selected explicitly in the gallery.
+
+### Validation scope
+
+The automated test command syntax-checks the aircraft, fleet, airline lookup, scene and application modules, then runs the source-level aircraft/livery/scene audit. It does not replace visual WebGL inspection. Geometry, paint layouts, terminal glazing and ground equipment still require review in the deployed preview at both close and airport-wide scales.
