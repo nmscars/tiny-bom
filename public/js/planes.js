@@ -80,7 +80,7 @@ class Plane {
     // Flightradar24 can tell us the paint scheme (e.g. a wet-leased jet) and a missing type
     if (this.fr24) ac = { ...ac, t: ac.t || this.fr24.type || undefined };
     const al = (this.fr24?.painted_as && airlineFor(this.fr24.painted_as + "0")) || airlineFor(ac.flight);
-    const key = `${ac.t || ""}|${ac.category || ""}|${al ? al.code : ac.r || ""}`;
+    const key = `${String(ac.t || "").trim().toUpperCase()}|${ac.category || ""}|${al ? al.code : ac.r || ""}|${ac.liveryVariant || ""}`;
     if (key === this.modelKey) return;
     this.modelKey = key;
     this.color = al ? al.color : "#7d8894";
