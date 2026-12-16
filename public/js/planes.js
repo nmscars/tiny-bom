@@ -209,7 +209,7 @@ class Plane {
       this.mover.position(this.pos);
       this.trackDeg = this.mover.track();
       const ph = this.mover.phase;
-      this.onGround = ph !== "approach" && ph !== "climb";
+      this.onGround = !["approach", "holding", "climb"].includes(ph);
       this.targetPitch = this.estimatedAttitude(ph);
       if (ph === "parked" && !this.parkedAt) this.parkedAt = now;
     } else {

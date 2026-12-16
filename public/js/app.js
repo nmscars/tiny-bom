@@ -733,6 +733,7 @@ document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("cli
 // Arrivals (and anything just passing by) appear once they're within 10 km of a
 // runway; once shown they stay until 20 km so circling planes don't flicker.
 const SHOW_KM = 10, KEEP_KM = 20;
+const BOARD_ARRIVAL_SHOW_KM = 30, BOARD_ARRIVAL_KEEP_KM = 36;
 function kmToRunway(p) {
   const ends = fleet.airport ? fleet.airport.ends : [];
   let d = Infinity;
@@ -748,6 +749,10 @@ function inRange(p) {
     return false;
   }
   if (c === "dep") return true; // departures leave at 5,000 ft instead
+  // Show board-confirmed inbound traffic early enough to see the complete
+  // racetrack before it turns back onto final. Other aircraft keep the closer limit.
+  const boardArrival = c === "arr" && boardRoute(p)?.flightRecord?.dir === "arr";
+  if (boardArrival) return kmToRunway(p) < (p.shown ? BOARD_ARRIVAL_KEEP_KM : BOARD_ARRIVAL_SHOW_KM);
   return kmToRunway(p) < (p.shown ? KEEP_KM : SHOW_KM);
 }
 function applyRange() {

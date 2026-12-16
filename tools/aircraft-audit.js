@@ -193,6 +193,8 @@ for (const marker of ["chooseDepartureRunway(boardRunway","this.lastLandingAt","
   assert.ok(groundSource.includes(marker), "Missing airport runway/holding planner feature: " + marker);
 }
 assert.ok(planesSource.includes("p.boardArrival = !!(arrival && p.boardFlight?.dir === \"arr\")"), "Only board-confirmed arrivals should receive the estimated holding circuit");
+assert.ok(planesSource.includes('!["approach", "holding", "climb"].includes(ph)'), "Holding aircraft must remain airborne in the animation state");
+assert.ok(appSource.includes("BOARD_ARRIVAL_SHOW_KM = 30") && appSource.includes("BOARD_ARRIVAL_KEEP_KM = 36"), "Board-confirmed arrivals must remain visible through the holding circuit");
 assert.ok(planesSource.includes("p.boardRunway = p.boardArrival ? p.boardFlight?.runway || null : null"), "Arrival runway assignment must come from the matched board record");
 for (const marker of ["pushbackAt","chooseDepartureRunway(d.runway","flightRecord: f","Following one simulated holding circuit","[\"approach\", \"holding\"].includes(p.mover.phase)"]) {
   assert.ok(appSource.includes(marker), "Missing departure-board or arrival holding UI behaviour: " + marker);
