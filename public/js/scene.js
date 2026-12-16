@@ -477,7 +477,7 @@ export function buildScene(data, renderer) {
     if (gateSpots.some((p) => p.door.distanceTo(door) < 30)) continue;
     gateSpots.push({ door, out });
   }
-  const serviceRoadNetwork = buildApronRouteNetwork(data.taxiways || [], 5, data.runways || []);
+  const apronRouteNetwork = buildApronRouteNetwork(data.taxiways || [], 5, data.runways || []);
   const serviceFleet = [];
   const serviceKinds = ["tug", "baggage", "fuel", "catering", "bus", "tug", "baggage", "catering", "fuel", "tug", "bus", "baggage"];
   gateSpots.slice(0, 18).forEach((gate, i) => {
@@ -637,7 +637,7 @@ export function buildScene(data, renderer) {
         }).sort((a, b) => a.distance - b.distance);
       for (const candidate of candidates) {
         if (!isServiceStandClear(candidate.stand, candidate.plane.hex, planes)) continue;
-        const route = routeServiceVehicle(serviceRoadNetwork, item.group.position, candidate.stand, 180);
+        const route = routeServiceVehicle(apronRouteNetwork, item.group.position, candidate.stand, 180);
         if (!route) continue;
         best = candidate.distance; target = candidate.stand; targetHex = candidate.plane.hex; targetRoute = route;
         break;
@@ -646,7 +646,7 @@ export function buildScene(data, renderer) {
       if (targetHex !== item.assignedHex) {
         item.assignedHex = targetHex;
         item.target = target || item.start;
-        const route = targetRoute || routeServiceVehicle(serviceRoadNetwork, item.group.position, item.start, 180);
+        const route = targetRoute || routeServiceVehicle(apronRouteNetwork, item.group.position, item.start, 180);
         item.path = route?.map((point) => new THREE.Vector3(point.x, 0.48, point.z)) || null;
         item.pathIndex = item.path?.length > 1 ? 1 : 0;
       }
