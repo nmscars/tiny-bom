@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { rankGateCandidates } from "../public/js/gate-allocation.js";
+import { resolveTaxiwayReservations, taxiwayEdgeKey, taxiwayNodeKey } from "../public/js/taxiway-control.js";
 
 function point(x, y) {
   return { x, y, distanceTo(other) { return Math.hypot(this.x - other.x, this.y - other.y); } };
