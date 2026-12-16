@@ -480,6 +480,79 @@ function buildFuselage(s, liv) {
 // --------------------------------------------------------------------------
 // Wings, tail, engines, gear
 // --------------------------------------------------------------------------
+// Loft a shallow cambered airfoil between two span stations. This replaces
+// flat polygonal slabs with a rounded leading edge and a real upper/lower skin.
+function airfoilPanelGeometry(rootLE, tipLE, tipTE, rootTE, rootThickness, tipThickness) {
+  const spanSegments = 16, chordSegments = 20;
+  const spanVector = tipLE.clone().sub(rootLE);
+  const chordRoot = rootTE.clone().sub(rootLE);
+  const normal = chordRoot.clone().cross(spanVector).normalize();
+  if (normal.y < 0) normal.negate();
+  const positions = [];
+  const indices = [];
+  const row = chordSegments + 1;
+  const layerSize = (spanSegments + 1) * row;
+  const nacaThickness = (u) => 5 * (0.2969 * Math.sqrt(Math.max(0, u)) - 0.126 * u - 0.3516 * u * u + 0.2843 * u * u * u - 0.1015 * u * u * u * u);
+  const camberLine = (u) => {
+    const m = 0.02, p = 0.4;
+    return u < p ? (m / (p * p)) * (2 * p * u - u * u) :
+      (m / ((1 - p) * (1 - p))) * ((1 - 2 * p) + 2 * p * u - u * u);
+  };
+  for (let j = 0; j <= spanSegments; j++) {
+    const v = j / spanSegments;
+    const lead = rootLE.clone().lerp(tipLE, v);
+    const trail = rootTE.clone().lerp(tipTE, v);
+    const chordVector = trail.clone().sub(lead);
+    const chord = chordVector.length();
+    const thickness = rootThickness + (tipThickness - rootThickness) * v;
+    const ratio = thickness / Math.max(0.001, chord);
+    for (let i = 0; i <= chordSegments; i++) {
+      const u = i / chordSegments;
+      const t = nacaThickness(u) * ratio * chord;
+      const camber = camberLine(u) * chord;
+      const base = lead.clone().addScaledVector(chordVector, u).addScaledVector(normal, camber);
+      const upper = base.clone().addScaledVector(normal, t);
+      const lower = base.clone().addScaledVector(normal, -t * 0.72);
+      positions.push(upper.x, upper.y, upper.z);
+      positions.push(lower.x, lower.y, lower.z);
+    }
+  }
+  const index = (j, i, lower) => j * row * 2 + i * 2 + (lower ? 1 : 0);
+  const reverse = tipLE.z < rootLE.z;
+  const tri = (x, y, z) => indices.push(x, y, z);
+  for (let j = 0; j < spanSegments; j++) {
+    for (let i = 0; i < chordSegments; i++) {
+      const a = index(j, i, false), b = index(j + 1, i, false);
+      const c = index(j, i + 1, false), d = index(j + 1, i + 1, false);
+      const la = index(j, i, true), lb = index(j + 1, i, true);
+      const lc = index(j, i + 1, true), ld = index(j + 1, i + 1, true);
+      if (reverse) {
+        tri(a, b, c); tri(b, d, c);
+        tri(la, lc, lb); tri(lb, lc, ld);
+      } else {
+        tri(a, c, b); tri(b, c, d);
+        tri(la, lb, lc); tri(lb, ld, lc);
+      }
+    }
+  }
+  // Close the root, tip, leading and trailing edges so the wing has a visible
+  // airfoil section rather than a paper-thin open surface.
+  const quad = (a, b, c, d) => { tri(a, b, c); tri(b, d, c); };
+  for (let i = 0; i < chordSegments; i++) {
+    quad(index(0, i, false), index(0, i, true), index(0, i + 1, false), index(0, i + 1, true));
+    quad(index(spanSegments, i, false), index(spanSegments, i + 1, false), index(spanSegments, i, true), index(spanSegments, i + 1, true));
+  }
+  for (let j = 0; j < spanSegments; j++) {
+    quad(index(j, 0, false), index(j + 1, 0, false), index(j, 0, true), index(j + 1, 0, true));
+    quad(index(j, chordSegments, false), index(j, chordSegments, true), index(j + 1, chordSegments, false), index(j + 1, chordSegments, true));
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 function wingGeometry(s, f, liv) {
   const parts = [];
   const semi = s.span / 2;
@@ -506,8 +579,8 @@ function wingGeometry(s, f, liv) {
     const rootTE = new THREE.Vector3(xLE - cr * 1.15, y0, 0);
     const tipLE = new THREE.Vector3(tip.x, tip.y, side * semi);
     const tipTE = new THREE.Vector3(tip.x - ct, tip.y, side * semi);
-    parts.push(colorize(slab(rootLE, kinkLE, kinkTE, rootTE, cr * 0.11, cKink * 0.11), wingCol));
-    parts.push(colorize(slab(kinkLE, tipLE, tipTE, kinkTE, cKink * 0.11, ct * 0.1), wingCol));
+    parts.push(colorize(clean(airfoilPanelGeometry(rootLE, kinkLE, kinkTE, rootTE, cr * 0.11, cKink * 0.11)), wingCol));
+    parts.push(colorize(clean(airfoilPanelGeometry(kinkLE, tipLE, tipTE, kinkTE, cKink * 0.11, ct * 0.1)), wingCol));
     // Fine control-surface breaks on the upper wing: flap and aileron
     // boundaries are raised just above the wing skin so they remain legible
     // at airport-scene scale without looking like heavy painted stripes.
