@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { buildServiceRoadNetwork, routeServiceVehicle, isServiceStandClear, hasVehicleClearance } from "../public/js/service-routing.js";
 
 const network = buildServiceRoadNetwork([
-  { p: [0, 0, 10, 0, 20, 0] },
+  { p: [0, 0, 10, 0] },
   { p: [10, 0, 10, -10] },
-  { p: [20, 0, 30, 0] },
+  { p: [10, -10, 20, -10, 30, -10] },
+  { p: [30, -10, 30, 0] },
 ]);
 const route = routeServiceVehicle(network, { x: 1, z: 1 }, { x: 29, z: 1 }, 5);
 assert.ok(route, "A connected road route should be found");
