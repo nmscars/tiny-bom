@@ -66,6 +66,31 @@ for (const value of liveryColorValues) assert.ok(validHex(value), "Malformed liv
 // standard scheme used for live flights unless a variant is supplied.
 const variantMatch = source.match(/export const LIVERY_VARIANTS = \{([\s\S]*?)\n\};/);
 assert.ok(variantMatch, "Special livery variant table is missing");
+
+// KLM reference check, grounded in KLM's current blue/white aircraft scheme:
+// blue upper fuselage, white lower fuselage, dark-blue separating line,
+// blue crown/wordmark on a white tail, and a blue nose sweep on the A321neo.
+const klmRow = liveryRows.find((line) => /^\s{2}KLM:/.test(line));
+assert.ok(klmRow, "KLM livery is missing");
+assert.match(klmRow, /top:\s*"#00a1de"/, "KLM upper fuselage must be KLM blue");
+assert.match(klmRow, /belly:\s*"#f5f7f7"/, "KLM lower fuselage must be white");
+assert.match(klmRow, /bellyLine:\s*-0\.08/, "KLM blue/white separation must sit around the fuselage midline");
+assert.match(klmRow, /sweep:\s*\[0\.3,\s*-1\.15\]/, "KLM nose sweep should carry blue down over the nose");
+assert.match(klmRow, /signature:\s*"klmwhite"/, "KLM tail must use the white-fin signature");
+assert.match(klmRow, /markColor:\s*"#003b7a"/, "KLM crown and wordmark must be blue");
+const signatureRenderer = source.slice(source.indexOf("function drawSignatureFin"), source.indexOf("function titleTexture"));
+assert.ok(signatureRenderer.includes("case 'klmwhite':"), "KLM white tail signature renderer is missing");
+const klmVariant = variantMatch[1].match(/"KLM:classic":\s*\{([\s\S]*?)\n  \}/);
+assert.ok(klmVariant, "KLM classic/alternate scheme must remain available");
+assert.match(klmVariant[1], /top:\s*"#009fe3"/, "KLM alternate scheme must also retain a blue upper fuselage");
+assert.match(klmVariant[1], /signature:\s*"klmwhite"/, "KLM alternate scheme must retain the white tail");
+
+// Every declared carrier-specific fin signature must have a canvas renderer.
+const signatureNames = [...(liveryBlock + "\n" + variantMatch[1]).matchAll(/signature:\s*"([^"]+)"/g)].map((m) => m[1]);
+for (const signature of new Set(signatureNames)) {
+  assert.ok(signatureRenderer.includes("case '" + signature + "':") || signatureRenderer.includes('case "' + signature + '":'), "Missing tail signature renderer: " + signature);
+}
+
 const variantKeys = [...variantMatch[1].matchAll(/^\s{2}"([A-Z0-9]+:[^"]+)":\s*\{/gm)].map((m) => m[1]);
 assert.equal(new Set(variantKeys).size, variantKeys.length, "Duplicate special livery variants");
 assert.ok(variantKeys.length >= 8, "Expected at least eight special/legacy livery variants");
