@@ -252,9 +252,11 @@ class Plane {
       this.gear.rotation.z = (1 - this.gearExtension) * 0.45;
     }
     const groundSpeed = this.mover ? this.mover.speed * 1.94384 : (this.ac?.gs || 0);
-    const approachPhase = this.mover?.phase === "approach" || (!this.onGround && this.pos.y < 1800);
-    const rolloutPhase = this.mover?.phase === "rollout";
-    const highLift = approachPhase ? 1 : (this.onGround && groundSpeed > 75 && groundSpeed < 190 ? 0.68 : 0);
+    const movementPhase = this.mover?.phase;
+    const approachPhase = movementPhase === "approach" || (!this.onGround && this.pos.y < 1800);
+    const takeoffPhase = movementPhase === "takeoff";
+    const rolloutPhase = movementPhase === "rollout";
+    const highLift = approachPhase ? 1 : (takeoffPhase || (this.onGround && groundSpeed > 75 && groundSpeed < 190) ? 0.68 : 0);
     const spoilerTarget = rolloutPhase ? 1 : 0;
     const smooth = Math.min(1, dt * 3.2);
     for (const flap of this.flaps || []) flap.rotation.z += ((highLift * 0.28) - flap.rotation.z) * smooth;
@@ -265,7 +267,11 @@ class Plane {
     }
     for (const spoiler of this.spoilers || []) spoiler.rotation.z += ((spoilerTarget * -0.85) - spoiler.rotation.z) * smooth;
     const reverserOn = rolloutPhase && groundSpeed > 18;
-    if (this.pushbackTug) this.pushbackTug.visible = this.mover?.phase === "pushback";
+    if (this.pushbackTug) {
+      const pushing = movementPhase === "pushback";
+      this.pushbackTug.visible = pushing;
+      if (pushing) for (const wheel of this.pushbackTug.userData.wheels || []) wheel.rotation.z += dt * 5.5;
+    }
     for (const panel of this.reverserPanels || []) {
       panel.visible = reverserOn;
       panel.position.x += ((panel.userData.stowedX - (reverserOn ? 0.42 : 0)) - panel.position.x) * smooth;
@@ -448,7 +454,7 @@ export class Fleet {
       const m = p.mover;
       if (!m || m.done) return false;
       const ph = m.phase;
-      if (ph !== "taxi" && ph !== "pushback") return false;
+      if (ph !== "taxi" && ph !== "pushback" && ph !== "lineup") return false;
       const i = m.seg(), a = m.pts[i - 1], b = m.pts[i];
       let fx = b.x - a.x, fz = b.z - a.z;
       const L = Math.hypot(fx, fz) || 1; fx /= L; fz /= L;
@@ -463,7 +469,7 @@ export class Fleet {
     };
     // one take-off or landing on the runways at a time
     const runwayBusy = (me) => [...this.planes.values()].some((q) => q !== me && q.mover && q.pos.y < 150 &&
-      (q.mover.phase === "takeoff" || q.mover.phase === "rollout" || (q.mover.phase === "climb" && q.pos.y < 150) ||
+      (q.mover.phase === "lineup" || q.mover.phase === "takeoff" || q.mover.phase === "rollout" || (q.mover.phase === "climb" && q.pos.y < 150) ||
        (q.mover.phase === "approach" && q.pos.y < 120)));
     for (const p of ground) {
       const m = p.mover;
@@ -471,12 +477,13 @@ export class Fleet {
       // leaving the stand frees the gate for the next arrival
       if (p.departing && m.s > 150 && this.airport) this.airport.release(p.hex);
       let hold = false, stuck = false;
+      if (m.depart && m.phase === "lineup" && runwayBusy(p)) hold = true;
       if (m.depart && m.phase === "taxi") {
-        // about to line up: wait if someone is taking off or landing
+        // Stop short of the runway entry while another aircraft occupies it.
         const i = m.seg();
         let next = -1;
         for (let j = i; j < m.v.length; j++) if (m.v[j] >= 30) { next = j; break; }
-        if (next > 0 && m.cum[next - 1] - m.s < 120 && m.cum[next - 1] - m.s > 3 && runwayBusy(p)) hold = true; // stop short of the line-up point
+        if (next > 0 && m.cum[next - 1] - m.s < 120 && m.cum[next - 1] - m.s > 3 && runwayBusy(p)) hold = true;
       }
       for (const q of ground) {
         if (q === p || !blocks(p, q)) continue;

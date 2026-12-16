@@ -5,6 +5,7 @@ const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf
 const source = read("public/js/aircraft.js");
 const airlineSource = read("public/js/info.js");
 const planesSource = read("public/js/planes.js");
+const groundSource = read("public/js/ground.js");
 const sceneSource = read("public/js/scene.js");
 const appSource = read("public/js/app.js");
 const gallerySource = read("tools/livery-gallery.html");
@@ -122,14 +123,22 @@ assert.ok(!doorRenderer.includes("g.fill(") && !doorRenderer.includes("g.fillRec
 for (const marker of ["airfoilPanelGeometry","function buildFlightControls","fanRotors","reverserPoints","buildPushbackTug","beaconPoints","landingLightPoints","closeDetailMeshes"]) {
   assert.ok(source.includes(marker), "Missing aircraft model feature: " + marker);
 }
-for (const marker of ["gearExtension","highLift","spoilerTarget","reverserOn","this.fanRotors","this.pushbackTug","lodLevel"]) {
+for (const marker of ["gearExtension","highLift","spoilerTarget","reverserOn","this.fanRotors","this.pushbackTug","lodLevel","takeoffPhase","pushing","userData.wheels"]) {
   assert.ok(planesSource.includes(marker), "Missing aircraft animation/LOD feature: " + marker);
 }
+for (const marker of ["lineupDuration = 3.2","lineupElapsed","lineupComplete","lineupS !== Infinity && !this.lineupComplete","takeoffRoll: true","v: 4, lineup: true"]) {
+  assert.ok(groundSource.includes(marker), "Missing explicit departure line-up/take-off stage: " + marker);
+}
+assert.ok(appSource.includes("lining up · est."), "Departure label should distinguish runway line-up");
+assert.ok(appSource.includes("Take-off roll on"), "Departure details should distinguish the take-off roll");
 
 // Airport environment, ground operations and camera tests.
 for (const marker of ["function makeServiceVehicle","function addTerminalWindows","serviceFleet","nightLights","info.setNight","return { group, info, tick }"]) {
   assert.ok(sceneSource.includes(marker), "Missing airport scene feature: " + marker);
 }
+assert.ok(appSource.includes("GROUND_POSITION_STALE_MS = 12000"), "Ground position staleness threshold is missing");
+assert.ok(appSource.includes('return "last seen · stale"'), "Stale live ground tracks must not be labelled as actively taxiing");
+assert.ok(appSource.includes("last confirmed location"), "Aircraft detail should explain when a live ground position is stale");
 for (const marker of ["setNightMode","airportTick","apron:","approach:","spotting:","tower:"]) {
   assert.ok(appSource.includes(marker), "Missing environment/camera control: " + marker);
 }

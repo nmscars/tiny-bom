@@ -709,11 +709,13 @@ function buildPushbackTug(fuselageLength) {
   tug.add(chassis);
   const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.24, 10);
   wheelGeo.rotateX(Math.PI / 2);
+  const tugWheels = [];
   for (const x of [fuselageLength / 2 + 2.5, fuselageLength / 2 + 5.0]) {
     for (const z of [-1.02, 1.02]) {
       const wheel = new THREE.Mesh(wheelGeo, dark);
       wheel.position.set(x, 0.42, z);
       tug.add(wheel);
+      tugWheels.push(wheel);
     }
   }
   const towbar = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.12, 0.14), dark);
@@ -722,6 +724,7 @@ function buildPushbackTug(fuselageLength) {
   const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa91e, toneMapped: false }));
   beacon.position.set(fuselageLength / 2 + 3.1, 2.55, 0);
   tug.add(beacon);
+  tug.userData.wheels = tugWheels;
   tug.visible = false;
   return tug;
 }

@@ -382,8 +382,13 @@ export class Airport {
     });
     const at = (d) => e.thr.clone().addScaledVector(e.dir, d);
     const a0 = Math.max(entry.along, 0);
-    const lineUp = at(a0 + 40), rot = at(Math.min(e.len - 400, a0 + 1700));
-    pts.push({ x: lineUp.x, y: 0, z: lineUp.y, v: 4 });
+    const lineUp = at(a0 + 40);
+    const rollStart = at(a0 + 150);
+    const rot = at(Math.min(e.len - 400, a0 + 1700));
+    // Stop on the runway heading for a short, explicit line-up interval.
+    // The mover releases this hold only after the runway is clear.
+    pts.push({ x: lineUp.x, y: 0, z: lineUp.y, v: 4, lineup: true });
+    pts.push({ x: rollStart.x, y: 0, z: rollStart.y, v: 8, takeoffRoll: true });
     pts.push({ x: rot.x, y: 0, z: rot.y, v: 80, liftoff: true });
     const c1 = at(a0 + 4200), c2 = at(a0 + 11000), c3 = at(a0 + 24000);
     pts.push({ x: c1.x, y: 160, z: c1.y, v: 88 });
@@ -430,6 +435,11 @@ export class Mover {
     this.rev = pts.map((p) => !!p.rev);
     const lo = pts.findIndex((p) => p.liftoff);
     this.liftoffS = lo >= 0 ? this.cum[lo] : Infinity;
+    const lineup = pts.findIndex((p) => p.lineup);
+    this.lineupS = lineup >= 0 ? this.cum[lineup] : Infinity;
+    this.lineupDuration = 3.2;
+    this.lineupElapsed = 0;
+    this.lineupComplete = false;
     this.depart = !!plan.depart;
     this.s = 0;
     this.speed = pts[0].v;
@@ -444,6 +454,15 @@ export class Mover {
 
   step(dt) {
     if (this.done) return;
+    // Hold the aircraft at the runway entry until it is aligned and the
+    // runway is available. The pause is part of the motion plan, not a label.
+    if (this.lineupS !== Infinity && !this.lineupComplete && this.s >= this.lineupS - 0.05) {
+      this.s = this.lineupS;
+      this.speed = 0;
+      if (!this.hold) this.lineupElapsed += dt;
+      if (this.lineupElapsed >= this.lineupDuration) this.lineupComplete = true;
+      return;
+    }
     const i = this.seg();
     const segLen = Math.max(1e-3, this.cum[i] - this.cum[i - 1]);
     const k = THREE.MathUtils.clamp((this.s - this.cum[i - 1]) / segLen, 0, 1);
@@ -458,8 +477,17 @@ export class Mover {
     if (this.hold) target = 0; // waiting for another plane to clear
     const acc = target > this.speed ? (target > 30 ? 2.0 : 1.2) : 2.2;
     this.speed += THREE.MathUtils.clamp(target - this.speed, -acc * dt, acc * dt);
-    if (!this.hold) this.speed = Math.max(this.speed, this.s < this.total - 2 ? 1.2 : 0);
-    this.s = Math.min(this.total, this.s + this.speed * dt);
+    const approachingLineup = this.lineupS !== Infinity && !this.lineupComplete && this.lineupS - this.s < 150;
+    if (!this.hold && !approachingLineup) this.speed = Math.max(this.speed, this.s < this.total - 2 ? 1.2 : 0);
+    const nextS = Math.min(this.total, this.s + this.speed * dt);
+    if (this.lineupS !== Infinity && !this.lineupComplete && nextS >= this.lineupS) {
+      this.s = this.lineupS;
+      this.speed = 0;
+      if (!this.hold) this.lineupElapsed += dt;
+      if (this.lineupElapsed >= this.lineupDuration) this.lineupComplete = true;
+      return;
+    }
+    this.s = nextS;
     if (this.s >= this.total - 0.05) { this.done = true; this.speed = 0; }
   }
 
@@ -492,6 +520,8 @@ export class Mover {
       if (this.s >= this.liftoffS) return "climb";
       const i = this.seg();
       if (this.rev[i]) return "pushback";
+      if (this.lineupS !== Infinity && !this.lineupComplete && this.s >= this.lineupS - 0.05) return "lineup";
+      if (this.lineupS !== Infinity && this.lineupComplete && this.s >= this.lineupS - 0.05) return "takeoff";
       return this.v[i] >= 30 ? "takeoff" : "taxi";
     }
     if (this.done) return "parked";

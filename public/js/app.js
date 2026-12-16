@@ -7,6 +7,7 @@ import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
 
 const $ = (s) => document.querySelector(s);
 const POLL_MS = 5000;
+const GROUND_POSITION_STALE_MS = 12000;
 window.__timeScale = +new URLSearchParams(location.search).get("timescale") || 1; // testing aid: fast-forward estimated movement
 const BOM = toWorld(19.0887, 72.8679);
 
@@ -189,11 +190,15 @@ function altText(p) {
   if (p.scheduled && p.departing) {
     const ph = p.mover?.phase;
     if (ph === "climb") return `${Math.max(0, Math.round((p.pos.y - 25) / 0.3048 / 50) * 50)} ft · est.`;
-    return { pushback: "pushing back · est.", taxi: "taxiing out · est.", takeoff: "taking off · est." }[ph] || "departing · est.";
+    return { pushback: "pushing back · est.", taxi: "taxiing to runway · est.", lineup: "lining up · est.", takeoff: "take-off roll · est." }[ph] || "departing · est.";
   }
   if (p.scheduled) return "at gate · sched.";
   if (p.mover) return { approach: "landing · est.", rollout: "landing · est.", taxi: "taxiing · est.", parked: p.plan?.gate?.term === "GA" ? "by the hangars · est." : "at gate · est." }[p.mover.phase];
-  if (p.onGround) return (ac.gs ?? 0) > 3 ? "taxiing" : "parked";
+  if (p.onGround) {
+    const positionAge = p.fix ? Date.now() - p.fix.t : 0;
+    if (positionAge > GROUND_POSITION_STALE_MS) return "last seen · stale";
+    return (ac.gs ?? 0) > 3 ? "taxiing" : "parked";
+  }
   const ft = typeof ac.alt_baro === "number" ? ac.alt_baro : ac.alt_geom;
   if (ft == null) return "";
   return ft >= 10000 ? `FL${Math.round(ft / 100)}` : `${Math.round(ft / 50) * 50} ft`;
@@ -542,14 +547,19 @@ function renderCard() {
 }
 
 function statusLine(p, route) {
+  if (!p.mover && !p.scheduled && p.onGround && p.fix && Date.now() - p.fix.t > GROUND_POSITION_STALE_MS) {
+    const seconds = Math.round((Date.now() - p.fix.t) / 1000);
+    return `No fresh ground position for ${seconds} seconds. The aircraft is held at its last confirmed location rather than being moved on an invented taxi route. It will update when a new position report arrives.`;
+  }
   if (p.scheduled && p.departing) {
     const rw = p.plan?.runway ? `runway ${p.plan.runway}` : "the runway";
     const t = p.board?.time && !p.nextUnknown ? new Date(p.board.time).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : null;
     const why = p.nextUnknown ? "Its next flight isn't on the board, so this is our guess at its turnaround." : `The airport's board has it leaving${t ? ` at ${t}` : ""}.`;
     return {
       pushback: `Pushing back from the gate (estimated). ${why}`,
-      taxi: `Taxiing out to ${rw} (estimated). ${why}`,
-      takeoff: `Taking off from ${rw} (estimated).`,
+      taxi: `Taxiing to ${rw} (estimated). ${why}`,
+      lineup: `Lined up on ${rw}, holding briefly before departure (estimated). ${why}`,
+      takeoff: `Take-off roll on ${rw} (estimated).`,
       climb: `Climbing away (estimated). We wave it off at 5,000 ft.`,
     }[p.mover?.phase] || why;
   }
