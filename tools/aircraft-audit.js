@@ -125,7 +125,7 @@ for (const marker of ["airfoilPanelGeometry","function buildFlightControls","fan
 for (const marker of ["gearExtension","highLift","spoilerTarget","reverserOn","this.fanRotors","this.pushbackTug","lodLevel","takeoffPhase","pushing","userData.wheels"]) {
   assert.ok(planesSource.includes(marker), "Missing aircraft animation/LOD feature: " + marker);
 }
-for (const marker of ["lineupDuration = 3.2","lineupElapsed","lineupComplete","return \"lineup\"","takeoffRoll: true"]) {
+for (const marker of ["lineupDuration = 3.2","lineupElapsed","lineupComplete","lineupS !== Infinity && !this.lineupComplete","takeoffRoll: true","v: 4, lineup: true"]) {
   assert.ok(groundSource.includes(marker), "Missing explicit departure line-up/take-off stage: " + marker);
 }
 assert.ok(appSource.includes("lining up · est."), "Departure label should distinguish runway line-up");
