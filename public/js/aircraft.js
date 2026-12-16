@@ -997,14 +997,16 @@ function bodyStrip(f, x0, x1, a0, a1, side, lift) {
 // --------------------------------------------------------------------------
 function buildHeli(liv, spec) {
   const L = spec.L, bodyL = spec.bodyL, bodyW = spec.bodyW, bodyH = spec.bodyH;
-  const boomL = spec.boomL, rotorD = spec.rotorD, rotorBlades = spec.rotorBlades;
+  const rotorD = spec.rotorD, rotorBlades = spec.rotorBlades;
   const body = new THREE.SphereGeometry(1, 20, 14);
   body.scale(bodyL / 2, bodyH / 2, bodyW / 2);
   body.translate(spec.bodyX || 0, bodyH * 0.58, 0);
+  const boomStart = -bodyL * 0.42;
+  const tailX = -L / 2 + 0.55;
+  const boomL = Math.max(spec.boomL || 0, boomStart - tailX);
   const boom = new THREE.CylinderGeometry(spec.boomTip || 0.12, spec.boomRoot || 0.28, boomL, 12);
   boom.rotateZ(Math.PI / 2);
-  boom.translate(-bodyL * 0.42 - boomL * 0.42, bodyH * 0.66, 0);
-  const tailX = -bodyL * 0.42 - boomL * 0.88;
+  boom.translate((boomStart + tailX) / 2, bodyH * 0.66, 0);
   const fin = slab(new THREE.Vector3(tailX - 0.25, bodyH * 0.66, 0), new THREE.Vector3(tailX - 0.1, bodyH * 1.35, 0), new THREE.Vector3(tailX + 0.75, bodyH * 1.35, 0), new THREE.Vector3(tailX + 0.7, bodyH * 0.66, 0), 0.16, 0.12);
   const mastY = bodyH * 1.38;
   const mast = new THREE.CylinderGeometry(0.16, 0.22, 0.75, 10);
@@ -1030,6 +1032,7 @@ function buildHeli(liv, spec) {
   const rotor = mergeGeometries(rotorParts);
   rotor.translate(spec.bodyX || 0, mastY + 0.22, 0);
   const tailRotor = new THREE.CylinderGeometry(spec.tailRotorR || 0.07, spec.tailRotorR || 0.07, spec.tailRotorD || 1.45, 10);
+  tailRotor.rotateZ(Math.PI / 2);
   tailRotor.translate(tailX - 0.12, bodyH * 0.8, spec.tailRotorOffset || 0.32);
   return { geo: g2, rotor, tailRotor, L, span: rotorD, top: mastY + 0.5 };
 }
@@ -1134,7 +1137,7 @@ export function buildAircraft(ac, airline) {
     const tr = new THREE.Mesh(t.tailRotor, rotorMat);
     group.add(tr);
     group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    return { group, rotor, gear: null, props: [], L: t.L, span: t.span, top: t.top, heli: true };
+    return { group, rotor, tailRotor: tr, gear: null, props: [], L: t.L, span: t.span, top: t.top, heli: true };
   }
   group.add(new THREE.Mesh(t.body, bodyMat));
   const finMat = material("fin" + lk, () => new THREE.MeshLambertMaterial({ map: drawFin(liv) }));

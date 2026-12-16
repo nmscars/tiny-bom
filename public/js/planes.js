@@ -91,6 +91,7 @@ class Plane {
     const m = buildAircraft(ac, al);
     this.model.add(m.group);
     this.rotor = m.rotor;
+    this.tailRotor = m.tailRotor || null;
     this.gear = m.gear;
     this.props = m.props;
     this.heli = m.heli;
@@ -227,6 +228,7 @@ class Plane {
     if (this.gear) this.gear.visible = this.onGround || this.pos.y < 700;
 
     if (this.rotor) this.rotor.rotation.y += dt * 25;
+    if (this.tailRotor) this.tailRotor.rotation.x += dt * 35;
     if (this.props) for (const d of this.props) d.rotation.x += dt * 30;
 
     // trail

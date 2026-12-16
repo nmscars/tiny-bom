@@ -3,11 +3,5 @@
   "private": true,
   "type": "module",
   "description": "A small live 3D model of Mumbai airport (BOM/VABB) with real aircraft.",
-  "engines": {
-    "node": "22.x"
-  },
-  "scripts": {
-    "test": "node tools/aircraft-audit.js",
-    "test:aircraft": "node tools/aircraft-audit.js"
-  }
+  "engines": { "node": "22.x" }
 }

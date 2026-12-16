@@ -77,12 +77,3 @@ The Indian-carrier tail treatments in this phase were refined against published 
 - Air India Express: [official Tales of India description](https://www.airindiaexpress.com/en/book-flights/) explains that aircraft tails use different Indian art-form inspirations, including Bandhani, Kalamkari, Warli and Patola.
 
 The canvas treatments are deliberately simplified, geometry-friendly interpretations, not exact vector reproductions of airline marks. Air India Express' registration-based motif selection is illustrative only and does not identify the actual artwork assigned to a specific tail.
-
-
-## Phases 8–12 implementation
-
-- Phase 8: preserve ICAO-specific geometry cache identities and expand type audit coverage. Dimensions remain approximate visual references and require reference-image verification.
-- Phase 9: replace the single generic helicopter profile with per-type dimensions for Bell 206/407/412/429, AS50/AS65, H160, AW139, Sikorsky S-76/S-92, Robinson R44/R66 and HAL Dhruv/ALH. Rotor diameter, blade count, fuselage proportions and tail-boom proportions vary by model.
-- Phase 10: carry forward the existing airline palette and tail treatments. Exact logos and registration-specific special liveries remain outside this procedural pass.
-- Phase 11: add a Node source-integrity audit and broaden the hangar set. This does not replace browser screenshot comparison or geometry-level tests.
-- Phase 12: registration materials and canvas textures are per-aircraft owned resources and are disposed when an aircraft is rebuilt or removed. Mobile rendering uses a lower pixel-ratio and shadow-map budget, and hidden tabs skip scene updates and rendering.
