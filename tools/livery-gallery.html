@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Tiny BOM international livery hangar</title>
+<style>html,body{margin:0;height:100%;background:#ece8df;overflow:hidden}</style>
+<script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js", "three/addons/": "/vendor/three/addons/" } }</script>
+</head><body>
+<script type="module">
+import * as THREE from "three";
+import { buildAircraft } from "/js/aircraft.js";
+import { airlineFor } from "/js/info.js";
+const q = new URLSearchParams(location.search);
+const list = (q.get("list") || "A20N:ANA1,B788:JAL1,B789:KAL1,A359:CPA1,B77W:BAW1,A388:UAE1,B77W:QTR1,A359:SIA1,B789:QFA1,B789:DLH1,A359:AFR1,B789:KLM1,B77W:THY1,B789:UAL1,B738:DAL1,B738:SWA1,B738:RYR1,B738:EZY1,B738:JBU1,A320:EIN1,A321:TAP1,A321:WZZ1,B738:ICE1,A320:AEE1,B738:CFG1,B738:NKS1,B738:ASA1,A320:GLO1,A320:AZU1,B788:AVA1,B789:AMX1,B789:EVA1,A359:CAL1").split(",");
+const r = new THREE.WebGLRenderer({ antialias: true });
+r.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true;
+document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xece8df);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xc9c2b2, 1.7), new THREE.AmbientLight(0xffffff, 0.55));
+const sun = new THREE.DirectionalLight(0xfff4e6, 1.9); sun.position.set(-150, 260, 180); sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -300, right: 300, top: 300, bottom: -300, far: 1000 }); sun.shadow.mapSize.set(4096, 4096);
+scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.MeshLambertMaterial({ color: 0xd8d3c6 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const cols = +(q.get("cols") || 6), gap = +(q.get("gap") || 95);
+list.forEach((item, i) => {
+  const [t, cs, reg] = item.split(":");
+  const ac = { t, flight: cs || "", r: reg || "VT-ABC", category: t.startsWith("B4") && t.length === 4 && !/B4[0-9]{2}/.test(t) ? "A7" : "A3" };
+  if (t === "B412") ac.category = "A7";
+  const m = buildAircraft(ac, airlineFor(ac.flight));
+  m.group.rotation.y = +(q.get("rot") || 0.5);
+  m.group.position.set((i % cols - (cols - 1) / 2) * gap, 0, Math.floor(i / cols) * gap * 0.9 - 80);
+  scene.add(m.group);
+});
+const cam = new THREE.PerspectiveCamera(+(q.get("fov") || 30), innerWidth / innerHeight, 1, 5000);
+const p = (q.get("cam") || "0,330,420").split(",").map(Number); cam.position.set(...p);
+const tg = (q.get("look") || "0,0,0").split(",").map(Number); cam.lookAt(...tg);
+r.render(scene, cam); document.body.dataset.ready = 1;
+</script></body></html>
