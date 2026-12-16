@@ -21,10 +21,22 @@ for (const signature of ["ana","jal","lufthansa","cathay","qantas","qatar","emir
   assert.ok(source.includes('signature: "' + signature + '"'), "Missing signature tail artwork: " + signature);
 }
 
-const doorRenderer = source.match(/function doorTexture\\(spec\\) \\{([\\s\\S]*?)\\n\\}/);
-assert.ok(doorRenderer, "Door outline renderer is missing");
-assert.equal((doorRenderer[1].match(/roundRect\\(/g) || []).length, 1, "Door renderer must contain only one perimeter outline");
-assert.ok(!/fill\\(|fillRect\\(|strokeRect\\(/.test(doorRenderer[1]), "Door renderer must not fill or add inset marks");
+const doorStart = source.indexOf("function doorTexture(spec) {");
+const doorEnd = source.indexOf("\n}\n// A curved strip", doorStart);
+assert.ok(doorStart >= 0 && doorEnd > doorStart, "Door outline renderer is missing");
+const doorRenderer = source.slice(doorStart, doorEnd);
+assert.equal((doorRenderer.match(/roundRect\(/g) || []).length, 1, "Door renderer must contain only one perimeter outline");
+assert.ok(!doorRenderer.includes("g.fill(") && !doorRenderer.includes("g.fillRect(") && !doorRenderer.includes("g.strokeRect("), "Door renderer must not fill or add inset marks");
+
+for (const code of ["ANZ","RAM","RWD","SFR","BEL","EWG","VLG","TRA","EXS","PGT","BTI","ASL","AEA","CMP","ARG","LAN","LAM","TUI"]) {
+  assert.ok(source.includes("\n  " + code + ": {"), "Missing added airline livery: " + code);
+  assert.ok(airlineSource.includes("\n  " + code + ": {"), "Missing added airline lookup: " + code);
+}
+assert.ok(source.includes("fanShape.bezierCurveTo"), "Turbofan blades should be curved");
+assert.ok(source.includes("exhaustLip"), "Turbofan exhaust should have a defined nozzle lip");
+assert.ok(source.includes("r * 1.35, track"), "Main gear should include a diagonal brace");
+assert.ok(source.includes("beaconPoints") && source.includes("landingLightPoints"), "Aircraft should define beacon and landing light locations");
+assert.ok(source.includes("closeDetailMeshes"), "Aircraft should expose close-range detail meshes for LOD");
 
 const helicopterBlock = source.match(/const HELI_SPECS = \{([\s\S]*?)\n\};/);
 assert.ok(helicopterBlock, "Helicopter specification table is missing");

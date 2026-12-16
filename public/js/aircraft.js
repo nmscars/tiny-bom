@@ -220,6 +220,24 @@ export const LIVERIES = {
   AMX: { top: W, belly: W, cheat: [{ c: "#0b2751", y0: -0.24, y1: -0.17, t0: 0.18, t1: 0.96 }], fin: { style: "bands", c: ["#0b2751", "#ffffff", "#b9bdc2"], mark: "AMX", markColor: "#ffffff" }, engine: "#0b2751", winglet: "#0b2751", name: "AEROMEXICO", nameColor: "#0b2751", font: "700" },
   EVA: { top: W, belly: W, cheat: [{ c: "#0b6b50", y0: -0.24, y1: -0.17, t0: 0.18, t1: 0.96 }], fin: { style: "bands", c: ["#007b50", "#ffffff", "#007b50"], mark: "EVA", markColor: "#ffffff" }, engine: "#007b50", winglet: "#007b50", name: "EVA AIR", nameColor: "#007b50", font: "700" },
   CAL: { top: W, belly: W, cheat: [{ c: "#b21e23", y0: -0.25, y1: -0.17, t0: 0.18, t1: 0.96 }], fin: { style: "bands", c: ["#b21e23", "#ffffff", "#0b4d8c"], mark: "CAL", markColor: "#ffffff" }, engine: W, winglet: "#b21e23", name: "CHINA AIRLINES", nameColor: "#b21e23", font: "700" },
+  ANZ: { top: W, belly: "#25282c", bellyLine: -0.56, cheat: [{ c: "#22272d", y0: -0.24, y1: -0.17 }], fin: { style: "solid", signature: "airnewzealand", c: ["#101214", "#e7e8e8"], mark: "ANZ", markColor: "#ffffff" }, engine: "#e5e7e8", winglet: "#101214", name: "AIR NEW ZEALAND", nameColor: "#24282d", font: "700" },
+  RAM: { top: W, belly: "#c8102e", bellyLine: -0.5, cheat: [{ c: "#0b6b3a", y0: -0.26, y1: -0.2 }], fin: { style: "solid", signature: "royalmaroc", c: ["#c8102e", "#0b6b3a"], mark: "RAM", markColor: "#ffffff" }, engine: W, winglet: "#0b6b3a", name: "ROYAL AIR MAROC", nameColor: "#c8102e", font: "700" },
+  RWD: { top: W, belly: "#0c3975", bellyLine: -0.5, cheat: [{ c: "#e6b52d", y0: -0.25, y1: -0.19 }, { c: "#178b58", y0: -0.32, y1: -0.27 }], fin: { style: "bands", c: ["#0c3975", "#f1c232", "#178b58"] }, engine: "#0c3975", winglet: "#178b58", name: "RWANDAIR", nameColor: "#0c3975", font: "700" },
+  SFR: { top: W, belly: "#0b2c4d", bellyLine: -0.54, cheat: [{ c: "#d7e1e7", y0: -0.25, y1: -0.18 }], fin: { style: "diag", c: ["#0b2c4d", "#d7e1e7", "#0b2c4d"] }, engine: W, winglet: "#0b2c4d", name: "flySafair", nameColor: "#0b2c4d", font: "700" },
+  BEL: { top: W, belly: "#162c55", bellyLine: -0.53, cheat: [{ c: "#e36c35", y0: -0.25, y1: -0.19 }], fin: { style: "solid", signature: "brussels", c: ["#142c57", "#e86d35"], mark: "BEL", markColor: "#ffffff" }, engine: W, winglet: "#e36c35", name: "brussels airlines", nameColor: "#142c57", font: "700" },
+  EWG: { top: W, belly: "#4b1c45", bellyLine: -0.54, fin: { style: "diag", c: ["#4b1c45", "#ba1e75", "#ffffff"] }, engine: "#4b1c45", winglet: "#ba1e75", name: "eurowings", nameColor: "#4b1c45", font: "700" },
+  VLG: { top: W, belly: "#f1c900", bellyLine: -0.48, cheat: [{ c: "#db1839", y0: -0.22, y1: -0.17 }], fin: { style: "solid", signature: "vueling", c: ["#ffd400", "#df1936", "#151515", "#ffffff"], mark: "VLG", markColor: "#151515" }, engine: "#ffd400", winglet: "#df1936", name: "vueling", nameColor: "#151515", font: "700" },
+  TRA: { top: W, belly: "#0795c5", bellyLine: -0.54, cheat: [{ c: "#f6d21c", y0: -0.25, y1: -0.18 }], fin: { style: "bands", c: ["#0795c5", "#ffffff", "#0795c5"] }, engine: "#0795c5", winglet: "#f6d21c", name: "transavia", nameColor: "#0795c5", font: "700" },
+  EXS: { top: W, belly: W, cheat: [{ c: "#c8102e", y0: -0.24, y1: -0.17 }], fin: { style: "diag", c: ["#c8102e", "#f5c242", "#ffffff"] }, engine: "#c8102e", winglet: "#f5c242", name: "jet2.com", nameColor: "#c8102e", font: "700" },
+  PGT: { top: W, belly: W, fin: { style: "diag", c: ["#f28c28", "#f7cb36", "#ffffff"] }, engine: "#f28c28", winglet: "#f28c28", name: "PEGASUS", nameColor: "#e36d20", font: "700" },
+  BTI: { top: W, belly: "#f4f6f4", bellyLine: -0.55, cheat: [{ c: "#7cbd42", y0: -0.24, y1: -0.17 }], fin: { style: "solid", signature: "airbaltic", c: ["#7cbd42", "#f7f8f5"], mark: "BTI", markColor: "#ffffff" }, engine: "#7cbd42", winglet: "#7cbd42", name: "airBaltic", nameColor: "#6aa735", font: "700" },
+  ASL: { top: W, belly: W, cheat: [{ c: "#c8102e", y0: -0.23, y1: -0.17 }, { c: "#0c3f84", y0: -0.31, y1: -0.25 }], fin: { style: "tricolor", c: ["#ffffff", "#c8102e", "#0c3f84"] }, engine: W, winglet: "#0c3f84", name: "AIR SERBIA", nameColor: "#0c3f84", font: "700" },
+  AEA: { top: W, belly: "#0d2853", bellyLine: -0.55, cheat: [{ c: "#00a2c8", y0: -0.25, y1: -0.18 }], fin: { style: "wave", c: ["#0d2853", "#00a2c8", "#ffffff"] }, engine: "#0d2853", winglet: "#00a2c8", name: "Air Europa", nameColor: "#0d2853", font: "700" },
+  CMP: { top: W, belly: W, cheat: [{ c: "#0b3c82", y0: -0.25, y1: -0.17 }], fin: { style: "checker", c: ["#0b3c82", "#ffffff", "#c8102e", "#7cc2e8"] }, engine: W, winglet: "#0b3c82", name: "COPA AIRLINES", nameColor: "#0b3c82", font: "700" },
+  ARG: { top: W, belly: "#dce5ee", bellyLine: -0.55, cheat: [{ c: "#64a9d6", y0: -0.25, y1: -0.18 }, { c: "#64a9d6", y0: -0.34, y1: -0.29 }], fin: { style: "bands", c: ["#64a9d6", "#ffffff", "#64a9d6"] }, engine: W, winglet: "#64a9d6", name: "AEROLINEAS ARGENTINAS", nameColor: "#397db2", font: "700" },
+  LAN: { top: W, belly: "#e6e8eb", bellyLine: -0.54, cheat: [{ c: "#321f5d", y0: -0.24, y1: -0.17 }, { c: "#0082a8", y0: -0.32, y1: -0.26 }], fin: { style: "diag", c: ["#321f5d", "#0082a8", "#ffffff"] }, engine: "#321f5d", winglet: "#0082a8", name: "LATAM", nameColor: "#321f5d", font: "700" },
+  LAM: { top: W, belly: W, cheat: [{ c: "#d4202a", y0: -0.24, y1: -0.18 }, { c: "#0b7a45", y0: -0.31, y1: -0.25 }], fin: { style: "bands", c: ["#d4202a", "#0b7a45", "#ffffff"] }, engine: W, winglet: "#0b7a45", name: "LAM MOZAMBIQUE", nameColor: "#0b7a45", font: "700" },
+  TUI: { top: W, belly: W, fin: { style: "solid", c: ["#c8102e"] }, engine: W, winglet: "#c8102e", name: "TUI", nameColor: "#c8102e", font: "800" },
 };
 
 function defaultLivery(airline) {
@@ -1059,6 +1077,40 @@ function drawSignatureFin(g, style, c, S) {
     case 'korean': {
       g.fillStyle='#fafaf8'; g.fillRect(0,0,S,S); g.fillStyle=color(1,'#173b74'); g.beginPath(); g.arc(S*.5,S*.45,S*.25,Math.PI*.5,Math.PI*1.5); g.fill(); g.fillStyle=color(2,'#e04c55'); g.beginPath(); g.arc(S*.5,S*.45,S*.25,-Math.PI*.5,Math.PI*.5); g.fill(); g.fillStyle=color(2,'#e04c55'); g.beginPath(); g.arc(S*.5,S*.325,S*.125,0,Math.PI*2); g.fill(); g.fillStyle=color(1,'#173b74'); g.beginPath(); g.arc(S*.5,S*.575,S*.125,0,Math.PI*2); g.fill(); break;
     }
+    case 'airnewzealand': {
+      g.fillStyle = '#111315'; g.fillRect(0,0,S,S);
+      g.strokeStyle = color(1,'#e7e8e8'); g.lineCap='round'; g.lineWidth=S*.055;
+      g.beginPath(); g.arc(S*.48,S*.55,S*.32,Math.PI*.1,Math.PI*1.82); g.stroke();
+      g.lineWidth=S*.035; g.beginPath(); g.moveTo(S*.22,S*.78); g.bezierCurveTo(S*.35,S*.42,S*.72,S*.5,S*.72,S*.2); g.stroke();
+      g.beginPath(); g.moveTo(S*.3,S*.85); g.bezierCurveTo(S*.46,S*.58,S*.66,S*.61,S*.82,S*.38); g.stroke();
+      break;
+    }
+    case 'royalmaroc': {
+      g.fillStyle = color(0,'#c8102e'); g.fillRect(0,0,S,S);
+      g.strokeStyle = color(1,'#0b6b3a'); g.lineWidth=S*.055;
+      const cx=S*.5,cy=S*.47,r=S*.29;
+      g.beginPath();
+      for(let k=0;k<10;k++){const ang=-Math.PI/2+k*Math.PI/5;const rr=k%2?r*.42:r;const x=cx+Math.cos(ang)*rr;const y=cy+Math.sin(ang)*rr;if(k===0)g.moveTo(x,y);else g.lineTo(x,y);}
+      g.closePath();g.stroke();break;
+    }
+    case 'brussels': {
+      g.fillStyle = color(0,'#142c57'); g.fillRect(0,0,S,S);
+      const dots=[[.28,.22],[.48,.18],[.68,.25],[.22,.42],[.43,.4],[.65,.44],[.3,.63],[.53,.65],[.76,.62]];
+      dots.forEach((p,k)=>{g.fillStyle=k%2?color(1,'#e86d35'):'#ffffff';g.beginPath();g.arc(S*p[0],S*p[1],S*(.025+(k%3)*.008),0,Math.PI*2);g.fill();});
+      break;
+    }
+    case 'vueling': {
+      g.fillStyle = color(0,'#ffd400'); g.fillRect(0,0,S,S);
+      const cols=[color(1,'#df1936'),color(2,'#151515'),color(3,'#ffffff')];
+      for(let y=-20;y<S+20;y+=30)for(let x=-20;x<S+20;x+=30){g.fillStyle=cols[Math.floor((x/30+y/30+90)%cols.length)];g.save();g.translate(x,y);g.rotate(Math.PI/4);g.fillRect(-5,-5,10,10);g.restore();}
+      break;
+    }
+    case 'airbaltic': {
+      g.fillStyle = color(0,'#7cbd42'); g.fillRect(0,0,S,S);
+      g.strokeStyle=color(1,'#f7f8f5');g.lineWidth=S*.055;g.lineCap='round';
+      for(let k=0;k<5;k++){g.beginPath();g.moveTo(S*(.28+k*.08),S*.9);g.quadraticCurveTo(S*(.2+k*.11),S*.5,S*(.58+k*.045),S*.1);g.stroke();}
+      break;
+    }
     case 'united': {
       g.fillStyle=color(0,'#0b2f62'); g.fillRect(0,0,S,S); g.strokeStyle=color(1,'#59a2d8'); g.lineWidth=S*.018; for(let k=-2;k<=2;k++){const x=S*(.5+k*.12);g.beginPath();g.moveTo(x,S*.16);g.bezierCurveTo(x-S*.06,S*.42,x-S*.06,S*.65,x,S*.84);g.stroke();} for(let k=0;k<5;k++){const y=S*(.22+k*.13);g.beginPath();g.ellipse(S*.5,y,S*.33,S*.08,0,0,Math.PI*2);g.stroke();} break;
     }
@@ -1085,6 +1137,11 @@ function drawFinBrandMark(g, mark, color, S) {
   if (!mark) return; g.save(); g.fillStyle=color; g.strokeStyle=color; g.textAlign='center'; g.textBaseline='middle';
   const label=(value,y,size)=>{g.font='800 '+size+'px Arial';g.fillText(value,S*.5,y,S*.88);};
   switch(mark){
+    case 'ANZ': label('AIR NEW ZEALAND',S*.84,28); break;
+    case 'RAM': label('ROYAL AIR MAROC',S*.84,28); break;
+    case 'BEL': label('brussels airlines',S*.84,34); break;
+    case 'VLG': label('vueling',S*.84,50); break;
+    case 'BTI': label('airBaltic',S*.84,48); break;
     case 'ANA': label('ANA',S*.76,105); break;
     case 'JAL': label('JAL',S*.84,48); break;
     case 'DLH': label('Lufthansa',S*.84,36); break;
@@ -1148,24 +1205,32 @@ function registrationTexture(reg, mirror) {
 }
 
 function windowTexture() {
-  // Eight individually framed cabin windows per texture tile. The texture is
-  // repeated at a type-specific pitch, so narrowbodies, regional jets and
-  // business aircraft no longer inherit one generic window count.
+  // Eight high-contrast rounded cabin windows per repeat tile. The larger
+  // source texture stays crisp when the model is close to the camera.
   const cv = document.createElement("canvas");
-  cv.width = 128; cv.height = 16;
+  cv.width = 256; cv.height = 32;
   const g = cv.getContext("2d");
-  g.clearRect(0, 0, 128, 16);
+  g.clearRect(0, 0, cv.width, cv.height);
   for (let i = 0; i < 8; i++) {
-    const x = i * 16 + 5;
-    g.fillStyle = "#18232d";
-    g.beginPath(); g.roundRect(x, 3, 6, 10, 2.8); g.fill();
-    g.fillStyle = "rgba(151,184,205,0.42)";
-    g.fillRect(x + 1, 4, 1, 6);
+    const x = i * 32 + 9;
+    g.fillStyle = "#101b25";
+    g.beginPath(); g.roundRect(x, 5, 14, 22, 5); g.fill();
+    g.strokeStyle = "rgba(7,20,30,0.95)";
+    g.lineWidth = 1.5;
+    g.stroke();
+    const glass = g.createLinearGradient(x + 2, 6, x + 12, 26);
+    glass.addColorStop(0, "rgba(174,207,225,0.72)");
+    glass.addColorStop(0.38, "rgba(71,111,139,0.5)");
+    glass.addColorStop(1, "rgba(13,34,50,0.88)");
+    g.fillStyle = glass;
+    g.beginPath(); g.roundRect(x + 1.8, 6.5, 10.4, 18.5, 3.4); g.fill();
+    g.fillStyle = "rgba(226,241,248,0.52)";
+    g.fillRect(x + 3, 8, 1.7, 8);
   }
   const t = new THREE.CanvasTexture(cv);
   t.wrapS = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   return t;
 }
 
@@ -1405,7 +1470,7 @@ export function buildAircraft(ac, airline) {
       const tex = winTex.clone();
       tex.needsUpdate = true;
       tex.repeat.set(s.len / (8 * (s.pitch || 0.96)), 1);
-      return new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+      return new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.06, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
     });
     const mesh = new THREE.Mesh(s.geo, m);
     group.add(mesh);
@@ -1457,12 +1522,18 @@ export function buildAircraft(ac, airline) {
       new THREE.MeshBasicMaterial({ color: 0x20ff78, transparent: true, opacity: 0.24, depthWrite: false, toneMapped: false }),
     ];
     t.wingTipLights.forEach((pt, i) => {
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), navMats[i]);
+      const lamp = new THREE.Mesh(lightGeometry, navMats[i]);
       lamp.position.set(pt.x, pt.y, pt.z);
-      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), glowMats[i]);
+      lamp.scale.setScalar(0.19);
+      lamp.castShadow = false;
+      const glow = new THREE.Mesh(lightGeometry, glowMats[i]);
       glow.position.copy(lamp.position);
-      const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), strobeMat);
+      glow.scale.setScalar(0.42);
+      glow.castShadow = false;
+      const strobe = new THREE.Mesh(lightGeometry, strobeMat);
       strobe.position.set(pt.x - 0.32, pt.y + 0.035, pt.z);
+      strobe.scale.setScalar(0.13);
+      strobe.castShadow = false;
       group.add(glow, lamp, strobe);
       strobeLights.push(strobe);
     });
