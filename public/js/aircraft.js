@@ -616,13 +616,40 @@ function engines(s, f, w, liv) {
     spinner.rotateZ(-Math.PI / 2);
     spinner.translate(intakeX + R * 0.34, y, z);
     parts.push(colorize(spinner, "#89939b"));
-    for (let i = 0; i < 8; i++) {
-      const blade = clean(new THREE.BoxGeometry(R * 0.07, R * 0.62, 0.035));
-      blade.rotateY(Math.PI / 2);
-      blade.rotateX((Math.PI * 2 * i) / 8);
-      blade.translate(intakeX + 0.035, y, z);
-      parts.push(colorize(blade, "#aeb6bd"));
+    // Curved, swept fan blades sit behind the intake lip instead of looking
+    // like eight rectangular bars pasted across a dark disk.
+    const fanShape = new THREE.Shape();
+    fanShape.moveTo(R * 0.12, R * 0.1);
+    fanShape.bezierCurveTo(R * 0.27, R * 0.14, R * 0.59, R * 0.48, R * 0.86, R * 0.38);
+    fanShape.lineTo(R * 0.78, R * 0.2);
+    fanShape.bezierCurveTo(R * 0.54, R * 0.31, R * 0.3, R * 0.035, R * 0.12, R * 0.1);
+    const fanBase = new THREE.ShapeGeometry(fanShape, 10);
+    fanBase.rotateY(Math.PI / 2);
+    const fanX = intakeX - Math.max(0.045, R * 0.075);
+    const bladeCount = R > 1.4 ? 16 : 12;
+    for (let i = 0; i < bladeCount; i++) {
+      const blade = fanBase.clone();
+      blade.rotateX((Math.PI * 2 * i) / bladeCount);
+      blade.translate(fanX, y, z);
+      parts.push(colorize(clean(blade), "#aeb8c0"));
     }
+    // The spinner is tucked into the intake so it does not protrude beyond
+    // the lip like a pointed nose cone.
+    const spinner = clean(new THREE.ConeGeometry(R * 0.29, R * 0.72, 20));
+    spinner.rotateZ(-Math.PI / 2);
+    spinner.translate(intakeX - R * 0.22, y, z);
+    parts.push(colorize(spinner, "#89939b"));
+    // Dark exhaust throat and a separate nozzle ring make the rear of the
+    // nacelle read as an opening rather than a capped cylinder.
+    const exhaustX = x - Ln - Ln * 0.15;
+    const exhaust = clean(new THREE.CircleGeometry(R * 0.52, 24));
+    exhaust.rotateY(Math.PI / 2);
+    exhaust.translate(exhaustX, y, z);
+    parts.push(colorize(exhaust, "#20252a"));
+    const exhaustLip = clean(new THREE.TorusGeometry(R * 0.58, Math.max(0.035, R * 0.045), 8, 24));
+    exhaustLip.rotateY(Math.PI / 2);
+    exhaustLip.translate(exhaustX - 0.012, y, z);
+    parts.push(colorize(exhaustLip, "#626b73"));
   };
   const props = [];
   const wingAt = (z) => {
@@ -683,56 +710,96 @@ function engines(s, f, w, liv) {
 
 function gearGeometry(s, f, w, bottom) {
   const parts = [];
+  const add = (g, color) => parts.push(colorize(clean(g), color));
+  const rod = (a, b, radius, color, radial = 8) => {
+    const from = new THREE.Vector3(a[0], a[1], a[2]);
+    const to = new THREE.Vector3(b[0], b[1], b[2]);
+    const delta = to.clone().sub(from);
+    const length = delta.length();
+    if (length < 0.02) return;
+    const g = new THREE.CylinderGeometry(radius * 0.82, radius, length, radial);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize()));
+    g.translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2);
+    add(g, color);
+  };
   const wheel = (x, z, r, wdt) => {
-    const g = new THREE.CylinderGeometry(r, r, wdt, 16);
-    g.rotateX(Math.PI / 2);
-    g.translate(x, r, z);
-    parts.push(colorize(clean(g), "#22262b"));
-    // Metallic hubs and brake faces make individual wheels readable on
-    // multi-axle main-gear bogies without adding separate scene objects.
+    const tire = new THREE.CylinderGeometry(r, r, wdt, 20, 1);
+    tire.rotateX(Math.PI / 2);
+    tire.translate(x, r, z);
+    add(tire, "#202328");
+    // Raised sidewall and bead details make the tyre read as rubber, not a
+    // featureless black cylinder.
     for (const side of [-1, 1]) {
-      const hub = new THREE.CylinderGeometry(r * 0.34, r * 0.34, Math.max(0.035, wdt * 0.16), 12);
+      const bead = new THREE.TorusGeometry(r * 0.78, Math.max(0.018, r * 0.045), 6, 18);
+      bead.translate(x, r, z + side * (wdt * 0.505));
+      add(bead, "#596168");
+      const hub = new THREE.CylinderGeometry(r * 0.35, r * 0.35, Math.max(0.035, wdt * 0.18), 14);
       hub.rotateX(Math.PI / 2);
-      hub.translate(x, r, z + side * (wdt * 0.46));
-      parts.push(colorize(clean(hub), "#9aa1a8"));
+      hub.translate(x, r, z + side * (wdt * 0.48));
+      add(hub, "#9aa2aa");
+      const cap = new THREE.CylinderGeometry(r * 0.13, r * 0.13, Math.max(0.04, wdt * 0.2), 12);
+      cap.rotateX(Math.PI / 2);
+      cap.translate(x, r, z + side * (wdt * 0.59));
+      add(cap, "#c2c8cd");
     }
   };
   const leg = (x, z, h) => {
-    const g = new THREE.CylinderGeometry(0.12 * (f.R / 2), 0.12 * (f.R / 2), h, 6);
+    const strutR = Math.max(0.055, f.R * 0.06);
+    const g = new THREE.CylinderGeometry(strutR * 0.86, strutR, h, 8);
     g.translate(x, h / 2, z);
-    parts.push(colorize(clean(g), "#9aa0a6"));
+    add(g, "#a5adb5");
+    const sleeve = new THREE.CylinderGeometry(strutR * 1.24, strutR * 1.24, h * 0.32, 8);
+    sleeve.translate(x, h * 0.72, z);
+    add(sleeve, "#d2d7da");
+    return h;
   };
+
   const r = Math.max(0.3, f.R * 0.28);
   const noseX = f.L / 2 - f.noseLen * 1.6;
-  leg(noseX, 0, bottom + f.R * 0.15);
-  // Twin nose wheels on a common axle.
+  const noseHeight = bottom + f.R * 0.58;
+  leg(noseX, 0, noseHeight);
+  rod([noseX + r * 0.62, noseHeight * 0.9, 0], [noseX, r, 0], r * 0.17, "#7e878e");
+  rod([noseX - r * 0.95, noseHeight * 0.72, 0], [noseX - r * 0.25, r * 1.35, 0], r * 0.075, "#b9c0c5");
   wheel(noseX, -r * 0.72, r * 0.75, r * 0.72);
   wheel(noseX, r * 0.72, r * 0.75, r * 0.72);
+
   const mainX = s.engPos === "rear" ? w.xLE - w.cr * 0.8 : w.xLE - w.cr * 0.75;
   const baseZ = s.wing === "high" ? f.R * 0.9 : Math.max(f.R * 1.1, s.span * 0.1);
   const units = s.gearUnits || [{ z: null, x: 0, axles: s.gearAxles || 1 }];
   if (s.centerGearAxles) {
     const x = mainX + (s.centerGearX || 0);
-    leg(x, 0, bottom + f.R * 0.4);
+    const h = bottom + f.R * 0.72;
+    leg(x, 0, h);
+    rod([x + r * 0.5, h * 0.9, 0], [x, r, 0], r * 0.17, "#7e878e");
+    const axleXs = [];
     for (let axle = 0; axle < s.centerGearAxles; axle++) {
       const xWheel = x + (axle - (s.centerGearAxles - 1) / 2) * r * 1.65;
+      axleXs.push(xWheel);
       wheel(xWheel, -r * 0.72, r, r * 0.72);
       wheel(xWheel, r * 0.72, r, r * 0.72);
     }
+    if (axleXs.length > 1) rod([axleXs[0], r * 1.05, 0], [axleXs[axleXs.length - 1], r * 1.05, 0], r * 0.075, "#737d85");
   }
   for (const side of [1, -1]) {
     for (const unit of units) {
       const x = mainX + (unit.x || 0);
       const z = unit.z == null ? baseZ : s.span * unit.z;
       const track = side * z;
-      leg(x, track, bottom + f.R * 0.4);
-      // Each axle has a pair of wheels across the aircraft. Additional axles
-      // are staggered fore/aft to produce the correct multi-wheel bogies.
+      const h = bottom + f.R * 0.72;
+      leg(x, track, h);
+      // Main oleo and side brace articulate between the wing/fuselage mount
+      // and the axle, instead of presenting as a single vertical post.
+      rod([x + r * 0.72, h * 0.92, track * 0.82], [x, r, track], r * 0.19, "#7c858d");
+      rod([x - r * 1.05, h * 0.78, track * 0.78], [x - r * 0.28, r * 1.35, track], r * 0.08, "#b7bec4");
+      const axleXs = [];
       for (let axle = 0; axle < (unit.axles || 1); axle++) {
         const xWheel = x + (axle - ((unit.axles || 1) - 1) / 2) * r * 1.65;
+        axleXs.push(xWheel);
         wheel(xWheel, track - side * r * 0.72, r, r * 0.72);
         wheel(xWheel, track + side * r * 0.72, r, r * 0.72);
+        rod([xWheel, r * 0.95, track - r * 0.75], [xWheel, r * 0.95, track + r * 0.75], r * 0.055, "#626b73");
       }
+      if (axleXs.length > 1) rod([axleXs[0], r * 1.05, track], [axleXs[axleXs.length - 1], r * 1.05, track], r * 0.08, "#737d85");
     }
   }
   return parts;
@@ -1207,6 +1274,7 @@ const cache = new Map();
 const matCache = new Map();
 const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.035 });
 const rotorMat = new THREE.MeshLambertMaterial({ color: 0x33373c });
+const lightGeometry = new THREE.SphereGeometry(1, 10, 8);
 let winTex = null;
 
 function liveryKey(liv) { return JSON.stringify(liv); }
@@ -1275,7 +1343,7 @@ function template(spec, liv, typeKey) {
     }
     const cockpit = cockpitGeometry(spec, f);
     cockpit.translate(0, lift, 0);
-    t = { body, fin: fin.geo, gear, strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), wingTipLights: [{ x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: -(spec.span / 2) - 0.08 }, { x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: (spec.span / 2) + 0.08 }], L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
+    t = { body, fin: fin.geo, gear, strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), wingTipLights: [{ x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: -(spec.span / 2) - 0.08 }, { x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: (spec.span / 2) + 0.08 }], beaconPoints: [{ x: -f.L * 0.12, y: lift + f.R * 0.94, z: 0 }, { x: -f.L * 0.12, y: lift - f.R * 0.94, z: 0 }], landingLightPoints: [{ x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: -(w.z0 + f.R * 0.6) }, { x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: (w.z0 + f.R * 0.6) }], L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
   }
   cache.set(key, t);
   return t;
@@ -1292,6 +1360,7 @@ export function buildAircraft(ac, airline) {
   const typeKey = spec.heli ? `HELI:${ac.t || ac.category || "unknown"}` : (TYPE_SPECS[ac.t] ? ac.t : "cat" + (ac.category || "A3"));
   const t = template(spec, liv, typeKey);
   const group = new THREE.Group();
+  const closeDetailMeshes = [];
   const lk = liveryKey(liv);
   if (t.heli) {
     group.add(new THREE.Mesh(t.body, bodyMat));
@@ -1318,11 +1387,17 @@ export function buildAircraft(ac, airline) {
   }
   if (t.cockpit) {
     const glass = material("cockpitGlass", () => new THREE.MeshPhongMaterial({ color: 0x26313b, specular: 0x7f93a6, shininess: 70, polygonOffset: true, polygonOffsetFactor: -3 }));
-    group.add(new THREE.Mesh(t.cockpit, glass));
+    const cockpitMesh = new THREE.Mesh(t.cockpit, glass);
+    group.add(cockpitMesh);
+    closeDetailMeshes.push(cockpitMesh);
   }
   if (t.doorStrips?.length) {
     const doorMat = material(`doors${lk}`, () => new THREE.MeshBasicMaterial({ map: doorTexture(spec), transparent: true, alphaTest: 0.08, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3 }));
-    for (const d of t.doorStrips) group.add(new THREE.Mesh(d.geo, doorMat));
+    for (const d of t.doorStrips) {
+      const mesh = new THREE.Mesh(d.geo, doorMat);
+      group.add(mesh);
+      closeDetailMeshes.push(mesh);
+    }
   }
   if (!winTex) winTex = windowTexture();
   for (const s of t.winStrips) {
@@ -1332,11 +1407,45 @@ export function buildAircraft(ac, airline) {
       tex.repeat.set(s.len / (8 * (s.pitch || 0.96)), 1);
       return new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     });
-    group.add(new THREE.Mesh(s.geo, m));
+    const mesh = new THREE.Mesh(s.geo, m);
+    group.add(mesh);
+    closeDetailMeshes.push(mesh);
   }
   const gear = new THREE.Mesh(t.gear, bodyMat);
   group.add(gear);
   const strobeLights = [];
+  const beaconLights = [];
+  const landingLights = [];
+  if (t.beaconPoints?.length) {
+    const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff2638, toneMapped: false });
+    const beaconGlowMat = new THREE.MeshBasicMaterial({ color: 0xff2638, transparent: true, opacity: 0.2, depthWrite: false, toneMapped: false });
+    for (const pt of t.beaconPoints) {
+      const lamp = new THREE.Mesh(lightGeometry, beaconMat);
+      lamp.position.set(pt.x, pt.y, pt.z);
+      lamp.scale.setScalar(0.2);
+      const glow = new THREE.Mesh(lightGeometry, beaconGlowMat);
+      glow.position.copy(lamp.position);
+      glow.scale.setScalar(0.46);
+      group.add(glow, lamp);
+      beaconLights.push(lamp, glow);
+    }
+    (group.userData.ownedResources ||= []).push(beaconMat, beaconGlowMat);
+  }
+  if (t.landingLightPoints?.length) {
+    const landingMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+    const landingGlowMat = new THREE.MeshBasicMaterial({ color: 0xfff2c4, transparent: true, opacity: 0.28, depthWrite: false, toneMapped: false });
+    for (const pt of t.landingLightPoints) {
+      const lamp = new THREE.Mesh(lightGeometry, landingMat);
+      lamp.position.set(pt.x, pt.y, pt.z);
+      lamp.scale.setScalar(0.22);
+      const glow = new THREE.Mesh(lightGeometry, landingGlowMat);
+      glow.position.copy(lamp.position);
+      glow.scale.setScalar(0.48);
+      group.add(glow, lamp);
+      landingLights.push(lamp, glow);
+    }
+    (group.userData.ownedResources ||= []).push(landingMat, landingGlowMat);
+  }
   if (t.wingTipLights?.length) {
     const navMats = [
       new THREE.MeshBasicMaterial({ color: 0xff2638, toneMapped: false }),
@@ -1384,5 +1493,5 @@ export function buildAircraft(ac, airline) {
     return rotor;
   });
   group.traverse((o) => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
-  return { group, rotor: null, gear, props, strobeLights, L: t.L, span: t.span, top: t.top, heli: false };
+  return { group, rotor: null, gear, props, strobeLights, beaconLights, landingLights, closeDetailMeshes, L: t.L, span: t.span, top: t.top, heli: false };
 }
