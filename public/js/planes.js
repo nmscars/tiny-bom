@@ -209,7 +209,7 @@ class Plane {
       this.mover.position(this.pos);
       this.trackDeg = this.mover.track();
       const ph = this.mover.phase;
-      this.onGround = ph !== "approach" && ph !== "climb";
+      this.onGround = !["approach", "holding", "climb"].includes(ph);
       this.targetPitch = this.estimatedAttitude(ph);
       if (ph === "parked" && !this.parkedAt) this.parkedAt = now;
     } else {
@@ -417,6 +417,8 @@ export class Fleet {
     const ft = typeof ac.alt_baro === "number" ? ac.alt_baro : typeof ac.alt_geom === "number" ? ac.alt_geom : 0;
     const km = Math.hypot(p.pos.x, p.pos.z) / 1000;
     const arrival = this.isArrival ? this.isArrival(p) : false;
+    p.boardArrival = !!(arrival && p.boardFlight?.dir === "arr");
+    p.boardRunway = p.boardArrival ? p.boardFlight?.runway || null : null;
     const rate = ac.baro_rate ?? ac.geom_rate ?? 0;
     let plan = null;
     p.intl = this.isIntl ? this.isIntl(p) : false; // picks the terminal
