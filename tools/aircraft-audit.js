@@ -1,0 +1,11 @@
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+const source = readFileSync(new URL("../public/js/aircraft.js", import.meta.url), "utf8");
+const codes = ["A319","A320","A21N","B738","B739","B38M","B788","B789","B77W","A359","A388","AT76","DH8D","E190","E295","BCS1","B206","B407","B412","B429","AS65","AS50","H160","A139","S76","S92","R44","ALH","DHRU"];
+for (const code of codes) assert.ok(source.includes(code + ":"), "Missing aircraft specification " + code);
+assert.ok(source.includes("const HELI_SPECS = {"), "Helicopter specifications are missing");
+assert.ok(source.includes("function buildHeli(liv, spec)"), "Helicopter builder is not spec-driven");
+assert.ok(source.includes('HELI:${ac.t || ac.category || "unknown"}'), "Helicopter cache key must include type");
+assert.ok(source.includes("ownedResources"), "Per-aircraft resources need explicit ownership");
+assert.ok(source.includes("function wingGeometry(s, f, liv)"), "Wing geometry builder missing");
+console.log("Aircraft source audit passed for " + codes.length + " required aircraft types.");
