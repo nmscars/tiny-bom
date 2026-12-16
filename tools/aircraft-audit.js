@@ -130,6 +130,9 @@ for (const marker of ["gearExtension","highLift","spoilerTarget","reverserOn","t
 for (const marker of ["function makeServiceVehicle","function addTerminalWindows","serviceFleet","nightLights","info.setNight","return { group, info, tick }"]) {
   assert.ok(sceneSource.includes(marker), "Missing airport scene feature: " + marker);
 }
+assert.ok(appSource.includes("GROUND_POSITION_STALE_MS = 12000"), "Ground position staleness threshold is missing");
+assert.ok(appSource.includes('return "last seen · stale"'), "Stale live ground tracks must not be labelled as actively taxiing");
+assert.ok(appSource.includes("last confirmed location"), "Aircraft detail should explain when a live ground position is stale");
 for (const marker of ["setNightMode","airportTick","apron:","approach:","spotting:","tower:"]) {
   assert.ok(appSource.includes(marker), "Missing environment/camera control: " + marker);
 }
