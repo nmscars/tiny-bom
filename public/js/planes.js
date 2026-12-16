@@ -1,3 +1,4 @@
+import { createTurnaround, advanceTurnaround, turnaroundSnapshot } from "./turnaround.js";
 import { resolveTaxiwayReservations, taxiwayEdgeKey, taxiwayNodeKey } from "./taxiway-control.js";
 import { rankGateCandidates } from "./gate-allocation.js";
 // Little aircraft models and the bookkeeping that moves them smoothly
@@ -218,6 +219,15 @@ class Plane {
       const p = this.extrapolate(now);
       this.offset.multiplyScalar(Math.exp(-dt * 1.6));
       this.pos.copy(p).add(this.offset);
+    }
+    const parkedAtStand = !!(this.onGround && this.mover?.done && this.plan?.gate && !this.departing);
+    if (parkedAtStand) {
+      if (!this.turnaroundState) this.turnaroundState = createTurnaround(this.hex, now, { span: this.span });
+      advanceTurnaround(this.turnaroundState, dt * (window.__timeScale || 1), { parked: true, departing: false });
+      this.turnaround = turnaroundSnapshot(this.turnaroundState);
+    } else if (this.departing && this.turnaroundState) {
+      this.turnaroundState.completed = true;
+      this.turnaround = { id: "departing", label: "Departing", service: null, progress: 1, ready: false };
     }
     this.group.position.copy(this.pos);
 
