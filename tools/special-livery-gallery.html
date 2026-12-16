@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tiny BOM · Heritage and special liveries</title>
+<style>
+  *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#e8e5dc;color:#20242a;font:13px Inter,system-ui,sans-serif}
+  canvas{display:block}#legend{position:fixed;left:16px;top:16px;z-index:2;width:min(300px,36vw);max-height:calc(100vh - 32px);overflow:auto;padding:14px 16px;border:1px solid #ffffffaa;border-radius:14px;background:#f9f7f0dc;backdrop-filter:blur(12px);box-shadow:0 8px 28px #3c32251e}
+  h1{font-size:18px;margin:0 0 4px;font-family:system-ui,sans-serif}p{margin:0 0 12px;line-height:1.45;color:#6d6b66}
+  ol{margin:0;padding-left:22px;columns:1}li{margin:0 0 7px;break-inside:avoid}li span{color:#777;font-size:11px}
+  #status{position:fixed;right:16px;bottom:14px;z-index:2;padding:6px 10px;border-radius:8px;background:#f9f7f0dc;color:#555}
+  @media(max-width:700px){#legend{width:210px;font-size:11px}h1{font-size:15px}}
+</style>
+<script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js", "three/addons/": "/vendor/three/addons/" } }</script>
+</head>
+<body>
+<aside id="legend">
+  <h1>Heritage & special liveries</h1>
+  <p>Current-fleet schemes and named heritage-inspired procedural variants. These are stylised models, not exact airline artwork.</p>
+  <ol id="labels"></ol>
+</aside>
+<div id="status">Building the hangar…</div>
+<script type="module">
+import * as THREE from "three";
+import { buildAircraft } from "/js/aircraft.js";
+import { airlineFor } from "/js/info.js";
+
+const variants = [
+  ["AIC","A20N","maharaja-heritage","Air India","Maharaja heritage concept"],
+  ["BAW","B789","landor-inspired","British Airways","Landor-inspired concept"],
+  ["QFA","B789","classic-kangaroo","Qantas","Classic Flying Kangaroo"],
+  ["UAL","B788","tulip-heritage","United","Tulip heritage concept"],
+  ["ANA","B788","blue-stripe-heritage","ANA","Blue-stripe heritage concept"],
+  ["JAL","B789","tsurumaru-heritage","Japan Airlines","Tsurumaru heritage concept"],
+  ["DLH","A359","classic-crane","Lufthansa","Classic crane concept"],
+  ["KLM","B789","classic-royal-blue","KLM","Classic royal blue"],
+  ["CPA","A359","brushwing-heritage","Cathay Pacific","Brushwing heritage"],
+  ["AFR","A359","tricolour-classic","Air France","Tricolour classic"],
+  ["SIA","A359","gold-stripe-heritage","Singapore Airlines","Gold-stripe heritage"],
+];
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,logarithmicDepthBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMappingExposure=1.05;
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xe8e5dc);
+scene.add(new THREE.HemisphereLight(0xffffff,0xb5ada0,1.65),new THREE.AmbientLight(0xffffff,.52));
+const sun=new THREE.DirectionalLight(0xfff1dd,1.7);sun.position.set(-220,420,360);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-800,right:800,top:800,bottom:-800,far:2200});scene.add(sun);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(2200,1200),new THREE.MeshLambertMaterial({color:0xd8d3c8}));
+ground.rotation.x=-Math.PI/2;ground.position.z=100;ground.receiveShadow=true;scene.add(ground);
+const cols=4,gap=118;
+variants.forEach(([code,type,variant,name,description],i)=>{
+  const aircraft=buildAircraft({t:type,flight:code+"1",r:"VT-"+String(i+1).padStart(3,"0"),liveryVariant:variant},airlineFor(code+"1"));
+  aircraft.group.rotation.y=.42;
+  aircraft.group.position.set((i%cols-(cols-1)/2)*gap,0,Math.floor(i/cols)*155-90);
+  scene.add(aircraft.group);
+  const li=document.createElement("li");li.innerHTML="<b>"+name+"</b><br><span>"+description+"</span>";document.querySelector("#labels").appendChild(li);
+});
+const camera=new THREE.PerspectiveCamera(34,innerWidth/innerHeight,1,6000);
+camera.position.set(40,570,1120);camera.lookAt(0,0,110);
+function render(){renderer.render(scene,camera);requestAnimationFrame(render);}
+render();
+document.querySelector("#status").textContent=variants.length+" liveries · static comparison";
+addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script>
+</body>
+</html>
