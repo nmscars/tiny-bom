@@ -477,7 +477,7 @@ export function buildScene(data, renderer) {
     if (gateSpots.some((p) => p.door.distanceTo(door) < 30)) continue;
     gateSpots.push({ door, out });
   }
-  const serviceRoadNetwork = buildServiceRoadNetwork(data.taxiways || [], 5, data.runways || []);
+  const serviceRoadNetwork = buildApronRouteNetwork(data.taxiways || [], 5, data.runways || []);
   const serviceFleet = [];
   const serviceKinds = ["tug", "baggage", "fuel", "catering", "bus", "tug", "baggage", "catering", "fuel", "tug", "bus", "baggage"];
   gateSpots.slice(0, 18).forEach((gate, i) => {
