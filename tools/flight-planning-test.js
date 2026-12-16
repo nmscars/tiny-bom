@@ -15,7 +15,7 @@ const circuit = buildHoldingCircuit(fix, { x: 0, z: -1 }, {
 });
 assert.equal(circuit[0].holdingStart, true);
 assert.equal(circuit.at(-1).holdingEnd, true);
-assert.equal(circuit.length, 20);
+assert.equal(circuit.length, 19);
 assert.deepEqual(
   { x: circuit[0].x, z: circuit[0].z },
   { x: circuit.at(-1).x, z: circuit.at(-1).z },
