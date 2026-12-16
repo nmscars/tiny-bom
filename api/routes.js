@@ -8,7 +8,7 @@ import { scheduledPushbackAt } from "../public/js/flight-planning.js";
 
 const KEY = process.env.AERODATABOX_KEY;
 const HOST = "aerodatabox.p.rapidapi.com";
-const SIX_HOURS = 6 * 3600;
+const BOARD_REFRESH_SECONDS = 3 * 3600; // 3-hour refresh uses about 240 of the 400 monthly units
 let memo = null; // { t, body } while this server instance stays warm
 
 // The board sometimes files an airline under the wrong company when two share an
@@ -73,24 +73,29 @@ function slim(list, dir) {
 }
 
 export async function getRoutes() {
-  if (memo && Date.now() - memo.t < SIX_HOURS * 1000) return memo.body;
+  if (memo && Date.now() - memo.t < BOARD_REFRESH_SECONDS * 1000) return memo.body;
   if (!KEY) return { flights: [], note: "no key" };
   const qs = "offsetMinutes=-180&durationMinutes=720&withLeg=true&direction=Both&withCancelled=false&withCodeshared=false&withCargo=true&withPrivate=false&withLocation=false";
   const r = await fetch(`https://${HOST}/flights/airports/icao/VABB?${qs}`, { headers: { "X-RapidAPI-Key": KEY, "X-RapidAPI-Host": HOST } });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  const d = await r.json();
-  const body = { t: Date.now(), flights: [...slim(d.arrivals, "arr"), ...slim(d.departures, "dep")] };
-  if (!body.flights.length) throw new Error("empty board");
-  memo = { t: Date.now(), body };
-  return body;
+  try {
+    const d = await r.json();
+    const body = { t: Date.now(), source: "AeroDataBox", flights: [...slim(d.arrivals, "arr"), ...slim(d.departures, "dep")] };
+    if (!body.flights.length) throw new Error("empty board");
+    memo = { t: Date.now(), body };
+    return body;
+  } catch (error) {
+    if (memo?.body?.flights?.length) return { ...memo.body, stale: true, staleAt: Date.now(), note: String(error.message || error) };
+    throw error;
+  }
 }
 
 export default async function handler(req, res) {
   res.setHeader("Content-Type", "application/json");
   try {
     const body = await getRoutes();
-    // shared copy for everyone for 6 hours
-    res.setHeader("Cache-Control", `public, s-maxage=${SIX_HOURS}, stale-while-revalidate=1800`);
+    // Shared copy for everyone for three hours to stay within the documented monthly allowance.
+    res.setHeader("Cache-Control", body.stale ? "public, s-maxage=300, stale-while-revalidate=600" : `public, s-maxage=${BOARD_REFRESH_SECONDS}, stale-while-revalidate=1800`);
     res.status(200).send(JSON.stringify(body));
   } catch (e) {
     // out of allowance or the service is down: the page falls back to its own guesses
