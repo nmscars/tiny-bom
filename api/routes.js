@@ -4,7 +4,7 @@ import { scheduledPushbackAt } from "../public/js/flight-planning.js";
 //
 // The key lives only in the server setting AERODATABOX_KEY (never in the page).
 // The free plan allows 400 units a month and one board costs 2 units, so the
-// board is fetched at most once every 6 hours and shared with every visitor.
+// board is fetched at most once every 3 hours and shared with every visitor.
 
 const KEY = process.env.AERODATABOX_KEY;
 const HOST = "aerodatabox.p.rapidapi.com";
@@ -43,7 +43,6 @@ function slim(list, dir) {
     const revisedTime = parseUtc(here?.revisedTime?.utc);
     const scheduledTime = parseUtc(here?.scheduledTime?.utc);
     const time = runwayTime || revisedTime || scheduledTime;
-    const plannedDepartureTime = dir === "dep" ? (revisedTime || scheduledTime) : null;
     // Start the estimated pushback ten minutes before the board's planned
     // departure time. A recorded runwayTime is an actual movement, not a cue
     // to replay a departure that has already happened.
@@ -76,15 +75,16 @@ export async function getRoutes() {
   if (memo && Date.now() - memo.t < BOARD_REFRESH_SECONDS * 1000) return memo.body;
   if (!KEY) return { flights: [], note: "no key" };
   const qs = "offsetMinutes=-180&durationMinutes=720&withLeg=true&direction=Both&withCancelled=false&withCodeshared=false&withCargo=true&withPrivate=false&withLocation=false";
-  const r = await fetch(`https://${HOST}/flights/airports/icao/VABB?${qs}`, { headers: { "X-RapidAPI-Key": KEY, "X-RapidAPI-Host": HOST } });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
   try {
+    const r = await fetch(`https://${HOST}/flights/airports/icao/VABB?${qs}`, { headers: { "X-RapidAPI-Key": KEY, "X-RapidAPI-Host": HOST } });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const d = await r.json();
     const body = { t: Date.now(), source: "AeroDataBox", flights: [...slim(d.arrivals, "arr"), ...slim(d.departures, "dep")] };
     if (!body.flights.length) throw new Error("empty board");
     memo = { t: Date.now(), body };
     return body;
   } catch (error) {
+    // A provider hiccup must not erase a previously valid board.
     if (memo?.body?.flights?.length) return { ...memo.body, stale: true, staleAt: Date.now(), note: String(error.message || error) };
     throw error;
   }
