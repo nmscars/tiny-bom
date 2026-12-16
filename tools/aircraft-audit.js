@@ -15,6 +15,15 @@ const flightPlanningSource = read("public/js/flight-planning.js");
 const fixedWingTypes = ["A319","A320","A21N","B738","B739","B38M","B788","B789","B77W","A359","A388","AT76","DH8D","E190","E295","BCS1"];
 for (const code of fixedWingTypes) assert.ok(source.includes(code + ":"), "Missing fixed-wing specification: " + code);
 
+const phaseThreeTypes = ["A310", "A338", "A342", "A345", "B77F", "B763F", "B744F", "B748F", "E170", "E175", "CRJ1", "CRJX", "DH8A", "DH8B", "DH8C"];
+for (const code of phaseThreeTypes) {
+  assert.ok(source.includes(code + ":"), "Missing Phase 3 aircraft geometry profile: " + code);
+  assert.ok(airlineSource.includes(code + ":"), "Missing Phase 3 aircraft display name: " + code);
+}
+assert.ok(source.includes('String(ac.t || "").trim().toUpperCase()'), "Aircraft type codes should be normalised before geometry lookup");
+assert.ok(planesSource.includes('${ac.liveryVariant || ""}'), "Changing a special livery variant must invalidate the cached model");
+
+
 // Full livery matrix check: each airline in the lookup must have a defined livery,
 // and every fin style must have an actual renderer branch.
 const liveryMatch = source.match(/export const LIVERIES = \{([\s\S]*?)\n\};/);
