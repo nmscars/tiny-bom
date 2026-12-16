@@ -428,6 +428,42 @@ export class Airport {
     return { pts, runway: null, gate };
   }
 
+  // A plane that went quiet while sitting at (or creeping onto) a stand: settle it on
+  // that stand, nose-in, if the stand is free.
+  planIntoStand(pos, plane) {
+    const p2 = new THREE.Vector2(pos.x, pos.z);
+    let best = null, bd = 80;
+    for (const g of this.gates) {
+      if (g.busy && g.busy !== plane.hex) continue;
+      const stand = g.door.clone().addScaledVector(g.out, 38 * 0.32);
+      const d = stand.distanceTo(p2);
+      if (d < bd && this.fits(g, plane.span)) { bd = d; best = g; }
+    }
+    if (!best) return null;
+    this.occupy(best, plane.hex, plane.span);
+    const stand = best.door.clone().addScaledVector(best.out, 38 * 0.32);
+    const pts = [{ x: pos.x, y: 0, z: pos.z, v: 1 }];
+    if (bd > 2) pts.push({ x: stand.x, y: 0, z: stand.y, v: 0, park: true });
+    else pts.push({ x: stand.x - best.out.x * 0.5, y: 0, z: stand.y - best.out.y * 0.5, v: 0, park: true });
+    return { pts, runway: null, gate: best };
+  }
+
+  // A live plane taxiing out that went quiet: carry on from where it is to the runway
+  // in use, then take off and climb out.
+  planTaxiOutFrom(pos, runwayName) {
+    const p2 = new THREE.Vector2(pos.x, pos.z);
+    const start = this.nearestNode(p2);
+    if (start < 0 || this.nodes[start].distanceTo(p2) > 400) return null;
+    const e = this.resolveRunway(runwayName) || this.ends.find((x) => x.name === this.lastLanding) || this.ends.find((x) => x.name === "27") || this.ends[0];
+    const entry = e && [...e.exits].sort((a, b) => a.along - b.along)[0];
+    if (!entry) return null;
+    const r = this.route(start, entry.node);
+    if (!r) return null;
+    const pts = [{ x: pos.x, y: 0, z: pos.z, v: 4 }];
+    this.runwayTail(pts, r, e, entry);
+    return { pts, runway: e.name, gate: null, depart: true, runwaySource: "recent observed landing" };
+  }
+
   // Departure from a gate: push back, taxi to the runway in use, take off and climb out.
   planTaxiOut(gate, runwayName, runwaySource = "estimated default") {
     const e = this.resolveRunway(runwayName) || this.ends.find((x) => x.name === this.lastLanding) || this.ends.find((x) => x.name === "27") || this.ends[0];
@@ -441,6 +477,12 @@ export class Airport {
       { x: stand.x, y: 0, z: stand.y, v: 1.5 },
       { x: back.x, y: 0, z: back.y, v: 1, rev: true }, // pushback: moving tail-first
     ];
+    this.runwayTail(pts, r, e, entry);
+    return { pts, runway: e.name, gate, depart: true, runwaySource };
+  }
+
+  // taxi along r to the runway entry, line up, roll, lift off and climb away
+  runwayTail(pts, r, e, entry) {
     const TAXI = 9, TURN = 4;
     r.forEach((p, i) => {
       let v = TAXI;
@@ -465,7 +507,6 @@ export class Airport {
     pts.push({ x: c1.x, y: 160, z: c1.y, v: 88 });
     pts.push({ x: c2.x, y: 950, z: c2.y, v: 115 });
     pts.push({ x: c3.x, y: 1800, z: c3.y, v: 135 });
-    return { pts, runway: e.name, gate, depart: true, runwaySource };
   }
 
   appendTaxi(pts, path, gate) {

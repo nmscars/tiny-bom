@@ -427,8 +427,17 @@ export class Fleet {
       const lined = ap.matchRunway(new THREE.Vector2(p.pos.x, p.pos.z), p.trackDeg || 0);
       const landing = km < 40 && ft < 7000 && (arrival || (rate < -150 && ft < 4000 && lined));
       if (landing) plan = ap.planLanding(p.pos.clone(), p.trackDeg || 0, Math.max(60, (ac.gs ?? 140) * KT), p);
-    } else if ((ac.gs ?? 0) > 4 && (arrival || p.landedHere)) {
-      plan = ap.planTaxiIn(p.pos.clone(), p);
+    } else {
+      // Quiet on the ground: never leave it frozen on a taxiway. Stopped at a stand: park
+      // it there. Leaving Mumbai: carry on to the runway and take off. Otherwise: taxi to
+      // a free gate and park.
+      const leaving = !p.landedHere && this.isDepartingGround && this.isDepartingGround(p);
+      if ((ac.gs ?? 0) < 4) plan = ap.planIntoStand(p.pos.clone(), p);
+      if (!plan && leaving) {
+        plan = ap.planTaxiOutFrom(p.pos.clone(), ap.lastLanding || "27");
+        if (plan) p.departing = true;
+      }
+      if (!plan && !leaving) plan = ap.planTaxiIn(p.pos.clone(), p);
     }
     if (plan) { p.startEstimate(new Mover(plan)); p.plan = plan; }
   }
@@ -439,7 +448,7 @@ export class Fleet {
     for (const p of this.planes.values()) p.tick(now, dt, camera, labelsOn);
     // scheduled departures leave the model at 5,000 ft, like live ones
     for (const [hex, p] of this.planes) {
-      if (p.scheduled && p.departing && p.mover && (p.pos.y > 1524 + 25 || p.mover.done)) {
+      if (p.departing && p.mover && (p.pos.y > 1524 + 25 || p.mover.done)) {
         if (this.onDeparted) this.onDeparted(p);
         this.remove(hex);
       }
@@ -471,22 +480,31 @@ export class Fleet {
       return along > -5 && along < ahead && lat < wide;
     };
     // one take-off or landing on the runways at a time
-    const runwayBusy = (me) => [...this.planes.values()].some((q) => q !== me && q.mover && q.pos.y < 150 &&
+    const liveBusy = (q) => {
+      // a real, live plane: low and coming down near the field, or racing along the ground
+      const ac = q.ac || {};
+      if (q.mover || q.shown === false) return false;
+      const near = Math.hypot(q.pos.x, q.pos.z) < 9000;
+      if (!near) return false;
+      if (!q.onGround) return q.pos.y < 350 && (ac.baro_rate ?? ac.geom_rate ?? -1) < 0;
+      return (ac.gs ?? 0) > 40;
+    };
+    const runwayBusy = (me) => [...this.planes.values()].some((q) => q !== me && (liveBusy(q) || (q.mover && q.pos.y < 360 &&
       (q.mover.phase === "lineup" || q.mover.phase === "takeoff" || q.mover.phase === "rollout" || (q.mover.phase === "climb" && q.pos.y < 150) ||
-       (q.mover.phase === "approach" && q.pos.y < 120)));
+       (q.mover.phase === "approach" && q.pos.y < 350)))));
     for (const p of ground) {
       const m = p.mover;
       if (!m) continue;
       // leaving the stand frees the gate for the next arrival
       if (p.departing && m.s > 150 && this.airport) this.airport.release(p.hex);
-      let hold = false, stuck = false;
-      if (m.depart && m.phase === "lineup" && runwayBusy(p)) hold = true;
+      let hold = false, stuck = false, rwyHold = false;
+      if (m.depart && m.phase === "lineup" && runwayBusy(p)) hold = rwyHold = true;
       if (m.depart && m.phase === "taxi") {
         // Stop short of the runway entry while another aircraft occupies it.
         const i = m.seg();
         let next = -1;
         for (let j = i; j < m.v.length; j++) if (m.v[j] >= 30) { next = j; break; }
-        if (next > 0 && m.cum[next - 1] - m.s < 120 && m.cum[next - 1] - m.s > 3 && runwayBusy(p)) hold = true;
+        if (next > 0 && m.cum[next - 1] - m.s < 120 && m.cum[next - 1] - m.s > 3 && runwayBusy(p)) hold = rwyHold = true;
       }
       for (const q of ground) {
         if (q === p || !blocks(p, q)) continue;
@@ -496,7 +514,9 @@ export class Fleet {
         } else hold = true;
       }
       m.hold = hold;
-      p.waited = hold ? (p.waited || 0) + dt : 0;
+      // waiting for the runway is normal (landings have priority): only being stuck behind
+      // another taxiing plane counts towards giving up
+      p.waited = hold && !rwyHold ? (p.waited || 0) + dt : 0;
       if (stuck && p.waited > 30) p.giveUp = true;
       else if (hold && p.waited > 120) p.giveUp = true;
     }
@@ -512,19 +532,37 @@ export class Fleet {
   // estimated movement forward by the time missed, in small steps, and drop any
   // smoothing so nothing slides across the map to its new place.
   fastForward(sec) {
-    sec = Math.min(sec, 3 * 3600) * (window.__timeScale || 1);
+    const scale = window.__timeScale || 1;
+    sec = Math.min(sec, 3 * 3600) * scale;
     const now = Date.now();
+    for (const p of this.planes.values()) p.offset.set(0, 0, 0);
+    // Move everyone together a second at a time, applying the same rules as live play
+    // (hold short of a busy runway, don't drive into anyone), so catching up can't put
+    // two aircraft on the runway at once.
+    let t = 0;
+    while (t < sec) {
+      const st = Math.min(1, sec - t);
+      this.keepApart(st);
+      let moving = false;
+      for (const p of this.planes.values()) {
+        const m = p.mover;
+        if (!m || m.done) continue;
+        moving = true;
+        m.step(st);
+        m.position(p.pos);
+        const ph = m.phase;
+        p.onGround = ph !== "approach" && ph !== "climb";
+        if (m.done && !p.parkedAt) p.parkedAt = now - (sec - t - st) * 1000 / scale;
+      }
+      t += st;
+      if (!moving) break;
+    }
     for (const p of this.planes.values()) {
-      p.offset.set(0, 0, 0);
       const m = p.mover;
       if (!m) continue;
-      m.hold = false;
-      let left = sec;
-      while (left > 0 && !m.done) { const st = Math.min(1, left); m.step(st); left -= st; }
       m.position(p.pos);
       p.trackDeg = m.track();
       p.heading = p.targetHeading ? p.targetHeading() : p.heading;
-      if (m.done && !p.parkedAt) p.parkedAt = now - left * 1000 / (window.__timeScale || 1);
     }
   }
 

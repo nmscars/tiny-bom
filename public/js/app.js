@@ -188,7 +188,7 @@ function updateLabels() {
 
 function altText(p) {
   const ac = p.ac || {};
-  if (p.scheduled && p.departing) {
+  if (p.departing && p.mover) {
     const ph = p.mover?.phase;
     if (ph === "climb") return `${Math.max(0, Math.round((p.pos.y - 25) / 0.3048 / 50) * 50)} ft · est.`;
     return { pushback: "pushing back · est.", taxi: "taxiing to runway · est.", lineup: "lining up · est.", takeoff: "take-off roll · est." }[ph] || "departing · est.";
@@ -571,14 +571,15 @@ function statusLine(p, route) {
     const seconds = Math.round((Date.now() - p.fix.t) / 1000);
     return `No fresh ground position for ${seconds} seconds. The aircraft is held at its last confirmed location rather than being moved on an invented taxi route. It will update when a new position report arrives.`;
   }
-  if (p.scheduled && p.departing) {
+  if (p.departing && p.mover) {
     const rw = p.plan?.runway ? `runway ${p.plan.runway}` : "the runway";
     const t = p.board?.time && !p.nextUnknown ? new Date(p.board.time).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : null;
     const source = p.plan?.runwaySource === "departure board" ? "The departure board specifies this runway." :
       p.plan?.runwaySource === "recent departure board traffic" ? "The runway is inferred from recent departures on the airport board." :
       p.plan?.runwaySource === "recent observed landing" ? "The runway is inferred from recent observed arrivals." :
       "The runway is an estimate because the board has not published one.";
-    const why = `The airport's departure board lists ${p.board?.label || "this flight"}${t ? ` at ${t}` : ""}. ${source}`;
+    const why = !p.scheduled ? `Its transponder went quiet while it was taxiing out, so we're finishing the trip for it. ${source}` :
+      `The airport's departure board lists ${p.board?.label || "this flight"}${t ? ` at ${t}` : ""}. ${source}`;
     return {
       pushback: `Pushing back from the gate (estimated). ${why}`,
       taxi: `Taxiing to ${rw} (estimated). ${why}`,
@@ -1013,6 +1014,7 @@ async function boot() {
     p.boardRunway = board?.board ? board.runway || null : null;
     return classify(p) === "arr";
   };
+  fleet.isDepartingGround = (p) => { const r = routeFor(p); return !!(r && r.origin?.icao_code === "VABB" && r.destination?.icao_code !== "VABB"); };
   fleet.isOverflight = (p) => classify(p) === "other";
   fleet.onGaveUp = (p) => {
     if (state.selected === p.hex) {
