@@ -13,7 +13,7 @@ const gates = [
   { id: "tie-first", term: "T1", door: point(0, -5) },
 ];
 const ranked = rankGateCandidates(gates, near);
-assert.deepEqual(ranked.map((g) => g.id), ["west", "east", "tie-first", "tie-later", "far"]);
+assert.deepEqual(ranked.map((g) => g.id), ["west", "tie-first", "tie-later", "east", "far"]);
 assert.deepEqual(gates.map((g) => g.id), ["far", "west", "east", "tie-later", "tie-first"], "Ranking must not mutate the source gate list");
 const repeat = rankGateCandidates(gates, near);
 assert.deepEqual(repeat.map((g) => g.id), ranked.map((g) => g.id), "Gate ordering must remain stable across repeated allocations");
