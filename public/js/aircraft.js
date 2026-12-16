@@ -934,7 +934,7 @@ function drawFin(liv) {
     }
   }
   if (liv.fin.signature) drawSignatureFin(g, liv.fin.signature, liv.fin.c, S);
-  if (liv.fin.mark) drawFinBrandMark(g, liv.fin.mark, liv.fin.markColor || "#ffffff");
+  if (liv.fin.mark) drawFinBrandMark(g, liv.fin.mark, liv.fin.markColor || "#ffffff", S);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
@@ -1014,9 +1014,8 @@ function drawSignatureFin(g, style, c, S) {
     case 'condor': { g.fillStyle='#fff';g.fillRect(0,0,S,S);const cc=['#f3cb00','#111','#d71920','#0871a8'];cc.forEach((v,i)=>{g.fillStyle=v;g.beginPath();g.moveTo(S*(.12+i*.12),S);g.lineTo(S*(.54+i*.1),0);g.lineTo(S*(.62+i*.1),0);g.lineTo(S*(.2+i*.12),S);g.closePath();g.fill();});break; }
   }
 }
-function drawFinBrandMark(g, mark, color) {
-  if (!mark) return;
-  const S=512; g.save(); g.fillStyle=color; g.strokeStyle=color; g.textAlign='center'; g.textBaseline='middle';
+function drawFinBrandMark(g, mark, color, S) {
+  if (!mark) return; g.save(); g.fillStyle=color; g.strokeStyle=color; g.textAlign='center'; g.textBaseline='middle';
   const label=(value,y,size)=>{g.font='800 '+size+'px Arial';g.fillText(value,S*.5,y,S*.88);};
   switch(mark){
     case 'ANA': label('ANA',S*.76,105); break;
