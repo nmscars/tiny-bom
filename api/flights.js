@@ -101,7 +101,11 @@ function fromOpenSky(d, t) {
     seen_pos: Math.max(0, now - (s[3] || s[4] || now)) + (Date.now() - t) / 1000,
   }));
 }
+// OpenSky refuses connections from Vercel's (cloud) servers, so it stays switched off
+// unless OPENSKY_ENABLE=1 is set in the server settings.
+const OS_ON = process.env.OPENSKY_ENABLE === "1";
 async function openSky() {
+  if (!OS_ON) throw new Error("off: OpenSky does not accept connections from our server");
   const now = Date.now();
   if (now - os.tried >= OS_EVERY && now >= os.restUntil && !os.pending) {
     os.tried = now;
