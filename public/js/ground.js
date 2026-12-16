@@ -387,7 +387,7 @@ export class Airport {
     const rot = at(Math.min(e.len - 400, a0 + 1700));
     // Stop on the runway heading for a short, explicit line-up interval.
     // The mover releases this hold only after the runway is clear.
-    pts.push({ x: lineUp.x, y: 0, z: lineUp.y, v: 0, lineup: true });
+    pts.push({ x: lineUp.x, y: 0, z: lineUp.y, v: 4, lineup: true });
     pts.push({ x: rollStart.x, y: 0, z: rollStart.y, v: 8, takeoffRoll: true });
     pts.push({ x: rot.x, y: 0, z: rot.y, v: 80, liftoff: true });
     const c1 = at(a0 + 4200), c2 = at(a0 + 11000), c3 = at(a0 + 24000);
