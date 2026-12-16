@@ -4,7 +4,7 @@ import { buildScene } from "./scene.js";
 import { Fleet, toWorld } from "./planes.js";
 import { Airport, Mover } from "./ground.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
-import { flightRecordMatchesAircraft, normalizeAircraftIdentifier } from "./flight-identity.js";
+import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, normalizeAircraftIdentifier, sameAircraftIdentity } from "./flight-identity.js";
 
 const $ = (s) => document.querySelector(s);
 const POLL_MS = 5000;
@@ -83,6 +83,7 @@ const state = {
   lastOk: 0,
 };
 const fleet = new Fleet(scene);
+const aircraftRegistry = new AircraftRegistry();
 window.__fleet = fleet; // handy for debugging in the browser console
 window.__camera = camera; window.__controls = controls;
 
@@ -295,6 +296,8 @@ async function loadBoard() {
     }
     state.board = { byHex, byReg, byCs };
     state.boardList = d.flights || [];
+    state.boardFetchedAt = d.t || Date.now();
+    state.boardSource = d.source || "AeroDataBox";
     syncScheduled();
     scheduleList();
   } catch {}
@@ -324,7 +327,7 @@ function syncScheduled() {
     if (f.dir !== "arr" || !f.time) continue;
     const age = now - f.time;
     if (age < 5 * 60e3 || age > 4 * 3600e3) continue; // landed 5 min to 4 h ago
-    const d = (f.reg || f.hex) && deps.find((x) => (f.reg && x.reg === f.reg) || (f.hex && x.hex === f.hex));
+    const d = (f.reg || f.hex) && deps.find((x) => sameAircraftIdentity(f, x));
     const key = "sched-" + (f.reg || f.hex || f.label || f.cs || f.num);
     if (heard(f) || heard(d)) continue; // a receiver can hear it: the live plane wins
 
@@ -401,10 +404,12 @@ function boardRoute(p) {
     return { board: true, flightRecord: f, runway: f.runway || null, label: f.label, airline: { name: f.airline }, origin: f.dir === "arr" ? other : MUMBAI, destination: f.dir === "arr" ? MUMBAI : other };
   }
   const b = state.board;
-  // Prefer the live callsign, then the stable airframe identifiers. Registration
-  // links inbound and outbound legs when the published flight number changes.
-  let c = (ac.flight && b.byCs.get(ac.flight)) || (ac.hex && b.byHex.get(ac.hex)) || (ac.r && b.byReg.get(normalizeAircraftIdentifier(ac.r)));
-  if (!c || !c.length) return null;
+  const remembered = aircraftRegistry.get(ac.hex);
+  const identifiedAircraft = ac.r || remembered?.registration ? { ...ac, r: ac.r || remembered.registration } : ac;
+  // Search all identity keys together. A callsign can match the inbound leg
+  // while the registration matches the next outbound leg for the same airframe.
+  const c = collectFlightMatches(b, identifiedAircraft);
+  if (!c.length) return null;
   // What is the plane actually doing? The board lists an aircraft's flight in and its
   // next flight out, so a landing plane can match only its next departure (and vice
   // versa). Never show a route that contradicts what the plane is doing.
@@ -810,7 +815,9 @@ async function poll() {
     const d = await r.json();
     state.lastData = d;
     state.lastOk = Date.now();
-    fleet.update(d.ac, Date.now(), (ac) => state.gone.has(goneKey(ac)));
+    const receivedAt = Date.now();
+    for (const ac of d.ac || []) aircraftRegistry.observe(ac, receivedAt);
+    fleet.update(d.ac, receivedAt, (ac) => state.gone.has(goneKey(ac)));
     pruneDepartures();
     applyRange();
     const airborne = visiblePlanes().filter((p) => !p.onGround).length;
