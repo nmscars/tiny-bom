@@ -1,0 +1,79 @@
+# Aircraft model notes and visual QA
+
+Tiny BOM builds aircraft in metres from ICAO type-code specifications in `public/js/aircraft.js`. The values are reference dimensions for visual scale, not engineering or flight-simulation data.
+
+## Changes in this branch
+
+- Cabin window spacing is now selected by aircraft family instead of using one generic pitch.
+- Narrowbody and widebody turbofan radii have been tuned by engine family, and jet nacelles now include a visible intake lip and spinner to improve engine readability at airport-scene scale.
+- The window texture uses eight narrow, individually framed windows per repeat tile. This reduces the oversized, widely spaced appearance of the previous texture.
+- Regional jets, rear-engined regional aircraft, turboprops and small business aircraft use denser window spacing than long-haul widebodies.
+- The window material cache key includes both strip length and window pitch. This prevents one aircraft's texture repeat from being reused for a different cabin layout.
+- The comparison gallery now includes narrowbody, widebody, regional, turboprop, business, helicopter and military examples.
+
+## Phased modelling plan
+
+- Phase 1: family-level proportions, engine nacelles, cabin-window pitch and gallery coverage.
+- Phase 2: family-specific passenger-door and emergency-exit overlays, plus metallic wheel hubs on multi-axle landing-gear bogies.
+- Phase 3: variant-level door station layouts for major A320/A321, 737, 777, 787, 747, A350 and A380 families; an additional centreline main-gear bogie for the A340-600 (A346).
+- Phase 4: improved turbofan intake presentation with an intake lip, spinner and eight visible fan-stage blades; existing airline-specific fuselage and tail palettes remain stylised.
+- Phase 5: browser-based multi-angle visual QA, scale checks and regression review before merge.
+- Phase 6: live registration markings on the aft fuselage for airline-operated aircraft; private aircraft retain their registration as the main fuselage title.
+
+## Reference dimensions
+
+Selected dimensions below are approximate public manufacturer specifications in metres. They are useful for scale checks in the scene.
+
+| Aircraft family / example | Length | Wingspan |
+| --- | ---: | ---: |
+| Airbus A319 | 33.8 | 35.8 |
+| Airbus A320 | 37.6 | 35.8 |
+| Airbus A321 | 44.5 | 35.8 |
+| Boeing 737-700 | 33.6 | 35.8 |
+| Boeing 737-800 | 39.5 | 35.8 |
+| Boeing 737-900ER | 42.1 | 35.8 |
+| Embraer E190 | 36.2 | 28.7 |
+| Embraer E195-E2 | 41.5 | 35.1 |
+| Boeing 787-9 | 62.8 | 60.1 |
+| Boeing 777-300ER | 73.9 | 64.8 |
+| Airbus A350-900 | 66.8 | 64.75 |
+| Airbus A380-800 | 72.7 | 79.75 |
+| Boeing 747-400 | 70.7 | 64.4 |
+| ATR 72 | 27.2 | 27.05 |
+| Dash 8 Q400 | 32.8 | 28.4 |
+
+The in-code specifications remain the source of truth for rendering. Verify every value against the current aircraft variant before using it for any purpose beyond visualisation.
+
+## Visual QA
+
+Run the local preview:
+
+```sh
+node tools/dev.js
+```
+
+Open `http://localhost:5173/gallery` to inspect the comparison hangar. The gallery can also be filtered with the `list` query parameter, for example:
+
+```
+/gallery?list=A20N:IGO1,B738:SEJ1,B789:AIC1,A388:UAE1,AT76:IGO1
+```
+
+Check each model from top, side and front angles. Compare length-to-span ratio, fuselage diameter, nose and tail taper, engine count and placement, wingtip shape, landing gear stance, cockpit glazing, cabin-window count and aft-fuselage registration placement on both sides.
+
+## Known limitations
+
+- The procedural geometry is intended for a live airport visualisation. It is not a substitute for certified CAD geometry. Engine and fuselage dimensions remain family-level approximations where the live feed does not identify the exact sub-variant.
+- Airline markings are stylised colour schemes and tail treatments. Live registrations are shown on the aft fuselage, but airline logos, exact registration typography, special liveries and fleet sub-variants are not comprehensively reproduced.
+- Cabin windows are generated as a repeated texture with family-specific spacing. Door and emergency-exit positions are variant-family approximations, not exact per-registration layouts. Live aircraft registrations are rendered as small aft-fuselage markings on airline liveries; private-aircraft registrations remain the primary fuselage title. A340-600 centre gear is explicitly modelled; other special gear arrangements still need variant-specific review.
+- Aircraft whose ADS-B type code is unknown use category-based fallback geometry.
+- The airport scene should continue to use the live aircraft tracking pipeline; this branch changes aircraft rendering and its test gallery only.
+
+
+## Livery reference notes
+The Indian-carrier tail treatments in this phase were refined against published brand references:
+- Air India: [official livery announcement](https://www.airindia.com/in/en/newsroom/press-release/a-new-air-india-is-unveiled--representing-bold-new-india-on-the-.html) describes deep red, aubergine and gold with a chakra-inspired pattern.
+- IndiGo: [official fleet imagery](https://www.goindigo.in/content/dam/goindigo/investor-relations/policies/2025/Annual_Report_FY25.pdf) shows the white-and-blue aircraft treatment.
+- Akasa Air: [official brand identity announcement](https://www.akasaair.com/news-room/akasa-press-releases/akasa-air-unveils-its-brand-identity-with-the-rising-a-symbol) identifies Sunrise Orange, Passionate Purple and the Rising A symbol.
+- Air India Express: [official Tales of India description](https://www.airindiaexpress.com/en/book-flights/) explains that aircraft tails use different Indian art-form inspirations, including Bandhani, Kalamkari, Warli and Patola.
+
+The canvas treatments are deliberately simplified, geometry-friendly interpretations, not exact vector reproductions of airline marks. Air India Express' registration-based motif selection is illustrative only and does not identify the actual artwork assigned to a specific tail.

@@ -7,38 +7,38 @@ import { mergeGeometries } from "three/addons/BufferGeometryUtils.js";
 // --------------------------------------------------------------------------
 // Aircraft types (approximate real dimensions)
 // --------------------------------------------------------------------------
-const NB = { L: 37.6, D: 3.95, span: 35.8, sweep: 27, cr: 0.17, taper: 0.25, eng: 2, engPos: "wing", engR: 1.1, engL: 4.6, engZ: 0.34, wing: "low", tail: "conv", tip: "sharklet", finH: 0.19, nose: 1.25 };
-const B737 = { ...NB, L: 39.5, D: 3.76, span: 35.8, sweep: 28, cr: 0.19, engR: 1.0, engL: 4.2, engZ: 0.3, tip: "blended", nose: 1.45, finH: 0.17, flatEngine: true };
-const WB = { L: 58.8, D: 5.64, span: 60.3, sweep: 31, cr: 0.17, taper: 0.22, eng: 2, engPos: "wing", engR: 1.55, engL: 6.5, engZ: 0.33, wing: "low", tail: "conv", tip: "sharklet", finH: 0.17, nose: 1.25 };
-const B78 = { ...WB, L: 56.7, D: 5.77, span: 60.1, sweep: 32, engR: 1.6, engL: 7.0, tip: "raked", nose: 1.15 };
-const B77 = { ...WB, L: 73.9, D: 6.2, span: 64.8, sweep: 31.6, engR: 1.95, engL: 7.6, engZ: 0.31, tip: "raked", finH: 0.19, nose: 1.2 };
+const NB = { L: 37.6, D: 3.95, span: 35.8, sweep: 27, cr: 0.17, taper: 0.25, eng: 2, engPos: "wing", engR: 0.94, engL: 4.3, engZ: 0.34, wing: "low", tail: "conv", tip: "sharklet", finH: 0.19, nose: 1.25, windowPitch: 0.96, doors: [0.06, 0.3, 0.7, 0.94], exits: [0.44, 0.56] };
+const B737 = { ...NB, L: 39.5, D: 3.76, span: 35.8, sweep: 28, cr: 0.19, engR: 0.98, engL: 4.2, engZ: 0.3, tip: "blended", nose: 1.45, finH: 0.17, flatEngine: true, windowPitch: 0.94 };
+const WB = { L: 58.8, D: 5.64, span: 60.3, sweep: 31, cr: 0.17, taper: 0.22, eng: 2, engPos: "wing", engR: 1.55, engL: 6.5, engZ: 0.33, wing: "low", tail: "conv", tip: "sharklet", finH: 0.17, nose: 1.25, windowPitch: 1.08, doors: [0.045, 0.27, 0.73, 0.955] };
+const B78 = { ...WB, L: 56.7, D: 5.77, span: 60.1, sweep: 32, engR: 1.48, engL: 7.0, tip: "raked", nose: 1.15 };
+const B77 = { ...WB, L: 73.9, D: 6.2, span: 64.8, sweep: 31.6, engR: 1.78, engL: 7.6, engZ: 0.31, tip: "raked", finH: 0.19, nose: 1.2 };
 const A35 = { ...WB, L: 66.8, D: 5.96, span: 64.75, sweep: 31.9, engR: 1.7, engL: 7.2, tip: "curved", nose: 1.15 };
 const QUAD = { ...WB, L: 70.7, D: 6.5, span: 64.4, sweep: 37.5, eng: 4, engR: 1.3, engL: 5.6, engZ: 0.36, engZ2: 0.64, tip: "winglet", hump: 0.38, upperDeck: 0.42, nose: 1.15, finH: 0.14, windowPitch: 0.9 };
 const A380 = { ...QUAD, L: 72.7, D: 7.1, span: 79.75, sweep: 33.5, cr: 0.16, taper: 0.22, engR: 1.55, engL: 6.4, engZ: 0.3, engZ2: 0.55, tip: "fence", hump: 1, upperDeck: 0.72, nose: 1.05, finH: 0.19, windowPitch: 0.92 };
-const TPROP = { L: 27.2, D: 2.8, span: 27.05, sweep: 3, cr: 0.13, taper: 0.55, eng: 2, engPos: "prop", engR: 0.6, engL: 3.5, engZ: 0.3, wing: "high", tail: "conv", tip: "none", finH: 0.2, nose: 1.1, prop: 1.97, propBlades: 6, windowPitch: 0.68 };
-const RJ = { ...NB, L: 36.2, D: 3.0, span: 28.7, sweep: 27, engR: 0.85, engL: 3.6, engZ: 0.33, tip: "blended", finH: 0.18, nose: 1.4 };
-const REAR = { L: 30.3, D: 2.65, span: 28.7, sweep: 30, cr: 0.15, taper: 0.3, eng: 2, engPos: "rear", engR: 0.8, engL: 4.0, wing: "low", tail: "T", tip: "sharklet", finH: 0.17, nose: 1.6 };
-const BIZ = { ...REAR, L: 30, D: 2.5, span: 28.6, sweep: 33, engR: 0.75, engL: 3.8, finH: 0.2, nose: 1.9 };
-const SMALLBIZ = { ...BIZ, L: 16, D: 1.8, span: 17, engR: 0.45, engL: 2.4, finH: 0.22, nose: 1.7, tip: "none" };
+const TPROP = { L: 27.2, D: 2.8, span: 27.05, sweep: 3, cr: 0.13, taper: 0.55, eng: 2, engPos: "prop", engR: 0.6, engL: 3.5, engZ: 0.3, wing: "high", tail: "conv", tip: "none", finH: 0.2, nose: 1.1, prop: 1.97, propBlades: 6, windowPitch: 0.72, doors: [0.07, 0.93] };
+const RJ = { ...NB, L: 36.2, D: 3.0, span: 28.7, sweep: 27, engR: 0.85, engL: 3.6, engZ: 0.33, tip: "blended", finH: 0.18, nose: 1.4, windowPitch: 0.82, doors: [0.06, 0.94] };
+const REAR = { L: 30.3, D: 2.65, span: 28.7, sweep: 30, cr: 0.15, taper: 0.3, eng: 2, engPos: "rear", engR: 0.8, engL: 4.0, wing: "low", tail: "T", tip: "sharklet", finH: 0.17, nose: 1.6, windowPitch: 0.78, doors: [0.06, 0.94] };
+const BIZ = { ...REAR, L: 30, D: 2.5, span: 28.6, sweep: 33, engR: 0.75, engL: 3.8, finH: 0.2, nose: 1.9, windowPitch: 0.82 };
+const SMALLBIZ = { ...BIZ, L: 16, D: 1.8, span: 17, engR: 0.45, engL: 2.4, finH: 0.22, nose: 1.7, tip: "none", windowPitch: 0.68, doors: [0.12, 0.88] };
 const SINGLEPROP = { L: 12.7, D: 1.7, span: 15.9, sweep: 2, cr: 0.11, taper: 0.7, eng: 1, engPos: "nose", engR: 0.55, engL: 2.2, wing: "high", tail: "conv", tip: "none", finH: 0.22, nose: 1.0, prop: 1.3, propBlades: 3, windowPitch: 0.72 };
 const TWINPROP = { ...SINGLEPROP, L: 14.2, D: 1.6, span: 17.65, eng: 2, engPos: "prop", engZ: 0.3, wing: "low", tail: "conv", prop: 1.2, propBlades: 4, windowPitch: 0.72 };
-const MILJET = { ...WB, L: 53, D: 6.85, span: 51.75, sweep: 25, eng: 4, engR: 1.2, engL: 5.4, engZ: 0.3, engZ2: 0.55, wing: "high", tail: "T", tip: "winglet", finH: 0.2, nose: 1.0 };
+const MILJET = { ...WB, L: 53, D: 6.85, span: 51.75, sweep: 25, eng: 4, engR: 1.2, engL: 5.4, engZ: 0.3, engZ2: 0.55, wing: "high", tail: "T", tip: "winglet", finH: 0.2, nose: 1.0, windowPitch: 1.02 };
 const MILPROP = { ...TPROP, L: 29.8, D: 4.3, span: 40.4, eng: 4, engZ: 0.25, engZ2: 0.5, tail: "conv", prop: 2.05 };
 
 export const TYPE_SPECS = {
-  A19N: { ...NB, L: 33.8 }, A319: { ...NB, L: 33.8, tip: "fence" }, BCS1: { ...NB, L: 35.0, D: 3.28, span: 35.1, sweep: 25, cr: 0.16, engR: 0.9, engL: 3.8, tip: "blended", nose: 1.25 }, BCS3: { ...NB, L: 38.7, D: 3.28, span: 35.1, sweep: 25, cr: 0.16, engR: 0.9, engL: 3.8, tip: "blended", nose: 1.25 },
-  A20N: NB, A320: { ...NB, tip: "fence" },
-  A21N: { ...NB, L: 44.5 }, A321: { ...NB, L: 44.5, tip: "fence" },
-  B737: { ...B737, L: 33.6 }, B738: B737, B739: { ...B737, L: 42.1 },
-  B37M: { ...B737, L: 35.6, tip: "scimitar" }, B38M: { ...B737, tip: "scimitar", engR: 1.1, engL: 4.6 }, B39M: { ...B737, L: 42.2, tip: "scimitar", engR: 1.1 },
+  A19N: { ...NB, L: 33.8, doors: [0.055, 0.31, 0.69, 0.945], exits: [0.46, 0.54] }, A319: { ...NB, L: 33.8, tip: "fence", doors: [0.055, 0.31, 0.69, 0.945], exits: [0.46, 0.54] }, BCS1: { ...NB, L: 35.0, D: 3.28, span: 35.1, sweep: 25, cr: 0.16, engR: 0.9, engL: 3.8, tip: "blended", nose: 1.25 }, BCS3: { ...NB, L: 38.7, D: 3.28, span: 35.1, sweep: 25, cr: 0.16, engR: 0.9, engL: 3.8, tip: "blended", nose: 1.25 },
+  A20N: { ...NB, engR: 1.02, engL: 4.5, doors: [0.055, 0.31, 0.69, 0.945], exits: [0.46, 0.54] }, A320: { ...NB, tip: "fence", doors: [0.055, 0.31, 0.69, 0.945], exits: [0.46, 0.54] },
+  A21N: { ...NB, L: 44.5, engR: 1.02, engL: 4.5, doors: [0.045, 0.29, 0.71, 0.955], exits: [0.47, 0.53] }, A321: { ...NB, L: 44.5, tip: "fence", doors: [0.045, 0.29, 0.71, 0.955], exits: [0.47, 0.53] },
+  B737: { ...B737, L: 33.6 }, B738: { ...B737, doors: [0.05, 0.29, 0.71, 0.95], exits: [0.445, 0.555] }, B739: { ...B737, L: 42.1, doors: [0.045, 0.3, 0.7, 0.955], exits: [0.46, 0.54] },
+  B37M: { ...B737, L: 35.6, tip: "scimitar", engR: 1.06, engL: 4.5 }, B38M: { ...B737, tip: "scimitar", engR: 1.06, engL: 4.5 }, B39M: { ...B737, L: 42.2, tip: "scimitar", engR: 1.06, engL: 4.5 },
   B752: { ...NB, L: 47.3, D: 3.76, span: 38.05, sweep: 25, engR: 1.2, engL: 5.2, tip: "blended", nose: 1.4, gearAxles: 2 },
   B763: { ...WB, L: 54.9, D: 5.03, span: 47.6, engR: 1.5, tip: "blended", nose: 1.35, gearAxles: 2 },
   A306: { ...WB, L: 54.1, D: 5.64, span: 44.84, sweep: 28, tip: "fence" },
-  A332: { ...WB, gearAxles: 2 }, A333: { ...WB, L: 63.7, gearAxles: 2 }, A339: { ...WB, L: 63.7, span: 64, engR: 1.75, engL: 7, gearAxles: 2 }, A343: { ...WB, L: 63.6, eng: 4, engR: 1.2, engZ: 0.32, engZ2: 0.6, tip: "winglet", gearAxles: 2 }, A346: { ...WB, L: 75.36, D: 5.64, span: 63.45, eng: 4, engR: 1.4, engL: 6, engZ: 0.32, engZ2: 0.6, tip: "winglet", finH: 0.18, gearAxles: 3 },
-  A359: { ...A35, gearAxles: 3 }, A35K: { ...A35, L: 73.8, gearAxles: 3 },
-  B788: { ...B78, gearAxles: 2 }, B789: { ...B78, L: 62.8, gearAxles: 2 }, B78X: { ...B78, L: 68.3, gearAxles: 3 },
-  B772: { ...B77, L: 63.7, span: 60.9, engR: 1.75, gearAxles: 3 }, B77L: { ...B77, L: 63.7, gearAxles: 3 }, B77W: { ...B77, gearAxles: 3 }, B779: { ...B77, L: 76.7, span: 71.8, tip: "raked", gearAxles: 3 },
-  B744: { ...QUAD, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }] }, B748: { ...QUAD, L: 76.3, span: 68.4, tip: "raked", engR: 1.4, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }] }, A388: { ...A380, gearUnits: [{ z: 0.045, x: 0, axles: 3 }, { z: 0.145, x: 0, axles: 2 }] },
+  A332: { ...WB, gearAxles: 2 }, A333: { ...WB, L: 63.7, gearAxles: 2 }, A339: { ...WB, L: 63.7, span: 64, engR: 1.75, engL: 7, gearAxles: 2 }, A343: { ...WB, L: 63.6, eng: 4, engR: 1.2, engZ: 0.32, engZ2: 0.6, tip: "winglet", gearAxles: 2 }, A346: { ...WB, L: 75.36, D: 5.64, span: 63.45, eng: 4, engR: 1.4, engL: 6, engZ: 0.32, engZ2: 0.6, tip: "winglet", finH: 0.18, gearAxles: 3, centerGearAxles: 2, doors: [0.035, 0.23, 0.48, 0.74, 0.965] },
+  A359: { ...A35, gearAxles: 3, doors: [0.04, 0.31, 0.69, 0.96] }, A35K: { ...A35, L: 73.8, gearAxles: 3, doors: [0.04, 0.31, 0.69, 0.96] },
+  B788: { ...B78, gearAxles: 2, doors: [0.04, 0.31, 0.69, 0.96] }, B789: { ...B78, L: 62.8, gearAxles: 2, doors: [0.04, 0.31, 0.69, 0.96] }, B78X: { ...B78, L: 68.3, gearAxles: 3 },
+  B772: { ...B77, L: 63.7, span: 60.9, engR: 1.75, gearAxles: 3, doors: [0.035, 0.23, 0.48, 0.74, 0.965] }, B77L: { ...B77, L: 63.7, gearAxles: 3, doors: [0.035, 0.23, 0.48, 0.74, 0.965] }, B77W: { ...B77, gearAxles: 3, doors: [0.035, 0.23, 0.48, 0.74, 0.965] }, B779: { ...B77, L: 76.7, span: 71.8, tip: "raked", gearAxles: 3, doors: [0.035, 0.23, 0.48, 0.74, 0.965] },
+  B744: { ...QUAD, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }], doors: [0.035, 0.25, 0.5, 0.75, 0.965] }, B748: { ...QUAD, L: 76.3, span: 68.4, tip: "raked", engR: 1.4, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }], doors: [0.035, 0.25, 0.5, 0.75, 0.965] }, A388: { ...A380, gearUnits: [{ z: 0.045, x: 0, axles: 3 }, { z: 0.145, x: 0, axles: 2 }], doors: [0.035, 0.23, 0.43, 0.68, 0.965] },
   AT72: TPROP, AT75: { ...TPROP, propBlades: 4 }, AT76: TPROP, AT43: { ...TPROP, L: 22.7, span: 24.6, propBlades: 4 }, AT45: { ...TPROP, L: 22.7, span: 24.6, propBlades: 4 }, AT46: { ...TPROP, L: 22.7, span: 24.6 },
   DH8D: { ...TPROP, L: 32.8, D: 2.7, span: 28.4, engL: 3.8, prop: 2.05, nose: 1.4, tail: "T", propBlades: 6, windowPitch: 0.72 },
   E190: RJ, E195: { ...RJ, L: 38.7 }, E75L: { ...RJ, L: 31.7, span: 26 }, E75S: { ...RJ, L: 31.7, span: 26 }, E290: { ...RJ, L: 36.2, span: 33.7, tip: "raked" }, E295: { ...RJ, L: 41.5, D: 3.0, span: 35.1, engR: 1.0, engL: 4.2, tip: "raked", finH: 0.18 },
@@ -75,10 +75,10 @@ export function specFor(ac) {
 // --------------------------------------------------------------------------
 const W = "#fdfdfb";
 export const LIVERIES = {
-  IGO: { top: W, belly: "#1d2b80", bellyLine: -0.42, sweep: [0.3, 0.9], fin: { style: "dots", c: ["#1d2b80", "#ffffff"] }, engine: "#1d2b80", winglet: "#1d2b80", name: "IndiGo", nameColor: "#1d2b80", font: "600" },
+  IGO: { top: W, belly: "#1d2b80", bellyLine: -0.42, sweep: [0.3, 0.9], fin: { style: "indigo", c: ["#1d2b80", "#ffffff", "#12a5c7"] }, engine: "#1d2b80", winglet: "#1d2b80", name: "IndiGo", nameColor: "#1d2b80", font: "600" },
   AIC: { top: W, belly: "#8b1838", bellyLine: -0.68, cheat: [{ c: "#c9a14a", y0: -0.47, y1: -0.405 }], fin: { style: "airindia", c: ["#b8173c", "#d5ad55", "#52213e"] }, engine: "#bd1738", winglet: "#8b1838", name: "AIR INDIA", nameColor: "#b8173c", font: "700" },
-  AXB: { top: W, belly: "#e85d24", bellyLine: -0.5, sweep: [0.25, 0.8], fin: { style: "diag", c: ["#e85d24", "#14a3a5", "#ffffff"] }, engine: "#14a3a5", winglet: "#e85d24", name: "Air India Express", nameColor: "#e85d24", font: "700" },
-  AKJ: { top: W, belly: W, fin: { style: "akasa", c: ["#552064", "#f36b35", "#ffffff"] }, engine: "#f36b35", winglet: "#552064", name: "akasa air", nameColor: "#552064", font: "600" },
+  AXB: { top: W, belly: "#e85d24", bellyLine: -0.5, sweep: [0.25, 0.8], fin: { style: "airindiaexpress", c: ["#e85d24", "#14a3a5", "#52213e", "#d7b56d"] }, engine: "#14a3a5", winglet: "#e85d24", name: "Air India Express", nameColor: "#e85d24", font: "700" },
+  AKJ: { top: W, belly: W, fin: { style: "akasa", c: ["#f36b35", "#552064", "#ffffff"] }, engine: "#f36b35", winglet: "#552064", name: "akasa air", nameColor: "#552064", font: "600" },
   SEJ: { top: W, belly: "#d71920", bellyLine: -0.4, sweep: [0.28, 1.2], fin: { style: "diag", c: ["#d71920", "#f7a823", "#d71920"] }, engine: "#d71920", winglet: "#d71920", name: "SpiceJet", nameColor: "#d71920", font: "700 italic" },
   VTI: { top: W, belly: "#5b2c6f", bellyLine: -0.5, cheat: [{ c: "#b8975a", y0: -0.52, y1: -0.47 }], fin: { style: "bands", c: ["#5b2c6f", "#5b2c6f", "#b8975a", "#5b2c6f"] }, engine: "#5b2c6f", winglet: "#5b2c6f", name: "VISTARA", nameColor: "#5b2c6f", font: "500" },
   LLR: { top: W, belly: W, cheat: [{ c: "#e8792b", y0: -0.25, y1: -0.15 }], fin: { style: "diag", c: ["#2d5fa8", "#e8792b", "#ffffff"] }, engine: W, name: "Alliance Air", nameColor: "#2d5fa8", font: "700" },
@@ -195,7 +195,17 @@ function privateLivery(reg) {
 }
 
 export function liveryFor(airline, reg) {
-  if (airline && LIVERIES[airline.code]) return LIVERIES[airline.code];
+  if (airline && LIVERIES[airline.code]) {
+    const base = LIVERIES[airline.code];
+    // Air India Express applies a different Indian-art tail treatment to each
+    // aircraft. Use the registration as a stable selector for an illustrative
+    // motif family; this is not a claim about the real aircraft's assigned art.
+    if (airline.code === "AXB" && reg) {
+      const selector = [...String(reg).toUpperCase()].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 4;
+      return { ...base, fin: { ...base.fin, variant: selector } };
+    }
+    return base;
+  }
   if (airline) return defaultLivery(airline);
   return privateLivery(reg);
 }
@@ -525,10 +535,28 @@ function engines(s, f, w, liv) {
     const g = colorize(clean(nacelleGeo(R, Ln, flat)), engCol);
     g.translate(x - Ln, y, z);
     parts.push(g);
-    const intake = colorize(clean(new THREE.CircleGeometry(R * 0.8, 16)), dark);
+    const intakeX = x - Ln * 0.03;
+    const intake = colorize(clean(new THREE.CircleGeometry(R * 0.8, 24)), dark);
     intake.rotateY(Math.PI / 2);
-    intake.translate(x - Ln * 0.03, y, z);
+    intake.translate(intakeX, y, z);
     parts.push(intake);
+    // A visible intake lip and spinner make high-bypass turbofan nacelles read
+    // more clearly at the small scales used by the live airport scene.
+    const lip = clean(new THREE.TorusGeometry(R * 0.9, Math.max(0.045, R * 0.075), 8, 24));
+    lip.rotateY(Math.PI / 2);
+    lip.translate(intakeX + 0.015, y, z);
+    parts.push(colorize(lip, "#c5cbd0"));
+    const spinner = clean(new THREE.ConeGeometry(R * 0.34, R * 0.9, 16));
+    spinner.rotateZ(-Math.PI / 2);
+    spinner.translate(intakeX + R * 0.34, y, z);
+    parts.push(colorize(spinner, "#89939b"));
+    for (let i = 0; i < 8; i++) {
+      const blade = clean(new THREE.BoxGeometry(R * 0.07, R * 0.62, 0.035));
+      blade.rotateY(Math.PI / 2);
+      blade.rotateX((Math.PI * 2 * i) / 8);
+      blade.translate(intakeX + 0.035, y, z);
+      parts.push(colorize(blade, "#aeb6bd"));
+    }
   };
   const props = [];
   const wingAt = (z) => {
@@ -590,10 +618,18 @@ function engines(s, f, w, liv) {
 function gearGeometry(s, f, w, bottom) {
   const parts = [];
   const wheel = (x, z, r, wdt) => {
-    const g = new THREE.CylinderGeometry(r, r, wdt, 12);
+    const g = new THREE.CylinderGeometry(r, r, wdt, 16);
     g.rotateX(Math.PI / 2);
     g.translate(x, r, z);
     parts.push(colorize(clean(g), "#22262b"));
+    // Metallic hubs and brake faces make individual wheels readable on
+    // multi-axle main-gear bogies without adding separate scene objects.
+    for (const side of [-1, 1]) {
+      const hub = new THREE.CylinderGeometry(r * 0.34, r * 0.34, Math.max(0.035, wdt * 0.16), 12);
+      hub.rotateX(Math.PI / 2);
+      hub.translate(x, r, z + side * (wdt * 0.46));
+      parts.push(colorize(clean(hub), "#9aa1a8"));
+    }
   };
   const leg = (x, z, h) => {
     const g = new THREE.CylinderGeometry(0.12 * (f.R / 2), 0.12 * (f.R / 2), h, 6);
@@ -609,6 +645,15 @@ function gearGeometry(s, f, w, bottom) {
   const mainX = s.engPos === "rear" ? w.xLE - w.cr * 0.8 : w.xLE - w.cr * 0.75;
   const baseZ = s.wing === "high" ? f.R * 0.9 : Math.max(f.R * 1.1, s.span * 0.1);
   const units = s.gearUnits || [{ z: null, x: 0, axles: s.gearAxles || 1 }];
+  if (s.centerGearAxles) {
+    const x = mainX + (s.centerGearX || 0);
+    leg(x, 0, bottom + f.R * 0.4);
+    for (let axle = 0; axle < s.centerGearAxles; axle++) {
+      const xWheel = x + (axle - (s.centerGearAxles - 1) / 2) * r * 1.65;
+      wheel(xWheel, -r * 0.72, r, r * 0.72);
+      wheel(xWheel, r * 0.72, r, r * 0.72);
+    }
+  }
   for (const side of [1, -1]) {
     for (const unit of units) {
       const x = mainX + (unit.x || 0);
@@ -646,6 +691,19 @@ function drawFin(liv) {
   g.fillRect(0, 0, S, S);
   const r = rand(7);
   switch (liv.fin.style) {
+    case "indigo": {
+      // IndiGo's tail is a dark-blue field with a dense, pale dotted motif.
+      // The dots follow a rising diagonal wave rather than a generic checker.
+      for (let y = 12; y < S; y += 15) for (let x = 10; x < S; x += 15) {
+        const wave = Math.sin((x / S) * Math.PI * 1.6 + (y / S) * Math.PI * 0.7);
+        const density = Math.max(0, Math.min(1, 0.58 + wave * 0.34 - y / S * 0.18));
+        if (r() > density) continue;
+        const rad = 1.2 + 2.5 * density;
+        g.fillStyle = (x + y) % 4 === 0 ? c[2] : c[1];
+        g.beginPath(); g.arc(x + (y % 30 ? 5 : 0), y, rad, 0, Math.PI * 2); g.fill();
+      }
+      break;
+    }
     case "dots": {
       g.fillStyle = c[1];
       for (let y = 18; y < S; y += 17) for (let x = 12; x < S; x += 17) {
@@ -694,20 +752,67 @@ function drawFin(liv) {
     }
     case "akasa": {
       g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
-      // Sun disc and tapered rays, biased toward the leading edge like the fin mark.
+      // A simplified Rising A: a forward-leaning wing/sun form in passionate
+      // purple over Akasa's sunrise-orange tail.
       g.fillStyle = c[1];
-      g.beginPath(); g.arc(S * 0.68, S * 0.52, S * 0.19, 0, Math.PI * 2); g.fill();
-      for (let i = 0; i < 13; i++) {
-        const a = -Math.PI * 0.88 + (i / 12) * Math.PI * 1.25;
-        const r0 = S * 0.23, r1 = S * 0.49;
-        g.beginPath();
-        g.moveTo(S * 0.68 + Math.cos(a - 0.035) * r0, S * 0.52 + Math.sin(a - 0.035) * r0);
-        g.lineTo(S * 0.68 + Math.cos(a) * r1, S * 0.52 + Math.sin(a) * r1);
-        g.lineTo(S * 0.68 + Math.cos(a + 0.035) * r0, S * 0.52 + Math.sin(a + 0.035) * r0);
-        g.closePath(); g.fill();
+      g.beginPath();
+      g.moveTo(S * 0.18, S * 0.82);
+      g.quadraticCurveTo(S * 0.38, S * 0.38, S * 0.7, S * 0.12);
+      g.quadraticCurveTo(S * 0.66, S * 0.48, S * 0.91, S * 0.83);
+      g.lineTo(S * 0.68, S * 0.72);
+      g.lineTo(S * 0.55, S * 0.48);
+      g.lineTo(S * 0.39, S * 0.86);
+      g.closePath(); g.fill();
+      g.beginPath(); g.arc(S * 0.69, S * 0.18, S * 0.075, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = c[2]; g.lineWidth = 5;
+      g.beginPath(); g.moveTo(S * 0.12, S * 0.9); g.quadraticCurveTo(S * 0.48, S * 0.78, S * 0.88, S * 0.94); g.stroke();
+      break;
+    }
+    case "airindiaexpress": {
+      // Each aircraft receives one of four illustrative Indian folk-art
+      // pattern families, reflecting the carrier's Tales of India concept.
+      const variant = liv.fin.variant || 0;
+      const bg = c[0], accent = c[1], dark = c[2], gold = c[3];
+      g.fillStyle = bg; g.fillRect(0, 0, S, S);
+      if (variant === 0) { // Bandhani-inspired dotted medallions
+        for (let y = 18; y < S; y += 28) for (let x = 18; x < S; x += 28) {
+          g.strokeStyle = gold; g.lineWidth = 2;
+          g.beginPath(); g.arc(x, y, 8, 0, Math.PI * 2); g.stroke();
+          for (let k = 0; k < 8; k++) {
+            const a = k * Math.PI / 4;
+            g.fillStyle = accent; g.beginPath();
+            g.arc(x + Math.cos(a) * 12, y + Math.sin(a) * 12, 2.2, 0, Math.PI * 2); g.fill();
+          }
+        }
+      } else if (variant === 1) { // Warli-inspired figures and circles
+        g.strokeStyle = gold; g.lineWidth = 3;
+        for (let y = 28; y < S; y += 54) for (let x = 24; x < S; x += 58) {
+          g.beginPath(); g.arc(x, y, 7, 0, Math.PI * 2); g.stroke();
+          g.beginPath(); g.moveTo(x, y + 8); g.lineTo(x, y + 28); g.moveTo(x - 12, y + 15); g.lineTo(x + 12, y + 15);
+          g.moveTo(x, y + 28); g.lineTo(x - 10, y + 42); g.moveTo(x, y + 28); g.lineTo(x + 10, y + 42); g.stroke();
+        }
+      } else if (variant === 2) { // Patola-inspired diamonds
+        for (let y = -S; y < S * 2; y += 32) for (let x = -S; x < S * 2; x += 32) {
+          g.save(); g.translate(x, y); g.rotate(Math.PI / 4);
+          g.fillStyle = accent; g.fillRect(-8, -8, 16, 16);
+          g.strokeStyle = gold; g.lineWidth = 2; g.strokeRect(-13, -13, 26, 26);
+          g.restore();
+        }
+      } else { // Kalamkari-inspired scrolling vine
+        g.strokeStyle = gold; g.lineWidth = 4;
+        for (let y = 18; y < S; y += 38) {
+          g.beginPath(); g.moveTo(0, y);
+          g.bezierCurveTo(S * 0.3, y - 24, S * 0.6, y + 24, S, y);
+          g.stroke();
+          for (let x = 35; x < S; x += 58) {
+            g.fillStyle = dark; g.beginPath(); g.ellipse(x, y, 7, 13, Math.PI / 4, 0, Math.PI * 2); g.fill();
+          }
+        }
       }
-      g.strokeStyle = c[2]; g.lineWidth = 7;
-      g.beginPath(); g.moveTo(S * 0.1, S * 0.83); g.quadraticCurveTo(S * 0.48, S * 0.75, S * 0.9, S * 0.9); g.stroke();
+      // A narrow contrasting leading-edge sweep ties the individual motifs
+      // back to the orange/turquoise airline palette.
+      g.fillStyle = dark;
+      g.beginPath(); g.moveTo(S * 0.82, 0); g.lineTo(S, 0); g.lineTo(S, S); g.lineTo(S * 0.94, S); g.closePath(); g.fill();
       break;
     }
     case "airindia": {
@@ -787,17 +892,58 @@ function titleTexture(liv, mirror) {
   return tex;
 }
 
-function windowTexture() {
+function registrationTexture(reg, mirror) {
+  const W = 512, H = 96;
   const cv = document.createElement("canvas");
-  cv.width = 64; cv.height = 16;
+  cv.width = W; cv.height = H;
   const g = cv.getContext("2d");
-  g.clearRect(0, 0, 64, 16);
-  g.fillStyle = "#2a3138";
-  for (let i = 0; i < 4; i++) { g.beginPath(); g.roundRect(i * 16 + 4, 3, 8, 10, 3); g.fill(); }
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = "#343a40";
+  g.font = '600 48px "Inter", "Helvetica Neue", Arial, sans-serif';
+  g.textBaseline = "middle";
+  g.textAlign = "center";
+  if (mirror) { g.translate(W, 0); g.scale(-1, 1); }
+  g.fillText(String(reg || "").trim().toUpperCase(), W / 2, H / 2 + 2, W * 0.94);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function windowTexture() {
+  // Eight individually framed cabin windows per texture tile. The texture is
+  // repeated at a type-specific pitch, so narrowbodies, regional jets and
+  // business aircraft no longer inherit one generic window count.
+  const cv = document.createElement("canvas");
+  cv.width = 128; cv.height = 16;
+  const g = cv.getContext("2d");
+  g.clearRect(0, 0, 128, 16);
+  for (let i = 0; i < 8; i++) {
+    const x = i * 16 + 5;
+    g.fillStyle = "#18232d";
+    g.beginPath(); g.roundRect(x, 3, 6, 10, 2.8); g.fill();
+    g.fillStyle = "rgba(151,184,205,0.42)";
+    g.fillRect(x + 1, 4, 1, 6);
+  }
   const t = new THREE.CanvasTexture(cv);
   t.wrapS = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
   return t;
+}
+
+function doorTexture(spec) {
+  const cv = document.createElement("canvas"); cv.width = 512; cv.height = 128;
+  const g = cv.getContext("2d");
+  const drawDoor = (u, emergency = false) => {
+    const x = u * cv.width, w = emergency ? 9 : 15, h = emergency ? 52 : 92, y = cv.height - h - 8;
+    g.fillStyle = "rgba(31,42,52,0.9)"; g.strokeStyle = "rgba(224,231,236,0.95)"; g.lineWidth = 3;
+    g.beginPath(); g.roundRect(x - w / 2, y, w, h, [w / 2, w / 2, 2, 2]); g.fill(); g.stroke();
+    g.strokeStyle = "rgba(154,190,207,0.9)"; g.lineWidth = 2; g.strokeRect(x - w / 2 + 3, y + 7, w - 6, emergency ? 13 : 20);
+  };
+  for (const u of (spec.doors || [0.06, 0.94])) drawDoor(u);
+  for (const u of (spec.exits || [])) drawDoor(u, true);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; return tex;
 }
 
 // A curved strip that sits just outside the fuselage, between two angles (0 = top),
@@ -908,9 +1054,25 @@ function template(spec, liv, typeKey) {
       strips.push({ geo: g, side });
     }
     const winStrips = [];
+    const doorStrips = [];
+    const regStrips = [];
     const cabinStart = x0 + f.L * 0.02;
     const cabinEnd = f.xNose - f.noseLen * 0.15;
     for (const side of [1, -1]) {
+      // Registration marks sit on the aft fuselage, behind the cabin title.
+      // Geometry is shared by all aircraft; the live registration is a small
+      // per-model texture so it does not multiply the cached aircraft templates.
+      if (!liv.reg) {
+        const regStart = f.xTail + f.L * 0.02;
+        const regEnd = Math.min(f.xTail + f.L * 0.18, f.xNose - f.L * 0.04);
+        if (regEnd > regStart) {
+          const reg = bodyStrip(f, regStart, regEnd, 0.42, 1.12, side, 0.013);
+          reg.translate(0, lift, 0);
+          regStrips.push({ geo: reg, side });
+        }
+      }
+      const doors = bodyStrip(f, cabinStart, cabinEnd, 0.72, 1.5, side, 0.014);
+      doors.translate(0, lift, 0); doorStrips.push({ geo: doors, side });
       const lower = bodyStrip(f, cabinStart, cabinEnd, 1.2, 1.38, side, 0.01);
       lower.translate(0, lift, 0);
       winStrips.push({ geo: lower, len: cabinEnd - cabinStart, pitch: spec.windowPitch || 0.86 });
@@ -923,7 +1085,7 @@ function template(spec, liv, typeKey) {
     }
     const cockpit = cockpitGeometry(spec, f);
     cockpit.translate(0, lift, 0);
-    t = { body, fin: fin.geo, gear, strips, winStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
+    t = { body, fin: fin.geo, gear, strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
   }
   cache.set(key, t);
   return t;
@@ -957,16 +1119,26 @@ export function buildAircraft(ac, airline) {
     const m = material(`title${s.side}${lk}`, () => new THREE.MeshLambertMaterial({ map: titleTexture(liv, s.side < 0), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     group.add(new THREE.Mesh(s.geo, m));
   }
+  const registration = !liv.reg ? String(ac.r || "").trim().toUpperCase() : "";
+  if (registration && t.regStrips?.length) for (const s of t.regStrips) {
+    const key = `registration:${registration}:${s.side}`;
+    const m = material(key, () => new THREE.MeshLambertMaterial({ map: registrationTexture(registration, s.side < 0), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    group.add(new THREE.Mesh(s.geo, m));
+  }
   if (t.cockpit) {
     const glass = material("cockpitGlass", () => new THREE.MeshPhongMaterial({ color: 0x26313b, specular: 0x7f93a6, shininess: 70, polygonOffset: true, polygonOffsetFactor: -3 }));
     group.add(new THREE.Mesh(t.cockpit, glass));
   }
+  if (t.doorStrips?.length) {
+    const doorMat = material(`doors${lk}`, () => new THREE.MeshLambertMaterial({ map: doorTexture(spec), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
+    for (const d of t.doorStrips) group.add(new THREE.Mesh(d.geo, doorMat));
+  }
   if (!winTex) winTex = windowTexture();
   for (const s of t.winStrips) {
-    const m = material(`win${Math.round(s.len)}`, () => {
+    const m = material(`win${Math.round(s.len)}-${Math.round((s.pitch || 0.96) * 100)}`, () => {
       const tex = winTex.clone();
       tex.needsUpdate = true;
-      tex.repeat.set(s.len / (4 * (s.pitch || 0.86)), 1);
+      tex.repeat.set(s.len / (8 * (s.pitch || 0.96)), 1);
       return new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     });
     group.add(new THREE.Mesh(s.geo, m));
