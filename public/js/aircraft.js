@@ -601,10 +601,18 @@ function engines(s, f, w, liv) {
 function gearGeometry(s, f, w, bottom) {
   const parts = [];
   const wheel = (x, z, r, wdt) => {
-    const g = new THREE.CylinderGeometry(r, r, wdt, 12);
+    const g = new THREE.CylinderGeometry(r, r, wdt, 16);
     g.rotateX(Math.PI / 2);
     g.translate(x, r, z);
     parts.push(colorize(clean(g), "#22262b"));
+    // Metallic hubs and brake faces make individual wheels readable on
+    // multi-axle main-gear bogies without adding separate scene objects.
+    for (const side of [-1, 1]) {
+      const hub = new THREE.CylinderGeometry(r * 0.34, r * 0.34, Math.max(0.035, wdt * 0.16), 12);
+      hub.rotateX(Math.PI / 2);
+      hub.translate(x, r, z + side * (wdt * 0.46));
+      parts.push(colorize(clean(hub), "#9aa1a8"));
+    }
   };
   const leg = (x, z, h) => {
     const g = new THREE.CylinderGeometry(0.12 * (f.R / 2), 0.12 * (f.R / 2), h, 6);
