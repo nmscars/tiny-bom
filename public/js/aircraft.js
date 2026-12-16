@@ -112,7 +112,7 @@ export function specFor(ac) {
 }
 
 // --------------------------------------------------------------------------
-// Airline colour schemes (simplified: colours, stripes and tail patterns only, no logos)
+// Airline-standard liveries: carrier-specific fuselage paint, tail artwork and wordmarks.
 // --------------------------------------------------------------------------
 const W = "#fdfdfb";
 export const LIVERIES = {
@@ -127,7 +127,7 @@ export const LIVERIES = {
   FLG: { top: W, belly: "#21a0a0", bellyLine: -0.55, fin: { style: "diag", c: ["#21a0a0", "#f2c14e", "#ffffff"] }, engine: "#21a0a0", name: "fly91", nameColor: "#21a0a0", font: "700" },
   BDA: { top: W, belly: "#1b4da0", bellyLine: -0.4, fin: { style: "diag", c: ["#1b4da0", "#e2231a", "#ffffff"] }, engine: W, name: "BLUE DART", nameColor: "#1b4da0", font: "800" },
   UAE: { top: W, belly: "#f1f0ec", bellyLine: -0.58, cheat: [{ c: "#d4202a", y0: -0.25, y1: -0.18, t0: 0.18, t1: 0.96 }], fin: { style: "emirates", signature: "emirates", c: ["#f7f7f4", "#d4202a", "#00843d", "#111111"], mark: "UAE", markColor: "#d4202a" }, engine: "#e9e9e6", winglet: "#d4202a", name: "Emirates", nameArabic: "الإمارات", nameColor: "#9a7b3f", font: "700" },
-  ETD: { top: W, belly: "#f0eee8", bellyLine: -0.56, rear: { t: 0.22, slant: 0.05, c: ["#bd8b3c", "#d9b779", "#8c6a3e", "#efe1c2", "#c5b9a7"] }, fin: { style: "solid", signature: "etihad", c: ["#bd8b3c", "#d9b779", "#8c6a3e", "#efe1c2", "#c5b9a7"], mark: "ETD", markColor: "#8c6a3e" }, engine: "#e2d6bd", winglet: "#bd8b3c", name: "ETIHAD", nameArabic: "الاتحاد", nameColor: "#8c6a3e", font: "600" },
+  ETD: { top: W, belly: "#f0eee8", bellyLine: -0.56, rearFacets: ["#bd8b3c", "#d9b779", "#8c6a3e", "#efe1c2", "#c5b9a7"], rearFacetEnd: 0.24, fin: { style: "solid", signature: "etihad", c: ["#bd8b3c", "#d9b779", "#8c6a3e", "#efe1c2", "#c5b9a7"], mark: "ETD", markColor: "#8c6a3e" }, engine: "#e2d6bd", winglet: "#bd8b3c", name: "ETIHAD", nameArabic: "الاتحاد", nameColor: "#8c6a3e", font: "600" },
   QTR: { top: "#f8f8f6", belly: "#d8d9db", bellyLine: -0.54, cheat: [{ c: "#5c0632", y0: -0.25, y1: -0.17, t0: 0.16, t1: 0.97 }], fin: { style: "qatar", signature: "qatar", c: ["#5c0632", "#c9c6c5"], mark: "QTR", markColor: "#e6e3e1" }, engine: "#d8d9db", winglet: "#5c0632", name: "QATAR", nameColor: "#5c0632", font: "700" },
   FDB: { top: W, belly: "#00305e", bellyLine: -0.45, sweep: [0.3, 0.9], fin: { style: "solid", c: ["#f26a21"] }, engine: "#00305e", winglet: "#f26a21", name: "flydubai", nameColor: "#00305e", font: "700" },
   ABY: { top: W, belly: W, fin: { style: "stripes", c: ["#e2001a", "#ffffff", "#00843d"] }, engine: W, winglet: "#e2001a", name: "Air Arabia", nameColor: "#e2001a", font: "700" },
@@ -436,13 +436,23 @@ function paintFuselage(liv, t, yr, cosA, frame, x) {
   if (liv.sweep && t < liv.sweep[0]) line += ((liv.sweep[0] - t) / liv.sweep[0]) * liv.sweep[1];
   if (yr < line) c = liv.belly;
   if (liv.rear) {
-    // patchwork across the rear fuselage, its front edge slanting back towards the bottom
+    // Legacy patchwork rear-fuselage treatment for liveries that use it.
     const edge = liv.rear.t + (liv.rear.slant || 0) * yr;
     if (t < edge) {
       const i = Math.floor(t * 40), j = Math.floor((yr + 2) * 3);
       const h = Math.abs(Math.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1;
       c = liv.rear.c[Math.floor(h * liv.rear.c.length)];
     }
+  }
+  if (liv.rearFacets && t < (liv.rearFacetEnd || 0.24)) {
+    // Deterministic triangular facets continue Etihad's tail tessellation
+    // onto the aft fuselage instead of using noisy random colour patches.
+    const u = t / (liv.rearFacetEnd || 0.24);
+    const gx = Math.floor(u * 7), gy = Math.floor((yr + 1) * 5);
+    const fx = u * 7 - gx, fy = (yr + 1) * 5 - gy;
+    const triangle = fx + fy > 1 ? 1 : 0;
+    const palette = liv.rearFacets;
+    c = palette[(gx * 3 + gy * 5 + triangle * 2) % palette.length];
   }
   for (const ch of liv.cheat || []) {
     if (yr >= ch.y0 && yr <= ch.y1 && t >= (ch.t0 ?? 0.08) && t <= (ch.t1 ?? 0.96)) c = ch.c;
@@ -1361,9 +1371,9 @@ function drawSignatureFin(g, style, c, S) {
         g.lineTo(S*1.04, S*(y+.12)); g.bezierCurveTo(S*.56, S*(y+.26+bend), S*.22, S*(y+.02+bend), -S*.04, S*(y+.07));
         g.closePath(); g.fill();
       };
-      ribbon(.48, -.02, color(1, '#d4202a'));
-      ribbon(.59, -.015, color(2, '#00843d'));
-      ribbon(.70, .015, color(3, '#111111'));
+      ribbon(.45, -.02, color(2, '#00843d'));
+      ribbon(.57, -.015, '#f7f7f4');
+      ribbon(.69, .015, color(3, '#111111'));
       // Red hoist stripe joins the three flowing flag bands.
       g.fillStyle = color(1, '#d4202a'); g.beginPath();
       g.moveTo(S*.08,S*.36); g.lineTo(S*.2,S*.32); g.lineTo(S*.14,S*.82); g.lineTo(S*.02,S*.86); g.closePath(); g.fill();
