@@ -312,11 +312,11 @@ function syncScheduled() {
   if (!ap) return;
   const now = Date.now();
   const list = state.boardList || [];
-  const deps = list.filter((f) => f.dir === "dep");
+  const deps = list.filter((f) => f.dir === "dep" && !/cancelled|canceled|diverted/i.test(f.status || ""));
   const live = [...fleet.planes.values()].filter((p) => !p.scheduled);
   const heard = (f) => f && live.some((p) => (f.hex && p.hex === f.hex) || (p.ac?.flight && (p.ac.flight === f.cs || p.ac.flight === f.num)));
-  const want = new Map(); // still at the gate
-  const leave = new Map(); // due to push back now
+  const want = new Map(); // aircraft that should remain parked at the gate
+  const leave = new Map(); // aircraft whose listed pushback window has opened
   for (const f of list) {
     if (f.dir !== "arr" || !f.time) continue;
     const age = now - f.time;
@@ -324,14 +324,23 @@ function syncScheduled() {
     const d = (f.reg || f.hex) && deps.find((x) => (f.reg && x.reg === f.reg) || (f.hex && x.hex === f.hex));
     const key = "sched-" + (f.reg || f.hex || f.label || f.cs || f.num);
     if (heard(f) || heard(d)) continue; // a receiver can hear it: the live plane wins
-    // It leaves at its next departure on the board. If we know which aircraft it is and
-    // the board (about 9 hours ahead) has no departure for it, it's staying put: night stop
-    // or maintenance. It never pushes back on a guess. Only when the board can't tell us
-    // which aircraft it was do we assume a typical ~75 min turnaround, and then it simply fades out.
+
     const known = !!(f.reg || f.hex);
-    const outAt = d && d.time ? d.time : known ? Infinity : f.time + 75 * 60e3;
-    if (now < outAt) { if (age <= 3 * 3600e3) want.set(key, { f, d }); }
-    else if (d && now - outAt < 10 * 60e3) leave.set(key, { f, d }); // only a real, listed departure pushes back
+    if (d && d.pushbackAt) {
+      // The board's scheduled/revised departure time drives pushback. A runwayTime
+      // is actual take-off data and must never be replayed as a new departure.
+      const pushbackAt = d.pushbackAt;
+      if (now < pushbackAt) {
+        if (age <= 3 * 3600e3) want.set(key, { f, d });
+      } else if (now - pushbackAt < 18 * 60e3) {
+        leave.set(key, { f, d });
+      }
+      continue;
+    }
+
+    // If the board has no planned departure time, do not invent one. Known tails
+    // can remain parked (night stop/maintenance); unidentifiable arrivals fade out.
+    if (!d && known && age <= 3 * 3600e3) want.set(key, { f, d: null });
   }
   for (const [hex, p] of fleet.planes) {
     if (!p.scheduled) continue;
@@ -363,13 +372,14 @@ function syncScheduled() {
 function startDeparture(p, d) {
   const ap = fleet.airport;
   const gate = p.plan?.gate;
-  const plan = gate && ap.planTaxiOut(gate, ap.lastLanding || "27");
+  if (!d || !d.pushbackAt || /cancelled|canceled|diverted/i.test(d.status || "")) return;
+  const selectedRunway = ap.chooseDepartureRunway(d.runway, state.boardList || []);
+  const plan = gate && selectedRunway && ap.planTaxiOut(gate, selectedRunway.name, selectedRunway.source);
   if (!plan) { ap.release(p.hex); fleet.remove(p.hex); return; }
-  p.departing = true; // the gate stays taken until it has pushed back and moved off
-  if (d) {
-    p.board = d;
-    p.ac = { ...p.ac, flight: d.cs || d.num || p.ac.flight };
-  } else p.nextUnknown = true;
+  p.departing = true; // only a listed departure can start a simulated pushback
+  p.board = d;
+  p.boardRunway = d.runway || null;
+  p.ac = { ...p.ac, flight: d.cs || d.num || p.ac.flight };
   p.startEstimate(new Mover(plan));
   p.plan = plan;
   if (state.selected === p.hex) renderCard();
@@ -380,7 +390,7 @@ function boardRoute(p) {
   const ac = p.ac || {};
   if (p.scheduled && p.board && !p.nextUnknown) {
     const f = p.board, other = { icao_code: f.ap.icao, iata_code: f.ap.iata, municipality: f.ap.name, latitude: f.ap.lat, longitude: f.ap.lon };
-    return { board: true, label: f.label, airline: { name: f.airline }, origin: f.dir === "arr" ? other : MUMBAI, destination: f.dir === "arr" ? MUMBAI : other };
+    return { board: true, flightRecord: f, runway: f.runway || null, label: f.label, airline: { name: f.airline }, origin: f.dir === "arr" ? other : MUMBAI, destination: f.dir === "arr" ? MUMBAI : other };
   }
   const b = state.board;
   let c = (ac.flight && b.byCs.get(ac.flight)) || (ac.hex && b.byHex.get(ac.hex));
@@ -403,7 +413,7 @@ function boardRoute(p) {
     f = c.find((x) => x.dir === "dep" && !/departed/i.test(x.status || "")) || c[0];
   }
   const other = { icao_code: f.ap.icao, iata_code: f.ap.iata, municipality: f.ap.name, latitude: f.ap.lat, longitude: f.ap.lon };
-  return { board: true, label: f.label, airline: { name: f.airline }, origin: f.dir === "arr" ? other : MUMBAI, destination: f.dir === "arr" ? MUMBAI : other };
+  return { board: true, flightRecord: f, runway: f.runway || null, label: f.label, airline: { name: f.airline }, origin: f.dir === "arr" ? other : MUMBAI, destination: f.dir === "arr" ? MUMBAI : other };
 }
 
 // Flightradar24 answers for planes the board doesn't cover (via /api/fr24)
@@ -554,7 +564,11 @@ function statusLine(p, route) {
   if (p.scheduled && p.departing) {
     const rw = p.plan?.runway ? `runway ${p.plan.runway}` : "the runway";
     const t = p.board?.time && !p.nextUnknown ? new Date(p.board.time).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : null;
-    const why = p.nextUnknown ? "Its next flight isn't on the board, so this is our guess at its turnaround." : `The airport's board has it leaving${t ? ` at ${t}` : ""}.`;
+    const source = p.plan?.runwaySource === "departure board" ? "The departure board specifies this runway." :
+      p.plan?.runwaySource === "recent departure board traffic" ? "The runway is inferred from recent departures on the airport board." :
+      p.plan?.runwaySource === "recent observed landing" ? "The runway is inferred from recent observed arrivals." :
+      "The runway is an estimate because the board has not published one.";
+    const why = `The airport's departure board lists ${p.board?.label || "this flight"}${t ? ` at ${t}` : ""}. ${source}`;
     return {
       pushback: `Pushing back from the gate (estimated). ${why}`,
       taxi: `Taxiing to ${rw} (estimated). ${why}`,
@@ -576,6 +590,7 @@ function statusLine(p, route) {
     const rw = p.plan?.runway ? `runway ${p.plan.runway}` : "the runway";
     const term = p.plan?.gate?.term === "GA" ? "the private-jet apron by the hangars" : p.plan?.gate ? "the gate" : "the apron";
     return {
+      holding: `Following one simulated holding circuit before joining final for ${rw}.`,
       approach: `Transponder's gone quiet, so we're estimating: lining up for ${rw}`,
       rollout: `Touched down on ${rw} (estimated)`,
       taxi: `Taxiing to ${term} (estimated)`,
@@ -597,7 +612,7 @@ function statusLine(p, route) {
 function classify(p) {
   const ac = p.ac || {};
   if (p.mover && p.departing) return ["takeoff", "climb"].includes(p.mover.phase) ? "dep" : "ground";
-  if (p.mover) return p.mover.phase === "approach" ? "arr" : "ground";
+  if (p.mover) return ["approach", "holding"].includes(p.mover.phase) ? "arr" : "ground";
   if (p.onGround) return "ground";
   const r = routeFor(p);
   if (r) {
@@ -976,7 +991,12 @@ async function boot() {
     if (state.selected === hex) closeCard();
     return true;
   };
-  fleet.isArrival = (p) => classify(p) === "arr";
+  fleet.isArrival = (p) => {
+    const board = boardRoute(p);
+    p.boardFlight = board?.board ? board.flightRecord : null;
+    p.boardRunway = board?.board ? board.runway || null : null;
+    return classify(p) === "arr";
+  };
   fleet.isOverflight = (p) => classify(p) === "other";
   fleet.onGaveUp = (p) => {
     if (state.selected === p.hex) {
