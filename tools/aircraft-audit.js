@@ -219,10 +219,10 @@ for (const marker of ["pushbackAt","chooseDepartureRunway(d.runway","flightRecor
 assert.ok(gateAllocationSource.includes("export function rankGateCandidates(gates, near)"), "Stable gate candidate ranking helper is missing");
 assert.ok(groundSource.includes("return rankGateCandidates(pool, near)[0]"), "Arrivals must select the nearest compatible gate deterministically");
 assert.ok(taxiwayControlSource.includes("export function resolveTaxiwayReservations(candidates)"), "Taxiway reservation controller is missing");
-assert.ok(serviceRoutingSource.includes("export function buildApronRouteNetwork"), "Mapped service road graph is missing");
-assert.ok(serviceRoutingSource.includes("export function routeServiceVehicle"), "Service vehicle road routing is missing");
+assert.ok(serviceRoutingSource.includes("export function buildApronRouteNetwork"), "Mapped apron route graph is missing");
+assert.ok(serviceRoutingSource.includes("export function routeServiceVehicle"), "Service vehicle route planner is missing");
 assert.ok(serviceRoutingSource.includes("export function isServiceStandClear"), "Aircraft stand clearance check is missing");
-assert.ok(sceneSource.includes("routeServiceVehicle(serviceRoadNetwork"), "Apron vehicles must follow mapped road routes");
+assert.ok(sceneSource.includes("routeServiceVehicle(apronRouteNetwork"), "Apron vehicles must follow mapped apron routes");
 assert.ok(sceneSource.includes("hasVehicleClearance(next"), "Apron vehicles must maintain vehicle separation");
 assert.ok(planesSource.includes("const reservationBlocked = resolveTaxiwayReservations(reservations)"), "Ground traffic must apply taxiway reservations");
 assert.ok(appSource.includes("rankGateCandidates(free, centre)[0]") || read("public/js/planes.js").includes("rankGateCandidates(free, centre)[0]"), "Board-only parked aircraft must use stable terminal stand allocation");
