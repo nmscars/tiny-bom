@@ -76,8 +76,10 @@ export function buildHoldingCircuit(fix, direction, options = {}) {
  * A runwayTime is treated as an actual runway movement, so never replay it.
  * Times are Unix milliseconds, as returned by Date.parse().
  */
-export function scheduledPushbackAt(direction, revisedTime, scheduledTime, runwayTime) {
-  if (direction !== "dep" || runwayTime) return null;
+export function scheduledPushbackAt(direction, revisedTime, scheduledTime, runwayTime, now = Date.now()) {
+  if (direction !== "dep") return null;
+  const actualRunwayTime = Number(runwayTime);
+  if (Number.isFinite(actualRunwayTime) && actualRunwayTime > 0 && actualRunwayTime <= now) return null;
   const planned = Number(revisedTime || scheduledTime);
   return Number.isFinite(planned) && planned > 0 ? planned - 10 * 60 * 1000 : null;
 }

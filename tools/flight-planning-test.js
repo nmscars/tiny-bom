@@ -12,8 +12,9 @@ assert.equal(resolveRunwayDesignation("38", ends), null);
 assert.equal(resolveRunwayDesignation(null, ends), null);
 assert.equal(scheduledPushbackAt("dep", 2_000_000, 1_900_000, null), 1_400_000);
 assert.equal(scheduledPushbackAt("dep", null, 1_900_000, null), 1_300_000);
-assert.equal(scheduledPushbackAt("dep", 2_000_000, 1_900_000, 2_100_000), null);
-assert.equal(scheduledPushbackAt("arr", 2_000_000, 1_900_000, null), null);
+assert.equal(scheduledPushbackAt("dep", 2_000_000, 1_900_000, 2_100_000, 2_200_000), null);
+assert.equal(scheduledPushbackAt("dep", 2_000_000, 1_900_000, 2_100_000, 1_800_000), 1_400_000);
+assert.equal(scheduledPushbackAt("arr", 2_000_000, 1_900_000, null, 1_500_000), null);
 
 const fix = { x: 1200, z: -8500 };
 const circuit = buildHoldingCircuit(fix, { x: 0, z: -1 }, {
