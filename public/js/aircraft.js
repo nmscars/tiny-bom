@@ -240,6 +240,66 @@ export const LIVERIES = {
   TUI: { top: W, belly: W, fin: { style: "solid", c: ["#c8102e"] }, engine: W, winglet: "#c8102e", name: "TUI", nameColor: "#c8102e", font: "800" },
 };
 
+export const LIVERY_VARIANTS = {
+  "AIC:heritage": {
+    variantLabel: "Maharaja heritage",
+    fin: { style: "airindia", c: ["#b8173c", "#d5ad55", "#52213e"] },
+    belly: "#8b1838", bellyLine: -0.66,
+    cheat: [{ c: "#c9a14a", y0: -0.46, y1: -0.4 }],
+    engine: "#bd1738", winglet: "#8b1838",
+    name: "AIR INDIA", nameColor: "#b8173c",
+  },
+  "BAW:world-tail": {
+    variantLabel: "World Tail inspired",
+    fin: { style: "british", c: ["#0b1f53", "#c8102e", "#ffffff", "#3d63a2"] },
+    belly: "#19254b", bellyLine: -0.32,
+    cheat: [{ c: "#c8102e", y0: -0.31, y1: -0.25, t0: 0.18, t1: 0.82 }],
+    winglet: "#1c2a5a", engine: "#d9dbdf",
+  },
+  "JAL:classic": {
+    variantLabel: "Tsurumaru classic",
+    fin: { style: "jal", c: ["#ffffff", "#c8102e"] },
+    belly: "#ececea", bellyLine: -0.55,
+    cheat: [{ c: "#c8102e", y0: -0.25, y1: -0.17, t0: 0.18, t1: 0.98 }],
+    engine: "#ffffff", winglet: "#c8102e",
+  },
+  "KLM:classic": {
+    variantLabel: "Classic blue",
+    fin: { style: "stripes", c: ["#003b7a", "#ffffff", "#00a1de"] },
+    belly: "#e5e7e7", bellyLine: -0.57,
+    cheat: [{ c: "#003b7a", y0: -0.25, y1: -0.17, t0: 0.18, t1: 0.96 }],
+    engine: "#e5e8ec", winglet: "#003b7a",
+  },
+  "QFA:classic": {
+    variantLabel: "Classic flying kangaroo",
+    fin: { style: "qantas", c: ["#d71920", "#ffffff"] },
+    belly: "#e2e3e2", bellyLine: -0.58,
+    cheat: [{ c: "#d71920", y0: -0.25, y1: -0.17, t0: 0.18, t1: 0.97 }],
+    engine: "#f4f3f0", winglet: "#d71920",
+  },
+  "UAL:tulip": {
+    variantLabel: "Tulip heritage inspired",
+    fin: { style: "united", c: ["#0b2f62", "#59a2d8", "#ffffff"] },
+    belly: "#0b2c5d", bellyLine: -0.28,
+    cheat: [{ c: "#0b2c5d", y0: -0.29, y1: -0.18, t0: 0.18, t1: 0.97 }],
+    engine: "#0b2c5d", winglet: "#0b2c5d",
+  },
+  "DLH:retro": {
+    variantLabel: "Classic crane inspired",
+    fin: { style: "lufthansa", c: ["#071b49", "#ffcc00"] },
+    belly: "#dfe1e1", bellyLine: -0.56,
+    cheat: [{ c: "#0a1d3d", y0: -0.25, y1: -0.18, t0: 0.18, t1: 0.96 }],
+    engine: "#e5e7e8", winglet: "#0a1d3d",
+  },
+  "SIA:batik": {
+    variantLabel: "Batik inspired special",
+    fin: { style: "singapore", c: ["#f8f8f5", "#1d3c78", "#d6ad53"] },
+    belly: "#d8d9d6", bellyLine: -0.57,
+    cheat: [{ c: "#1d3c78", y0: -0.26, y1: -0.19, t0: 0.18, t1: 0.96 }],
+    engine: "#ffffff", winglet: "#1d3c78",
+  },
+};
+
 function defaultLivery(airline) {
   const c = airline?.color || "#7d8894";
   return { top: W, belly: W, cheat: [{ c, y0: -0.22, y1: -0.12 }], fin: { style: "solid", c: [c] }, engine: "#e4e6e8", winglet: c, name: airline?.name || "", nameColor: c, font: "700" };
@@ -248,9 +308,11 @@ function privateLivery(reg) {
   return { top: W, belly: W, cheat: [{ c: "#3d5a80", y0: -0.2, y1: -0.13 }, { c: "#98c1d9", y0: -0.28, y1: -0.22 }], fin: { style: "bands", c: [W, "#3d5a80", "#98c1d9", W] }, engine: "#e4e6e8", name: reg || "", nameColor: "#3d5a80", font: "600", reg: true };
 }
 
-export function liveryFor(airline, reg) {
+export function liveryFor(airline, reg, variant = null) {
   if (airline && LIVERIES[airline.code]) {
     const base = LIVERIES[airline.code];
+    const special = variant ? LIVERY_VARIANTS[`${airline.code}:${variant}`] : null;
+    if (special) return { ...base, ...special, fin: { ...base.fin, ...(special.fin || {}) }, specialScheme: `${airline.code}:${variant}` };
     // Air India Express applies a different Indian-art tail treatment to each
     // aircraft. Use the registration as a stable selector for an illustrative
     // motif family; this is not a claim about the real aircraft's assigned art.
@@ -630,6 +692,97 @@ function wingGeometry(s, f, liv) {
   return { parts, xLE, y0, cr, ct, semi, b, z0, tanS, dihedral, tip };
 }
 
+function buildPushbackTug(fuselageLength) {
+  const tug = new THREE.Group();
+  const yellow = new THREE.MeshStandardMaterial({ color: 0xe4b530, roughness: 0.78 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x263039, roughness: 0.62 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x38515e, roughness: 0.25, metalness: 0.08 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(4.1, 1.05, 2.15), yellow);
+  body.position.set(fuselageLength / 2 + 3.8, 1.05, 0);
+  tug.add(body);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.1, 1.9), glass);
+  cab.position.set(fuselageLength / 2 + 2.65, 1.95, 0);
+  tug.add(cab);
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(4.25, 0.32, 2.25), dark);
+  chassis.position.set(fuselageLength / 2 + 3.8, 0.57, 0);
+  tug.add(chassis);
+  const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.24, 10);
+  wheelGeo.rotateX(Math.PI / 2);
+  for (const x of [fuselageLength / 2 + 2.5, fuselageLength / 2 + 5.0]) {
+    for (const z of [-1.02, 1.02]) {
+      const wheel = new THREE.Mesh(wheelGeo, dark);
+      wheel.position.set(x, 0.42, z);
+      tug.add(wheel);
+    }
+  }
+  const towbar = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.12, 0.14), dark);
+  towbar.position.set(fuselageLength / 2 + 0.9, 0.58, 0);
+  tug.add(towbar);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa91e, toneMapped: false }));
+  beacon.position.set(fuselageLength / 2 + 3.1, 2.55, 0);
+  tug.add(beacon);
+  tug.visible = false;
+  return tug;
+}
+
+function buildFlightControls(s, w, lift) {
+  const flaps = [], slats = [], spoilers = [];
+  const flapMat = new THREE.MeshStandardMaterial({ color: 0xc8cdd1, roughness: 0.78, metalness: 0.04 });
+  const slatMat = new THREE.MeshStandardMaterial({ color: 0xd5d9dc, roughness: 0.72, metalness: 0.035 });
+  const spoilerMat = new THREE.MeshStandardMaterial({ color: 0x8d969d, roughness: 0.78, metalness: 0.04 });
+  const sweep = Math.atan(w.tanS);
+  for (const side of [-1, 1]) {
+    const at = (fraction, chordFraction) => {
+      const chord = w.cr + (w.ct - w.cr) * fraction;
+      const lead = w.xLE - w.tanS * w.b * fraction;
+      return {
+        chord,
+        x: lead - chord * chordFraction,
+        y: w.y0 + w.b * fraction * w.dihedral + chord * 0.055 + lift + 0.035,
+        z: side * (w.z0 + w.b * fraction),
+      };
+    };
+    // Trailing-edge flap panels, pivoted at the inboard hinge and swept to match
+    // the planform. They deploy down on approach and remain neutral in cruise.
+    const f0 = at(0.12, 0.73), f1 = at(0.62, 0.73);
+    const flap = new THREE.Group();
+    flap.position.set(f0.x, f0.y, f0.z);
+    flap.rotation.y = -side * sweep;
+    const flapSpan = Math.abs(f1.z - f0.z);
+    const flapChord = ((f0.chord + f1.chord) / 2) * 0.24;
+    const flapMesh = new THREE.Mesh(new THREE.BoxGeometry(flapChord, 0.075, flapSpan), flapMat);
+    flapMesh.position.set(-flapChord * 0.5, 0, side * flapSpan * 0.5);
+    flap.add(flapMesh);
+    flaps.push(flap);
+    // Leading-edge slats are separate narrow panels and translate forward
+    // slightly when deployed, creating a visible slot along the leading edge.
+    const s0 = at(0.12, 0.035), s1 = at(0.9, 0.035);
+    const slat = new THREE.Group();
+    slat.position.set(s0.x, s0.y, s0.z);
+    slat.rotation.y = -side * sweep;
+    const slatSpan = Math.abs(s1.z - s0.z);
+    const slatChord = ((s0.chord + s1.chord) / 2) * 0.075;
+    const slatMesh = new THREE.Mesh(new THREE.BoxGeometry(slatChord, 0.055, slatSpan), slatMat);
+    slatMesh.position.set(slatChord * 0.42, 0.035, side * slatSpan * 0.5);
+    slat.add(slatMesh);
+    slats.push(slat);
+    // Two spoiler panels per wing. Each panel hinges upward independently
+    // after touchdown rather than drawing a permanent stripe on the wing.
+    for (const fraction of [0.34, 0.52]) {
+      const p = at(fraction, 0.48);
+      const spoiler = new THREE.Group();
+      spoiler.position.set(p.x, p.y + 0.03, p.z);
+      const panelSpan = Math.max(1.8, w.b * 0.085);
+      const panelChord = p.chord * 0.13;
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(panelChord, 0.055, panelSpan), spoilerMat);
+      panel.position.set(-panelChord * 0.5, 0.025, side * panelSpan * 0.5);
+      spoiler.add(panel);
+      spoilers.push(spoiler);
+    }
+  }
+  return { flaps, slats, spoilers };
+}
+
 function finGeometry(s, f) {
   const L = f.L;
   const top = f.at(-L / 2 + f.tailLen * 0.55);
@@ -686,6 +839,8 @@ function nacelleGeo(R, Ln, flat) {
 
 function engines(s, f, w, liv) {
   const parts = [];
+  const fanRotors = [];
+  const reverserPoints = [];
   const dark = "#2a2f35";
   const engCol = liv.engine || "#e4e6e8";
   const addNacelle = (x, y, z, R, Ln, flat) => {
@@ -703,29 +858,19 @@ function engines(s, f, w, liv) {
     lip.rotateY(Math.PI / 2);
     lip.translate(intakeX + 0.015, y, z);
     parts.push(colorize(lip, "#c5cbd0"));
-    // Curved, swept fan blades sit behind the intake lip instead of looking
-    // like eight rectangular bars pasted across a dark disk.
-    const fanShape = new THREE.Shape();
-    fanShape.moveTo(R * 0.12, R * 0.1);
-    fanShape.bezierCurveTo(R * 0.27, R * 0.14, R * 0.59, R * 0.48, R * 0.86, R * 0.38);
-    fanShape.lineTo(R * 0.78, R * 0.2);
-    fanShape.bezierCurveTo(R * 0.54, R * 0.31, R * 0.3, R * 0.035, R * 0.12, R * 0.1);
-    const fanBase = new THREE.ShapeGeometry(fanShape, 10);
-    fanBase.rotateY(Math.PI / 2);
+    // Keep the swept fan separate from the nacelle so its rotational speed
+    // can respond to the aircraft's flight phase.
     const fanX = intakeX - Math.max(0.045, R * 0.075);
     const bladeCount = R > 1.4 ? 16 : 12;
-    for (let i = 0; i < bladeCount; i++) {
-      const blade = fanBase.clone();
-      blade.rotateX((Math.PI * 2 * i) / bladeCount);
-      blade.translate(fanX, y, z);
-      parts.push(colorize(clean(blade), "#aeb8c0"));
-    }
-    // The spinner is tucked into the intake so it does not protrude beyond
-    // the lip like a pointed nose cone.
+    fanRotors.push({ x: fanX, y, z, radius: R, blades: bladeCount });
+    // Spinner is a static central cone; only the fan blades rotate.
     const spinner = clean(new THREE.ConeGeometry(R * 0.29, R * 0.72, 20));
     spinner.rotateZ(-Math.PI / 2);
     spinner.translate(intakeX - R * 0.22, y, z);
     parts.push(colorize(spinner, "#89939b"));
+    // Reverser sleeves slide aft during landing rollout. The two cheek panels
+    // are intentionally subtle and hidden when stowed.
+    reverserPoints.push({ x: x - Ln * 0.58, y, z, radius: R, length: Ln });
     // Dark exhaust throat and a separate nozzle ring make the rear of the
     // nacelle read as an opening rather than a capped cylinder.
     const exhaustX = x - Ln - Ln * 0.15;
@@ -792,7 +937,7 @@ function engines(s, f, w, liv) {
       props.push({ x: x + s.engR * 0.25, y, z, r: pR, blades: s.propBlades || 4 });
     }
   }
-  return { parts, props };
+  return { parts, props, fanRotors, reverserPoints };
 }
 
 function gearGeometry(s, f, w, bottom) {
@@ -911,6 +1056,7 @@ function drawFin(liv) {
   g.fillRect(0, 0, S, S);
   const r = rand(7);
   switch (liv.fin.style) {
+    case "solid": { break; }
     case "indigo": {
       // IndiGo's tail is a dark-blue field with a dense, pale dotted motif.
       // The dots follow a rising diagonal wave rather than a generic checker.
@@ -1433,6 +1579,7 @@ function template(spec, liv, typeKey) {
     body.translate(0, lift, 0);
     fin.geo.translate(0, lift, 0);
     const gear = mergeGeometries(gearGeometry(spec, f, w, lift - f.R));
+    const flightControls = buildFlightControls(spec, w, lift);
     // titles & windows along the body
     const x0 = f.xTail + f.L * 0.02, x1 = f.xNose - f.L * 0.02;
     const nameLen = Math.min((x1 - x0) * 0.66, f.R * 2 * (liv.name || "").length * 0.45 + 2.6);
@@ -1477,7 +1624,7 @@ function template(spec, liv, typeKey) {
     }
     const cockpit = cockpitGeometry(spec, f);
     cockpit.translate(0, lift, 0);
-    t = { body, fin: fin.geo, gear, strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), wingTipLights: [{ x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: -(spec.span / 2) - 0.08 }, { x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: (spec.span / 2) + 0.08 }], beaconPoints: [{ x: -f.L * 0.12, y: lift + f.R * 0.94, z: 0 }, { x: -f.L * 0.12, y: lift - f.R * 0.94, z: 0 }], landingLightPoints: [{ x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: -(w.z0 + f.R * 0.6) }, { x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: (w.z0 + f.R * 0.6) }], L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
+    t = { body, fin: fin.geo, gear, flightControls, fanRotors: eng.fanRotors, reverserPoints: eng.reverserPoints, strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), wingTipLights: [{ x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: -(spec.span / 2) - 0.08 }, { x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: (spec.span / 2) + 0.08 }], beaconPoints: [{ x: -f.L * 0.12, y: lift + f.R * 0.94, z: 0 }, { x: -f.L * 0.12, y: lift - f.R * 0.94, z: 0 }], landingLightPoints: [{ x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: -(w.z0 + f.R * 0.6) }, { x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: (w.z0 + f.R * 0.6) }], L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
   }
   cache.set(key, t);
   return t;
@@ -1490,7 +1637,7 @@ function material(key, make) {
 
 export function buildAircraft(ac, airline) {
   const spec = specFor(ac);
-  const liv = liveryFor(airline, ac.r);
+  const liv = liveryFor(airline, ac.r, ac.liveryVariant || null);
   const typeKey = spec.heli ? `HELI:${ac.t || ac.category || "unknown"}` : (TYPE_SPECS[ac.t] ? ac.t : "cat" + (ac.category || "A3"));
   const t = template(spec, liv, typeKey);
   const group = new THREE.Group();
@@ -1545,8 +1692,52 @@ export function buildAircraft(ac, airline) {
     group.add(mesh);
     closeDetailMeshes.push(mesh);
   }
-  const gear = new THREE.Mesh(t.gear, bodyMat);
+  const gearMesh = new THREE.Mesh(t.gear, bodyMat);
+  const gear = new THREE.Group();
+  gear.add(gearMesh);
   group.add(gear);
+  const pushbackTug = buildPushbackTug(t.L);
+  group.add(pushbackTug);
+  const flaps = [], slats = [], spoilers = [];
+  for (const pivot of t.flightControls.flaps) { group.add(pivot); flaps.push(pivot); }
+  for (const pivot of t.flightControls.slats) { group.add(pivot); slats.push(pivot); }
+  for (const pivot of t.flightControls.spoilers) { group.add(pivot); spoilers.push(pivot); }
+  const fanRotors = [];
+  const fanMat = material("animatedFanBlades", () => new THREE.MeshStandardMaterial({ color: 0xaeb8c0, roughness: 0.48, metalness: 0.35, side: THREE.DoubleSide }));
+  for (const fan of t.fanRotors || []) {
+    const rotor = new THREE.Group();
+    rotor.position.set(fan.x, fan.y, fan.z);
+    const shape = new THREE.Shape();
+    shape.moveTo(fan.radius * 0.1, fan.radius * 0.06);
+    shape.bezierCurveTo(fan.radius * 0.28, fan.radius * 0.13, fan.radius * 0.62, fan.radius * 0.5, fan.radius * 0.88, fan.radius * 0.37);
+    shape.lineTo(fan.radius * 0.8, fan.radius * 0.19);
+    shape.bezierCurveTo(fan.radius * 0.55, fan.radius * 0.32, fan.radius * 0.28, fan.radius * 0.02, fan.radius * 0.1, fan.radius * 0.06);
+    const bladeGeo = new THREE.ShapeGeometry(shape, 10);
+    bladeGeo.rotateY(Math.PI / 2);
+    for (let n = 0; n < fan.blades; n++) {
+      const blade = new THREE.Mesh(bladeGeo, fanMat);
+      blade.rotation.x = (Math.PI * 2 * n) / fan.blades;
+      rotor.add(blade);
+    }
+    group.add(rotor);
+    fanRotors.push(rotor);
+  }
+  const reverserPanels = [];
+  const reverserMat = material("reverserPanel", () => new THREE.MeshStandardMaterial({ color: 0x929ba2, roughness: 0.75, metalness: 0.12, side: THREE.DoubleSide }));
+  for (const point of t.reverserPoints || []) {
+    const sleeve = new THREE.Group();
+    sleeve.position.set(point.x, point.y, point.z);
+    sleeve.userData.stowedX = point.x;
+    const panelGeom = new THREE.BoxGeometry(point.length * 0.2, point.radius * 0.7, 0.045);
+    for (const side of [-1, 1]) {
+      const panel = new THREE.Mesh(panelGeom, reverserMat);
+      panel.position.set(0, 0, side * point.radius * 0.42);
+      sleeve.add(panel);
+    }
+    sleeve.visible = false;
+    group.add(sleeve);
+    reverserPanels.push(sleeve);
+  }
   const strobeLights = [];
   const beaconLights = [];
   const landingLights = [];
@@ -1633,5 +1824,5 @@ export function buildAircraft(ac, airline) {
     return rotor;
   });
   group.traverse((o) => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
-  return { group, rotor: null, gear, props, strobeLights, beaconLights, landingLights, closeDetailMeshes, L: t.L, span: t.span, top: t.top, heli: false };
+  return { group, rotor: null, gear, pushbackTug, props, fanRotors, reverserPanels, flaps, slats, spoilers, strobeLights, beaconLights, landingLights, closeDetailMeshes, L: t.L, span: t.span, top: t.top, heli: false };
 }

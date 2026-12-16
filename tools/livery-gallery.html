@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { buildAircraft } from "/js/aircraft.js";
 import { airlineFor } from "/js/info.js";
 const q = new URLSearchParams(location.search);
-const list = (q.get("list") || "A20N:ANA1,B788:JAL1,B789:KAL1,A359:CPA1,B77W:BAW1,A388:UAE1,B77W:QTR1,A359:SIA1,B789:QFA1,B789:DLH1,A359:AFR1,B789:KLM1,B77W:THY1,B789:UAL1,B738:DAL1,B738:SWA1,B738:RYR1,B738:EZY1,B738:JBU1,A320:EIN1,A321:TAP1,A321:WZZ1,B738:ICE1,A320:AEE1,B738:CFG1,B738:NKS1,B738:ASA1,A320:GLO1,A320:AZU1,B788:AVA1,B789:AMX1,B789:EVA1,A359:CAL1,A20N:ANZ1,B738:RAM1,A320:RWD1,B738:SFR1,A320:BEL1,A320:EWG1,A320:VLG1,B738:TRA1,B738:EXS1,B738:PGT1,A320:BTI1,A320:ASL1,B738:AEA1,B738:CMP1,A330:ARG1,B789:LAN1,B737:LAM1,B738:TUI1").split(",");
+const list = (q.get("list") || "A20N:ANA1,B788:JAL1,B789:KAL1,A359:CPA1,B77W:BAW1,A388:UAE1,B77W:QTR1,A359:SIA1,B789:QFA1,B789:DLH1,A359:AFR1,B789:KLM1,B77W:THY1,B789:UAL1,B738:DAL1,B738:SWA1,B738:RYR1,B738:EZY1,B738:JBU1,A320:EIN1,A321:TAP1,A321:WZZ1,B738:ICE1,A320:AEE1,B738:CFG1,B738:NKS1,B738:ASA1,A320:GLO1,A320:AZU1,B788:AVA1,B789:AMX1,B789:EVA1,A359:CAL1,A20N:ANZ1,B738:RAM1,A320:RWD1,B738:SFR1,A320:BEL1,A320:EWG1,A320:VLG1,B738:TRA1,B738:EXS1,B738:PGT1,A320:BTI1,A320:ASL1,B738:AEA1,B738:CMP1,A330:ARG1,B789:LAN1,B737:LAM1,B738:TUI1,A320:AIC1:VT-ABC:heritage,B77W:BAW1:VT-ABC:world-tail,B789:JAL1:VT-ABC:classic,B789:KLM1:VT-ABC:classic,B789:QFA1:VT-ABC:classic,B789:UAL1:VT-ABC:tulip,B789:DLH1:VT-ABC:retro,A359:SIA1:VT-ABC:batik").split(",");
 const r = new THREE.WebGLRenderer({ antialias: true });
 r.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true;
 document.body.appendChild(r.domElement);
@@ -21,8 +21,8 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.Mes
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 const cols = +(q.get("cols") || 7), gap = +(q.get("gap") || 82);
 list.forEach((item, i) => {
-  const [t, cs, reg] = item.split(":");
-  const ac = { t, flight: cs || "", r: reg || "VT-ABC", category: t.startsWith("B4") && t.length === 4 && !/B4[0-9]{2}/.test(t) ? "A7" : "A3" };
+  const [t, cs, reg, liveryVariant] = item.split(":");
+  const ac = { t, flight: cs || "", r: reg || "VT-ABC", liveryVariant: liveryVariant || undefined, category: t.startsWith("B4") && t.length === 4 && !/B4[0-9]{2}/.test(t) ? "A7" : "A3" };
   if (t === "B412") ac.category = "A7";
   const m = buildAircraft(ac, airlineFor(ac.flight));
   m.group.rotation.y = +(q.get("rot") || 0.5);

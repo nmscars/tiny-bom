@@ -212,6 +212,104 @@ function buildRunway(group, rw, y) {
   return { a, b, mid, dir, len, angle };
 }
 
+function closestBoundaryPoint(x, z, flat) {
+  let best = null, bestDistance = Infinity;
+  for (let i = 0; i < flat.length; i += 2) {
+    const j = (i + 2) % flat.length;
+    const ax = flat[i], az = -flat[i + 1], bx = flat[j], bz = -flat[j + 1];
+    const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2));
+    const px = ax + dx * t, pz = az + dz * t;
+    const d = Math.hypot(x - px, z - pz);
+    if (d < bestDistance) { bestDistance = d; best = new THREE.Vector3(px, 0, pz); }
+  }
+  return best;
+}
+
+function makeServiceVehicle(kind) {
+  const cfg = {
+    tug: { color: 0xe3b632, length: 5.2, width: 2.25, height: 1.25, cab: 0.58 },
+    baggage: { color: 0xf0c33e, length: 4.8, width: 2.15, height: 1.2, cab: 0.52 },
+    fuel: { color: 0xf2f0e8, length: 8.6, width: 2.55, height: 2.05, cab: 0.74 },
+    catering: { color: 0xf1f1eb, length: 7.4, width: 2.5, height: 2.75, cab: 0.72 },
+    bus: { color: 0xf1df9e, length: 9.5, width: 2.65, height: 2.55, cab: 0.7 },
+  }[kind] || { color: 0xe3b632, length: 5.2, width: 2.25, height: 1.25, cab: 0.58 };
+  const vehicle = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.82 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x202a32, roughness: 0.36, metalness: 0.12 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x48616e, roughness: 0.24, metalness: 0.12 });
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x22252a, roughness: 0.96 });
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(cfg.length, 0.38, cfg.width * 0.92), darkMat);
+  chassis.position.y = 0.62;
+  vehicle.add(chassis);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(cfg.length, cfg.height, cfg.width), bodyMat);
+  body.position.y = 0.84 + cfg.height * 0.5;
+  vehicle.add(body);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(cfg.length * cfg.cab, cfg.height * 0.72, cfg.width * 0.88), glassMat);
+  cab.position.set(cfg.length * 0.2, 0.9 + cfg.height * 0.9, 0);
+  vehicle.add(cab);
+  const wheelGeo = new THREE.CylinderGeometry(0.48, 0.48, 0.28, 10);
+  wheelGeo.rotateX(Math.PI / 2);
+  const wheels = [];
+  for (const x of [-cfg.length * 0.31, cfg.length * 0.31]) {
+    for (const z of [-cfg.width * 0.43, cfg.width * 0.43]) {
+      const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+      wheel.position.set(x, 0.5, z);
+      vehicle.add(wheel); wheels.push(wheel);
+    }
+  }
+  if (kind === "fuel") {
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, cfg.length * 0.52, 12), new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.58, metalness: 0.16 }));
+    tank.rotation.z = Math.PI / 2;
+    tank.position.set(-cfg.length * 0.08, 2.25, 0);
+    vehicle.add(tank);
+  }
+  if (kind === "catering") {
+    const platform = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.16, cfg.width * 0.86), darkMat);
+    platform.position.set(-cfg.length * 0.2, 2.95, 0);
+    vehicle.add(platform);
+    const lift = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.2, 0.22), darkMat);
+    lift.position.set(-cfg.length * 0.32, 2.15, 0);
+    vehicle.add(lift);
+  }
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffb21c, toneMapped: false }));
+  beacon.position.set(cfg.length * 0.22, 0.9 + cfg.height, 0);
+  vehicle.add(beacon);
+  vehicle.userData.wheels = wheels;
+  vehicle.userData.beacon = beacon;
+  vehicle.userData.kind = kind;
+  return vehicle;
+}
+
+function addTerminalWindows(group, terminal) {
+  const flat = terminal.p, centre = centroid(flat);
+  const glass = new THREE.MeshStandardMaterial({ color: 0x46616d, roughness: 0.28, metalness: 0.12, emissive: 0x101c22, emissiveIntensity: 0.12 });
+  const frame = new THREE.MeshStandardMaterial({ color: 0xd9d9d2, roughness: 0.78 });
+  for (let i = 0; i < flat.length; i += 2) {
+    const j = (i + 2) % flat.length;
+    const ax = flat[i], az = -flat[i + 1], bx = flat[j], bz = -flat[j + 1];
+    const dx = bx - ax, dz = bz - az, length = Math.hypot(dx, dz);
+    if (length < 22) continue;
+    const mx = (ax + bx) / 2, mz = (az + bz) / 2;
+    let nx = -dz / length, nz = dx / length;
+    if (nx * (mx - centre.x) + nz * (mz - centre.z) < 0) { nx *= -1; nz *= -1; }
+    const angle = Math.atan2(-dz, dx);
+    const width = Math.min(length * 0.72, 110);
+    const rows = terminal.h > 24 ? [6.5, 13.5, 20.5] : [6, 12];
+    for (const y of rows) {
+      if (y + 2.2 > terminal.h - 1) continue;
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(width, 2.6, 0.18), glass);
+      pane.position.set(mx + nx * 0.22, y, mz + nz * 0.22);
+      pane.rotation.y = angle;
+      group.add(pane);
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(width + 0.7, 0.18, 0.24), frame);
+      sill.position.set(mx + nx * 0.23, y - 1.42, mz + nz * 0.23);
+      sill.rotation.y = angle;
+      group.add(sill);
+    }
+  }
+}
+
 export function buildScene(data, renderer) {
   const group = new THREE.Group();
   const info = { runways: {}, places: {} };
@@ -313,32 +411,133 @@ export function buildScene(data, renderer) {
     );
     m.castShadow = m.receiveShadow = true;
     group.add(m);
-    // a pale roof cap
+    // a pale roof cap and articulated glass facade bands
     const roof = flatPolys([t.p], t.h + 0.4);
     const rm = add(roof, COLORS.terminalRoof);
     if (rm) rm.castShadow = true;
+    addTerminalWindows(group, t);
     const key = /2/.test(t.name) ? "T2" : /1/.test(t.name) ? "T1" : "GA";
     info.places[key] = centroid(t.p);
   }
 
-  // Jet bridges
-  const bridgeGeos = [];
+  // Jet bridges with dark window bands, raised roof rails and support legs.
+  const bridgeGeos = [], bridgeWindowGeos = [], bridgeSupportGeos = [];
   for (const p of data.bridges) {
     for (let i = 0; i + 3 < p.length; i += 2) {
       const ax = p[i], az = -p[i + 1], bx = p[i + 2], bz = -p[i + 3];
-      const L = Math.hypot(bx - ax, bz - az);
+      const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
       if (L < 1) continue;
+      const angle = -Math.atan2(dz, dx), mx = (ax + bx) / 2, mz = (az + bz) / 2;
       const g = new THREE.BoxGeometry(L, 3, 3.2);
-      g.rotateY(-Math.atan2(bz - az, bx - ax));
-      g.translate((ax + bx) / 2, 5, (az + bz) / 2);
-      bridgeGeos.push(g);
+      g.rotateY(angle); g.translate(mx, 5, mz); bridgeGeos.push(g);
+      const win = new THREE.BoxGeometry(L * 0.72, 1.15, 0.08);
+      win.rotateY(angle); win.translate(mx, 5.15, mz - Math.cos(angle) * 1.62); bridgeWindowGeos.push(win);
+      const support = new THREE.BoxGeometry(0.45, 3.3, 0.45);
+      support.translate(mx, 1.65, mz); bridgeSupportGeos.push(support);
     }
   }
   if (bridgeGeos.length) {
-    const bm = new THREE.Mesh(mergeGeometries(bridgeGeos), new THREE.MeshLambertMaterial({ color: COLORS.bridge }));
-    bm.castShadow = true;
-    group.add(bm);
+    const bm = new THREE.Mesh(mergeGeometries(bridgeGeos), new THREE.MeshStandardMaterial({ color: COLORS.bridge, roughness: 0.78 }));
+    bm.castShadow = true; group.add(bm);
   }
+  if (bridgeWindowGeos.length) {
+    const wm = new THREE.Mesh(mergeGeometries(bridgeWindowGeos), new THREE.MeshStandardMaterial({ color: 0x405966, roughness: 0.3, metalness: 0.1, emissive: 0x13242c, emissiveIntensity: 0.1 }));
+    group.add(wm);
+  }
+  if (bridgeSupportGeos.length) group.add(new THREE.Mesh(mergeGeometries(bridgeSupportGeos), new THREE.MeshLambertMaterial({ color: 0x9a9b97 })));
+
+  // Apron service fleet: pushback tractors, baggage tugs, catering lifts,
+  // fuel trucks and apron buses placed from actual jet-bridge gate geometry.
+  const termsForGates = data.terminals.map((t) => ({ p: t.p }));
+  const gateSpots = [];
+  const boundaryDistance = (x, z, flat) => {
+    const q = closestBoundaryPoint(x, z, flat);
+    return q ? Math.hypot(q.x - x, q.z - z) : Infinity;
+  };
+  for (const bridge of data.bridges) {
+    const endpoints = [
+      new THREE.Vector3(bridge[0], 0, -bridge[1]),
+      new THREE.Vector3(bridge[bridge.length - 2], 0, -bridge[bridge.length - 1]),
+    ];
+    let bestTerm = null, bestNear = null, nearDistance = Infinity;
+    for (const term of termsForGates) {
+      for (const point of endpoints) {
+        const d = boundaryDistance(point.x, point.z, term.p);
+        if (d < nearDistance) { nearDistance = d; bestTerm = term; bestNear = point; }
+      }
+    }
+    if (!bestTerm || nearDistance > 36) continue;
+    const door = endpoints[0].distanceTo(bestNear) < 0.1 ? endpoints[1] : endpoints[0];
+    const face = closestBoundaryPoint(door.x, door.z, bestTerm.p);
+    if (!face) continue;
+    const out = door.clone().sub(face); out.y = 0;
+    if (out.length() < 1) continue;
+    out.normalize();
+    if (gateSpots.some((p) => p.door.distanceTo(door) < 30)) continue;
+    gateSpots.push({ door, out });
+  }
+  const serviceFleet = [];
+  const serviceKinds = ["tug", "baggage", "fuel", "catering", "bus", "tug", "baggage", "catering", "fuel", "tug", "bus", "baggage"];
+  gateSpots.slice(0, 18).forEach((gate, i) => {
+    const side = i % 2 ? -1 : 1;
+    const lateral = new THREE.Vector3(-gate.out.z, 0, gate.out.x).multiplyScalar(side * (8 + (i % 3) * 3));
+    const start = gate.door.clone().addScaledVector(gate.out, 16).add(lateral);
+    const vehicle = makeServiceVehicle(serviceKinds[i % serviceKinds.length]);
+    vehicle.position.set(start.x, 0.48, start.z);
+    vehicle.rotation.y = Math.atan2(gate.out.z, gate.out.x);
+    group.add(vehicle);
+    const moving = i % 6 === 0;
+    const destination = start.clone().addScaledVector(new THREE.Vector3(-gate.out.z, 0, gate.out.x), 12 * side);
+    serviceFleet.push({ group: vehicle, start, destination, moving, phase: i * 0.37, speed: 0.12 + (i % 3) * 0.025 });
+  });
+
+  // Runway edge and taxiway lights are recessed points, switched on only in night mode.
+  const nightLights = new THREE.Group();
+  const lightGeometry = new THREE.SphereGeometry(0.42, 7, 5);
+  const runwayLightMat = new THREE.MeshBasicMaterial({ color: 0xfff6db, toneMapped: false });
+  const taxiLightMat = new THREE.MeshBasicMaterial({ color: 0x48a8ff, toneMapped: false });
+  const centreLightMat = new THREE.MeshBasicMaterial({ color: 0x40d89a, toneMapped: false });
+  const makeLightStrip = (points, material, max = 1800) => {
+    if (!points.length) return;
+    const mesh = new THREE.InstancedMesh(lightGeometry, material, Math.min(points.length, max));
+    const matrix = new THREE.Matrix4();
+    points.slice(0, max).forEach((point, index) => {
+      matrix.makeTranslation(point.x, point.y, point.z);
+      mesh.setMatrixAt(index, matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    nightLights.add(mesh);
+  };
+  for (const rw of data.runways) {
+    const a = new THREE.Vector3(rw.a[0], 0, -rw.a[1]), b = new THREE.Vector3(rw.b[0], 0, -rw.b[1]);
+    const dir = b.clone().sub(a), length = dir.length(); dir.normalize();
+    const side = new THREE.Vector3(-dir.z, 0, dir.x);
+    const points = [];
+    for (let d = 0; d <= length; d += 90) for (const sign of [-1, 1]) {
+      const p = a.clone().addScaledVector(dir, d).addScaledVector(side, sign * (rw.w * 0.5 - 3));
+      p.y = 1.15; points.push(p);
+    }
+    makeLightStrip(points, runwayLightMat, 900);
+  }
+  const taxiBlue = [], taxiGreen = [];
+  for (const way of data.taxiways) {
+    const coords = way.p;
+    for (let i = 0; i + 3 < coords.length; i += 2) {
+      const a = new THREE.Vector3(coords[i], 0, -coords[i + 1]);
+      const b = new THREE.Vector3(coords[i + 2], 0, -coords[i + 3]);
+      const dir = b.clone().sub(a), length = dir.length(); if (length < 35) continue; dir.normalize();
+      const edge = new THREE.Vector3(-dir.z, 0, dir.x);
+      for (let d = 45; d < length; d += 110) {
+        taxiBlue.push(a.clone().addScaledVector(dir, d).addScaledVector(edge, 7).setY(0.95));
+        taxiBlue.push(a.clone().addScaledVector(dir, d).addScaledVector(edge, -7).setY(0.95));
+      }
+      for (let d = 40; d < length; d += 130) taxiGreen.push(a.clone().addScaledVector(dir, d).setY(0.82));
+    }
+  }
+  makeLightStrip(taxiBlue, taxiLightMat, 1600);
+  makeLightStrip(taxiGreen, centreLightMat, 1000);
+  nightLights.visible = false;
+  group.add(nightLights);
 
   // Control tower
   if (data.tower) {
@@ -420,5 +619,21 @@ export function buildScene(data, renderer) {
   group.add(crowns, trunks);
 
   info.places.center = new THREE.Vector3(0, 0, 0);
-  return { group, info };
+  info.setNight = (night) => { nightLights.visible = !!night; };
+  const tick = (now, dt) => {
+    for (const item of serviceFleet) {
+      if (item.moving) {
+        const phase = ((now * 0.000035 * item.speed + item.phase) % 2);
+        const k = phase <= 1 ? phase : 2 - phase;
+        item.group.position.lerpVectors(item.start, item.destination, k);
+        const direction = item.destination.clone().sub(item.start);
+        item.group.rotation.y = Math.atan2(direction.z, direction.x);
+        const speed = 0.2 + Math.abs(phase - 1) * 0.3;
+        for (const wheel of item.group.userData.wheels || []) wheel.rotation.z += dt * speed * 3;
+      }
+      const beacon = item.group.userData.beacon;
+      if (beacon) beacon.visible = Math.floor(now / 540 + item.phase * 10) % 2 === 0;
+    }
+  };
+  return { group, info, tick };
 }
