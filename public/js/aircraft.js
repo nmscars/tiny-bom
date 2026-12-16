@@ -116,8 +116,8 @@ export function specFor(ac) {
 // --------------------------------------------------------------------------
 const W = "#fdfdfb";
 export const LIVERIES = {
-  IGO: { top: W, belly: "#1d2b80", bellyLine: -0.42, sweep: [0.3, 0.9], fin: { style: "indigo", c: ["#1d2b80", "#ffffff", "#12a5c7"] }, engine: "#1d2b80", winglet: "#1d2b80", name: "IndiGo", nameColor: "#1d2b80", font: "600" },
-  AIC: { top: W, belly: "#8b1838", bellyLine: -0.68, cheat: [{ c: "#c9a14a", y0: -0.47, y1: -0.405 }], fin: { style: "airindia", c: ["#b8173c", "#d5ad55", "#52213e"] }, engine: "#bd1738", winglet: "#8b1838", name: "AIR INDIA", nameColor: "#b8173c", font: "700" },
+  IGO: { top: W, belly: "#1d2b80", bellyLine: -0.42, sweep: [0.3, 0.9], fin: { style: "indigo", c: ["#1d2b80", "#ffffff", "#12a5c7"], mark: "IGO", markColor: "#ffffff" }, engine: "#1d2b80", winglet: "#1d2b80", name: "IndiGo", nameColor: "#1d2b80", font: "600" },
+  AIC: { top: W, belly: "#52213e", bellyLine: -0.68, cheat: [{ c: "#c9a14a", y0: -0.47, y1: -0.405 }], fin: { style: "solid", signature: "airindia-current", c: ["#52213e", "#b8173c", "#d5ad55"], mark: "AIC", markColor: "#d5ad55" }, engine: "#8b1838", winglet: "#8b1838", name: "AIR INDIA", nameColor: "#b8173c", font: "700" },
   AXB: { top: W, belly: "#e85d24", bellyLine: -0.5, sweep: [0.25, 0.8], fin: { style: "airindiaexpress", c: ["#e85d24", "#14a3a5", "#52213e", "#d7b56d"] }, engine: "#14a3a5", winglet: "#e85d24", name: "Air India Express", nameColor: "#e85d24", font: "700" },
   AKJ: { top: W, belly: W, fin: { style: "akasa", c: ["#f36b35", "#552064", "#ffffff"] }, engine: "#f36b35", winglet: "#552064", name: "akasa air", nameColor: "#552064", font: "600" },
   SEJ: { top: W, belly: "#d71920", bellyLine: -0.4, sweep: [0.28, 1.2], fin: { style: "diag", c: ["#d71920", "#f7a823", "#d71920"] }, engine: "#d71920", winglet: "#d71920", name: "SpiceJet", nameColor: "#d71920", font: "700 italic" },
@@ -126,8 +126,8 @@ export const LIVERIES = {
   SDG: { top: W, belly: "#2d4e9a", bellyLine: -0.55, fin: { style: "bands", c: ["#2d4e9a", "#f2b632", "#2d4e9a"] }, engine: "#2d4e9a", name: "STAR AIR", nameColor: "#2d4e9a", font: "700" },
   FLG: { top: W, belly: "#21a0a0", bellyLine: -0.55, fin: { style: "diag", c: ["#21a0a0", "#f2c14e", "#ffffff"] }, engine: "#21a0a0", name: "fly91", nameColor: "#21a0a0", font: "700" },
   BDA: { top: W, belly: "#1b4da0", bellyLine: -0.4, fin: { style: "diag", c: ["#1b4da0", "#e2231a", "#ffffff"] }, engine: W, name: "BLUE DART", nameColor: "#1b4da0", font: "800" },
-  UAE: { top: W, belly: "#ecece8", bellyLine: -0.58, cheat: [{ c: "#d4202a", y0: -0.25, y1: -0.18, t0: 0.18, t1: 0.96 }], fin: { style: "emirates", signature: "emirates", c: ["#f7f7f4", "#d4202a", "#00843d", "#111111"], mark: "UAE", markColor: "#d4202a" }, engine: "#e9e9e6", winglet: "#d4202a", name: "Emirates", nameColor: "#9a7b3f", font: "600 italic" },
-  ETD: { top: "#efe7d6", belly: "#e2d6bd", bellyLine: -0.55, fin: { style: "checker", c: ["#bd8b3c", "#d9b779", "#8c6a3e", "#efe1c2"] }, engine: "#d2c3a3", winglet: "#bd8b3c", name: "ETIHAD", nameColor: "#8c6a3e", font: "600" },
+  UAE: { top: W, belly: "#f1f0ec", bellyLine: -0.58, cheat: [{ c: "#d4202a", y0: -0.25, y1: -0.18, t0: 0.18, t1: 0.96 }], fin: { style: "emirates", signature: "emirates", c: ["#f7f7f4", "#d4202a", "#00843d", "#111111"], mark: "UAE", markColor: "#d4202a" }, engine: "#e9e9e6", winglet: "#d4202a", name: "Emirates", nameArabic: "الإمارات", nameColor: "#9a7b3f", font: "700" },
+  ETD: { top: W, belly: "#f0eee8", bellyLine: -0.56, rear: { t: 0.22, slant: 0.05, c: ["#bd8b3c", "#d9b779", "#8c6a3e", "#efe1c2", "#c5b9a7"] }, fin: { style: "solid", signature: "etihad", c: ["#bd8b3c", "#d9b779", "#8c6a3e", "#efe1c2", "#c5b9a7"], mark: "ETD", markColor: "#8c6a3e" }, engine: "#e2d6bd", winglet: "#bd8b3c", name: "ETIHAD", nameArabic: "الاتحاد", nameColor: "#8c6a3e", font: "600" },
   QTR: { top: "#f8f8f6", belly: "#d8d9db", bellyLine: -0.54, cheat: [{ c: "#5c0632", y0: -0.25, y1: -0.17, t0: 0.16, t1: 0.97 }], fin: { style: "qatar", signature: "qatar", c: ["#5c0632", "#c9c6c5"], mark: "QTR", markColor: "#e6e3e1" }, engine: "#d8d9db", winglet: "#5c0632", name: "QATAR", nameColor: "#5c0632", font: "700" },
   FDB: { top: W, belly: "#00305e", bellyLine: -0.45, sweep: [0.3, 0.9], fin: { style: "solid", c: ["#f26a21"] }, engine: "#00305e", winglet: "#f26a21", name: "flydubai", nameColor: "#00305e", font: "700" },
   ABY: { top: W, belly: W, fin: { style: "stripes", c: ["#e2001a", "#ffffff", "#00843d"] }, engine: W, winglet: "#e2001a", name: "Air Arabia", nameColor: "#e2001a", font: "700" },
@@ -1353,7 +1353,24 @@ function drawSignatureFin(g, style, c, S) {
       g.fillStyle = color(0,'#5c0632'); g.fillRect(0,0,S,S); g.strokeStyle = color(1,'#c9c6c5'); g.lineWidth=S*.045; g.lineCap='round'; g.beginPath(); g.moveTo(S*.22,S*.7); g.bezierCurveTo(S*.36,S*.15,S*.53,S*.18,S*.52,S*.5); g.bezierCurveTo(S*.52,S*.17,S*.7,S*.16,S*.8,S*.7); g.stroke(); g.beginPath(); g.moveTo(S*.31,S*.73); g.quadraticCurveTo(S*.53,S*.87,S*.73,S*.73); g.stroke(); break;
     }
     case 'emirates': {
-      g.fillStyle='#f7f7f4'; g.fillRect(0,0,S,S); [color(1,'#d4202a'),color(2,'#00843d'),color(3,'#111')].forEach((v,i)=>{g.fillStyle=v;g.beginPath();const x=S*(.57+i*.12);g.moveTo(x,0);g.lineTo(x+S*.13,0);g.lineTo(x-S*.27,S);g.lineTo(x-S*.4,S);g.closePath();g.fill();}); g.fillStyle=color(1,'#d4202a');g.fillRect(0,S*.84,S*.16,S*.16); break;
+      // Standard Emirates 2023 tail: white fin, flowing UAE flag and red Arabic wordmark.
+      g.fillStyle = '#f7f7f4'; g.fillRect(0, 0, S, S);
+      const ribbon = (y, bend, fill) => {
+        g.fillStyle = fill; g.beginPath();
+        g.moveTo(-S*.04, S*(y-.09)); g.bezierCurveTo(S*.24, S*(y-.16+bend), S*.54, S*(y+.12+bend), S*1.04, S*(y-.02));
+        g.lineTo(S*1.04, S*(y+.12)); g.bezierCurveTo(S*.56, S*(y+.26+bend), S*.22, S*(y+.02+bend), -S*.04, S*(y+.07));
+        g.closePath(); g.fill();
+      };
+      ribbon(.48, -.02, color(1, '#d4202a'));
+      ribbon(.59, -.015, color(2, '#00843d'));
+      ribbon(.70, .015, color(3, '#111111'));
+      // Red hoist stripe joins the three flowing flag bands.
+      g.fillStyle = color(1, '#d4202a'); g.beginPath();
+      g.moveTo(S*.08,S*.36); g.lineTo(S*.2,S*.32); g.lineTo(S*.14,S*.82); g.lineTo(S*.02,S*.86); g.closePath(); g.fill();
+      g.save(); g.fillStyle = color(1, '#d4202a'); g.font = '700 34px Arial, sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
+      g.fillText('الإمارات', S*.5, S*.23, S*.86); g.restore();
+      break;
     }
     case 'british': {
       // British Airways current Chatham Dockyard Union Flag treatment.
@@ -1370,6 +1387,40 @@ function drawSignatureFin(g, style, c, S) {
       g.fillStyle = color(1, '#c8102e');
       g.fillRect(0, S*.445, S, S*.11);
       g.fillRect(S*.445, 0, S*.11, S);
+      break;
+    }
+    case 'airindia-current': {
+      // Current Air India identity: deep aubergine/red field, gold window-frame
+      // geometry and a restrained gold Vista-inspired mark.
+      g.fillStyle = color(0, '#52213e'); g.fillRect(0, 0, S, S);
+      const gold = color(2, '#d5ad55');
+      g.strokeStyle = gold; g.lineWidth = S*.035;
+      g.beginPath(); g.moveTo(S*.17,S*.88); g.lineTo(S*.17,S*.46);
+      g.quadraticCurveTo(S*.17,S*.15,S*.5,S*.15);
+      g.quadraticCurveTo(S*.83,S*.15,S*.83,S*.46);
+      g.lineTo(S*.83,S*.88); g.stroke();
+      g.lineWidth = S*.022;
+      g.beginPath(); g.moveTo(S*.29,S*.88); g.lineTo(S*.29,S*.48);
+      g.quadraticCurveTo(S*.29,S*.27,S*.5,S*.27);
+      g.quadraticCurveTo(S*.71,S*.27,S*.71,S*.48);
+      g.lineTo(S*.71,S*.88); g.stroke();
+      g.fillStyle = color(1, '#b8173c');
+      g.beginPath(); g.moveTo(S*.5,S*.36); g.lineTo(S*.66,S*.57);
+      g.lineTo(S*.5,S*.79); g.lineTo(S*.34,S*.57); g.closePath(); g.fill();
+      break;
+    }
+    case 'etihad': {
+      // Etihad's standard "Facets of Abu Dhabi": warm desert palette in a
+      // deterministic triangular tessellation, not a random checkerboard.
+      const palette = col.length ? col : ['#bd8b3c','#d9b779','#8c6a3e','#efe1c2','#c5b9a7'];
+      const rows = 9, cols = 8, cellW = S / cols, cellH = S / rows;
+      for (let row = 0; row < rows; row++) for (let colIndex = 0; colIndex < cols; colIndex++) {
+        const x = colIndex * cellW, y = row * cellH;
+        const a = palette[(row * 7 + colIndex * 3) % palette.length];
+        const b = palette[(row * 5 + colIndex * 2 + 1) % palette.length];
+        g.fillStyle = a; g.beginPath(); g.moveTo(x,y); g.lineTo(x+cellW,y); g.lineTo(x+cellW*(colIndex%2?.15:.85),y+cellH); g.closePath(); g.fill();
+        g.fillStyle = b; g.beginPath(); g.moveTo(x,y); g.lineTo(x+cellW*(colIndex%2?.15:.85),y+cellH); g.lineTo(x,y+cellH); g.closePath(); g.fill();
+      }
       break;
     }
     case 'singapore': {
@@ -1457,6 +1508,9 @@ function drawFinBrandMark(g, mark, color, S) {
   if (!mark) return; g.save(); g.fillStyle=color; g.strokeStyle=color; g.textAlign='center'; g.textBaseline='middle';
   const label=(value,y,size)=>{g.font='800 '+size+'px Arial';g.fillText(value,S*.5,y,S*.88);};
   switch(mark){
+    case 'IGO': label('IndiGo',S*.84,44); break;
+    case 'AIC': label('AIR INDIA',S*.84,34); break;
+    case 'ETD': label('ETIHAD',S*.84,38); break;
     case 'ANZ': label('AIR NEW ZEALAND',S*.84,28); break;
     case 'RAM': label('ROYAL AIR MAROC',S*.84,28); break;
     case 'BEL': label('brussels airlines',S*.84,34); break;
@@ -1496,7 +1550,15 @@ function titleTexture(liv, mirror = false) {
   // Opposite fuselage sides are viewed along opposite axes. Only mirror
   // the -Z side so the word reads normally from outside on both sides.
   if (mirror) { g.translate(W2, 0); g.scale(-1, 1); }
-  g.fillText(liv.name || "", W2 / 2, liv.tagline ? H * 0.42 : H / 2 + 4, W2 * 0.96);
+  const hasArabic = !!liv.nameArabic;
+  const primarySize = liv.name === "Emirates" ? 148 : (hasArabic ? 116 : fontSize);
+  g.font = (liv.font || "700") + " " + primarySize + 'px "Inter", "Helvetica Neue", Arial, sans-serif';
+  g.fillText(liv.name || "", W2 / 2, (liv.tagline || hasArabic) ? H * 0.37 : H / 2 + 4, W2 * 0.96);
+  if (hasArabic) {
+    g.globalAlpha = 0.96; g.direction = "rtl"; g.font = '600 48px Arial, sans-serif';
+    g.fillText(liv.nameArabic, W2 / 2, H * 0.79, W2 * 0.94);
+    g.direction = "inherit";
+  }
   if (liv.tagline) {
     g.globalAlpha = 0.9;
     g.font = '600 30px "Inter", "Helvetica Neue", Arial, sans-serif';
