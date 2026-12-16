@@ -86,10 +86,12 @@ class Plane {
     this.color = al ? al.color : "#7d8894";
     this.airline = al ? al.code : null;
     this.priv = isPrivate(ac, al);
+    this.disposeModelResources();
     this.model.clear();
     const m = buildAircraft(ac, al);
     this.model.add(m.group);
     this.rotor = m.rotor;
+    this.tailRotor = m.tailRotor || null;
     this.gear = m.gear;
     this.props = m.props;
     this.heli = m.heli;
@@ -226,6 +228,7 @@ class Plane {
     if (this.gear) this.gear.visible = this.onGround || this.pos.y < 700;
 
     if (this.rotor) this.rotor.rotation.y += dt * 25;
+    if (this.tailRotor) this.tailRotor.rotation.x += dt * 35;
     if (this.props) for (const d of this.props) d.rotation.x += dt * 30;
 
     // trail
@@ -257,6 +260,17 @@ class Plane {
     this.scene.remove(this.trail);
     this.trailGeo.dispose();
     this.trail.material.dispose();
+    this.disposeModelResources();
+  }
+
+  disposeModelResources() {
+    this.model.traverse((o) => {
+      const resources = o.userData && o.userData.ownedResources;
+      if (resources) for (const resource of resources) {
+        if (resource.map) resource.map.dispose();
+        resource.dispose();
+      }
+    });
   }
 }
 

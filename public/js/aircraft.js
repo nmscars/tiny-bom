@@ -54,13 +54,29 @@ export const TYPE_SPECS = {
   P8: { ...B737, tip: "raked" }, B737P: { ...B737, tip: "raked" },
 };
 
+const HELI_SPECS = {
+  B412:{heli:true,L:17.1,span:14,bodyL:8.1,bodyW:2,bodyH:2,boomL:7,rotorD:14,rotorBlades:4,tailRotorD:1.9},
+  B429:{heli:true,L:13.1,span:11.6,bodyL:6.2,bodyW:1.7,bodyH:1.75,boomL:5.4,rotorD:11.6,rotorBlades:4,tailRotorD:1.55},
+  B407:{heli:true,L:12.7,span:10.7,bodyL:6.1,bodyW:1.55,bodyH:1.65,boomL:5,rotorD:10.7,rotorBlades:4,tailRotorD:1.4},
+  B206:{heli:true,L:12.1,span:10.2,bodyL:5.3,bodyW:1.45,bodyH:1.55,boomL:5,rotorD:10.2,rotorBlades:2,tailRotorD:1.25},
+  AS65:{heli:true,L:16.3,span:13,bodyL:7.4,bodyW:1.9,bodyH:1.9,boomL:6.9,rotorD:13,rotorBlades:4,tailRotorD:1.8},
+  AS50:{heli:true,L:13.7,span:10.7,bodyL:6.3,bodyW:1.55,bodyH:1.7,boomL:5.6,rotorD:10.7,rotorBlades:3,tailRotorD:1.45},
+  H160:{heli:true,L:14,span:12,bodyL:7,bodyW:1.85,bodyH:1.85,boomL:5.3,rotorD:12,rotorBlades:5,tailRotorD:1.6},
+  A139:{heli:true,L:16.7,span:13.8,bodyL:8,bodyW:2,bodyH:2,boomL:6.5,rotorD:13.8,rotorBlades:5,tailRotorD:1.8},
+  S76:{heli:true,L:16,span:13.4,bodyL:8,bodyW:1.8,bodyH:1.75,boomL:6.1,rotorD:13.4,rotorBlades:4,tailRotorD:1.7},
+  S92:{heli:true,L:17.1,span:17.2,bodyL:8.8,bodyW:2.15,bodyH:2.2,boomL:6.8,rotorD:17.2,rotorBlades:4,tailRotorD:2},
+  R44:{heli:true,L:11.7,span:10,bodyL:4.8,bodyW:1.3,bodyH:1.4,boomL:5,rotorD:10,rotorBlades:2,tailRotorD:1},
+  R66:{heli:true,L:11.7,span:10,bodyL:5,bodyW:1.35,bodyH:1.45,boomL:4.9,rotorD:10,rotorBlades:2,tailRotorD:1},
+  ALH:{heli:true,L:15.9,span:13.2,bodyL:7.6,bodyW:1.95,bodyH:1.95,boomL:6.6,rotorD:13.2,rotorBlades:4,tailRotorD:1.7},
+  DHRU:{heli:true,L:15.9,span:13.2,bodyL:7.6,bodyW:1.95,bodyH:1.95,boomL:6.6,rotorD:13.2,rotorBlades:4,tailRotorD:1.7}
+};
 const HELI_TYPES = /^(B412|B429|B407|B206|AS65|AS50|AS55|AS35|EC35|EC45|EC30|EC55|EC75|H160|A109|A119|A139|A169|A189|AW09|S76|S92|MI8|MI17|MI26|R44|R66|ALH|DHRU)/;
 
 export function specFor(ac) {
   const t = ac.t || "";
-  if (HELI_TYPES.test(t) || ac.category === "A7") return { heli: true, L: 13, D: 2.2, span: 13 };
+  if (HELI_SPECS[t]) return HELI_SPECS[t];
+  if (HELI_TYPES.test(t) || ac.category === "A7") return {heli:true,L:13,span:13,bodyL:6.2,bodyW:1.65,bodyH:1.7,boomL:5.4,rotorD:11.5,rotorBlades:4,tailRotorD:1.5};
   if (TYPE_SPECS[t]) return TYPE_SPECS[t];
-  // unknown type: guess from the ADS-B emitter category
   switch (ac.category) {
     case "A1": return SINGLEPROP;
     case "A2": return SMALLBIZ;
@@ -979,35 +995,46 @@ function bodyStrip(f, x0, x1, a0, a1, side, lift) {
 // --------------------------------------------------------------------------
 // Helicopter
 // --------------------------------------------------------------------------
-function buildHeli(liv) {
-  const body = new THREE.SphereGeometry(1, 16, 12);
-  body.scale(3.2, 1.6, 1.5);
-  body.translate(0, 2.4, 0);
-  const boom = new THREE.CylinderGeometry(0.3, 0.55, 7.5, 10);
+function buildHeli(liv, spec) {
+  const L = spec.L, bodyL = spec.bodyL, bodyW = spec.bodyW, bodyH = spec.bodyH;
+  const rotorD = spec.rotorD, rotorBlades = spec.rotorBlades;
+  const body = new THREE.SphereGeometry(1, 20, 14);
+  body.scale(bodyL / 2, bodyH / 2, bodyW / 2);
+  body.translate(spec.bodyX || 0, bodyH * 0.58, 0);
+  const boomStart = -bodyL * 0.42;
+  const tailX = -L / 2 + 0.55;
+  const boomL = Math.max(spec.boomL || 0, boomStart - tailX);
+  const boom = new THREE.CylinderGeometry(spec.boomTip || 0.12, spec.boomRoot || 0.28, boomL, 12);
   boom.rotateZ(Math.PI / 2);
-  boom.translate(-6.4, 2.9, 0);
-  const fin = slab(new THREE.Vector3(-9.2, 2.9, 0), new THREE.Vector3(-10.6, 5, 0), new THREE.Vector3(-11.2, 5, 0), new THREE.Vector3(-10.4, 2.9, 0), 0.2, 0.15);
-  const mast = new THREE.CylinderGeometry(0.2, 0.25, 0.8, 8);
-  mast.translate(0, 4.2, 0);
-  const skid = (z) => { const g = new THREE.BoxGeometry(5, 0.15, 0.15); g.translate(0, 0.08, z); return g; };
-  const strut = (x, z) => { const g = new THREE.BoxGeometry(0.12, 1.1, 0.12); g.translate(x, 0.6, z); return g; };
+  boom.translate((boomStart + tailX) / 2, bodyH * 0.66, 0);
+  const fin = slab(new THREE.Vector3(tailX - 0.25, bodyH * 0.66, 0), new THREE.Vector3(tailX - 0.1, bodyH * 1.35, 0), new THREE.Vector3(tailX + 0.75, bodyH * 1.35, 0), new THREE.Vector3(tailX + 0.7, bodyH * 0.66, 0), 0.16, 0.12);
+  const mastY = bodyH * 1.38;
+  const mast = new THREE.CylinderGeometry(0.16, 0.22, 0.75, 10);
+  mast.translate(spec.bodyX || 0, mastY - 0.25, 0);
+  const skidZ = bodyW * 0.72, skidL = bodyL * 0.88;
+  const skid = (z) => { const g = new THREE.CylinderGeometry(0.075, 0.075, skidL, 8); g.rotateZ(Math.PI / 2); g.translate(0, 0.08, z); return g; };
+  const strut = (x, z) => { const g = new THREE.BoxGeometry(0.11, bodyH * 0.55, 0.11); g.translate(x, bodyH * 0.25, z); return g; };
   const top = liv.belly !== W ? liv.belly : liv.fin.c[0] || "#c8102e";
-  const geo = mergeGeometries([
-    colorize(clean(body), top), colorize(clean(boom), top), colorize(clean(fin), top), colorize(clean(mast), "#555"),
-    ...[-1.05, 1.05].map((z) => colorize(clean(skid(z)), "#444")),
-    ...[[-1.2, -1.05], [1.2, -1.05], [-1.2, 1.05], [1.2, 1.05]].map(([x, z]) => colorize(clean(strut(x, z)), "#444")),
-  ]);
-  // canopy
-  const glass = new THREE.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2.2);
-  glass.scale(1.5, 1.1, 1.25);
-  glass.rotateZ(-Math.PI / 2.6);
-  glass.translate(1.9, 2.75, 0);
+  const geo = mergeGeometries([colorize(clean(body), top), colorize(clean(boom), top), colorize(clean(fin), top), colorize(clean(mast), "#555"),
+    ...[-1, 1].map((s) => colorize(clean(skid(s * skidZ)), "#444")),
+    ...[-1, 1].flatMap((s) => [-bodyL * 0.25, bodyL * 0.25].map((x) => colorize(clean(strut(x, s * skidZ)), "#444")))]);
+  const glass = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.1);
+  glass.scale(bodyL * 0.27, bodyH * 0.48, bodyW * 0.42);
+  glass.translate(bodyL * 0.28, bodyH * 0.82, 0);
   const g2 = mergeGeometries([geo, colorize(clean(glass), "#1f252b")]);
-  const rotor = mergeGeometries([new THREE.BoxGeometry(13, 0.1, 0.45), new THREE.BoxGeometry(0.45, 0.1, 13)]);
-  rotor.translate(0, 4.65, 0);
-  const tailRotor = new THREE.BoxGeometry(0.3, 2.2, 0.1);
-  tailRotor.translate(-10.4, 3.8, 0.35);
-  return { geo: g2, rotor, tailRotor, L: 13, span: 13, top: 5.2 };
+  const rotorParts = [];
+  for (let i = 0; i < rotorBlades; i++) {
+    const blade = new THREE.BoxGeometry(rotorD * 0.49, 0.085, spec.bladeWidth || 0.28);
+    blade.translate(rotorD * 0.245, 0, 0);
+    blade.rotateY((Math.PI * 2 * i) / rotorBlades);
+    rotorParts.push(blade);
+  }
+  const rotor = mergeGeometries(rotorParts);
+  rotor.translate(spec.bodyX || 0, mastY + 0.22, 0);
+  const tailRotor = new THREE.CylinderGeometry(spec.tailRotorR || 0.07, spec.tailRotorR || 0.07, spec.tailRotorD || 1.45, 10);
+  tailRotor.rotateZ(Math.PI / 2);
+  tailRotor.translate(tailX - 0.12, bodyH * 0.8, spec.tailRotorOffset || 0.32);
+  return { geo: g2, rotor, tailRotor, L, span: rotorD, top: mastY + 0.5 };
 }
 
 // --------------------------------------------------------------------------
@@ -1026,7 +1053,7 @@ function template(spec, liv, typeKey) {
   if (cache.has(key)) return cache.get(key);
   let t;
   if (spec.heli) {
-    const h = buildHeli(liv);
+    const h = buildHeli(liv, spec);
     t = { heli: true, body: h.geo, rotor: h.rotor, tailRotor: h.tailRotor, L: h.L, span: h.span, top: h.top };
   } else {
     const { geo: fus, frame: f } = buildFuselage(spec, liv);
@@ -1099,7 +1126,7 @@ function material(key, make) {
 export function buildAircraft(ac, airline) {
   const spec = specFor(ac);
   const liv = liveryFor(airline, ac.r);
-  const typeKey = spec.heli ? "HELI" : (TYPE_SPECS[ac.t] ? ac.t : "cat" + (ac.category || "A3"));
+  const typeKey = spec.heli ? `HELI:${ac.t || ac.category || "unknown"}` : (TYPE_SPECS[ac.t] ? ac.t : "cat" + (ac.category || "A3"));
   const t = template(spec, liv, typeKey);
   const group = new THREE.Group();
   const lk = liveryKey(liv);
@@ -1110,7 +1137,7 @@ export function buildAircraft(ac, airline) {
     const tr = new THREE.Mesh(t.tailRotor, rotorMat);
     group.add(tr);
     group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    return { group, rotor, gear: null, props: [], L: t.L, span: t.span, top: t.top, heli: true };
+    return { group, rotor, tailRotor: tr, gear: null, props: [], L: t.L, span: t.span, top: t.top, heli: true };
   }
   group.add(new THREE.Mesh(t.body, bodyMat));
   const finMat = material("fin" + lk, () => new THREE.MeshLambertMaterial({ map: drawFin(liv) }));
@@ -1122,8 +1149,9 @@ export function buildAircraft(ac, airline) {
   const registration = !liv.reg ? String(ac.r || "").trim().toUpperCase() : "";
   if (registration && t.regStrips?.length) for (const s of t.regStrips) {
     const key = `registration:${registration}:${s.side}`;
-    const m = material(key, () => new THREE.MeshLambertMaterial({ map: registrationTexture(registration, s.side < 0), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const m = new THREE.MeshLambertMaterial({ map: registrationTexture(registration, s.side < 0), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     group.add(new THREE.Mesh(s.geo, m));
+    (group.userData.ownedResources ||= []).push(m);
   }
   if (t.cockpit) {
     const glass = material("cockpitGlass", () => new THREE.MeshPhongMaterial({ color: 0x26313b, specular: 0x7f93a6, shininess: 70, polygonOffset: true, polygonOffsetFactor: -3 }));
