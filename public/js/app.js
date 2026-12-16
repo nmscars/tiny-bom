@@ -372,11 +372,50 @@ function syncScheduled() {
       p.arrival = f;
       p.nextDep = d || null;
       p.setShown?.(true);
+      checkRegType(p);
       n++;
     }
   }
   scheduleList();
 }
+// The airport board's aircraft model is sometimes wrong (it listed SWISS's A330 HB-JHJ as
+// an A340-600). When the board gives a registration, look the airframe up in the public
+// aircraft database and use its real type. Results are remembered on this device.
+const REGTYPE_KEY = "tinybom.regtypes.v1";
+const regTypes = new Map(Object.entries((() => { try { return JSON.parse(localStorage.getItem(REGTYPE_KEY) || "{}"); } catch { return {}; } })()));
+const regQueue = [];
+let regBusy = 0;
+function applyRealType(p, t) {
+  if (!t || !p.ac || p.ac.t === t) return;
+  p.ac = { ...p.ac, t, category: undefined };
+  p.applyLivery(p.ac);
+  if (state.selected === p.hex) renderCard();
+}
+function checkRegType(p) {
+  const reg = (p.ac?.r || "").toUpperCase();
+  if (!reg || !p.scheduled) return;
+  if (regTypes.has(reg)) { applyRealType(p, regTypes.get(reg)); return; }
+  if (!regQueue.includes(reg)) regQueue.push(reg);
+  pumpRegTypes();
+}
+function pumpRegTypes() {
+  while (regBusy < 2 && regQueue.length) {
+    const reg = regQueue.shift();
+    regBusy++;
+    fetch(`https://api.adsbdb.com/v0/aircraft/${encodeURIComponent(reg)}`)
+      .then((r) => (r.ok ? r.json() : r.status === 404 ? {} : null))
+      .then((d) => {
+        if (d == null) return; // network trouble: try again another time
+        const t = d?.response?.aircraft?.icao_type || "";
+        regTypes.set(reg, t);
+        try { localStorage.setItem(REGTYPE_KEY, JSON.stringify(Object.fromEntries([...regTypes].slice(-800)))); } catch {}
+        for (const q of fleet.planes.values()) if ((q.ac?.r || "").toUpperCase() === reg) applyRealType(q, t);
+      })
+      .catch(() => {})
+      .finally(() => { regBusy--; setTimeout(pumpRegTypes, 250); });
+  }
+}
+
 function startDeparture(p, d) {
   const ap = fleet.airport;
   const gate = p.plan?.gate;
