@@ -629,15 +629,18 @@ export function buildScene(data, renderer) {
     const assigned = new Set();
     for (const item of serviceFleet) {
       let target = null, targetHex = null, best = Infinity, targetRoute = null;
-      for (const plane of active) {
-        if (assigned.has(plane.hex) || plane.turnaround.service !== item.kind) continue;
-        const gate = plane.plan.gate;
-        const stand = new THREE.Vector3(gate.door.x + gate.out.x * 12, 0.48, gate.door.y + gate.out.y * 12);
-        if (!isServiceStandClear(stand, plane.hex, planes)) continue;
-        const route = routeServiceVehicle(serviceRoadNetwork, item.group.position, stand, 180);
+      const candidates = active.filter((plane) => !assigned.has(plane.hex) && plane.turnaround.service === item.kind)
+        .map((plane) => {
+          const gate = plane.plan.gate;
+          const stand = new THREE.Vector3(gate.door.x + gate.out.x * 12, 0.48, gate.door.y + gate.out.y * 12);
+          return { plane, stand, distance: item.group.position.distanceTo(stand) };
+        }).sort((a, b) => a.distance - b.distance);
+      for (const candidate of candidates) {
+        if (!isServiceStandClear(candidate.stand, candidate.plane.hex, planes)) continue;
+        const route = routeServiceVehicle(serviceRoadNetwork, item.group.position, candidate.stand, 180);
         if (!route) continue;
-        const distance = item.group.position.distanceTo(stand);
-        if (distance < best) { best = distance; target = stand; targetHex = plane.hex; targetRoute = route; }
+        best = candidate.distance; target = candidate.stand; targetHex = candidate.plane.hex; targetRoute = route;
+        break;
       }
       if (targetHex) assigned.add(targetHex);
       if (targetHex !== item.assignedHex) {
