@@ -1892,6 +1892,7 @@ function modelSkin(model, liv) {
     wing: "#d6d9dd", canoe: "#c9ced3", winglet: liv.winglet || liv.fin.c[0],
     nacelle: engCol, pylon: engCol === W ? "#e4e6e8" : "#d6d9dd", lip: "#c5cbd0", intake: "#1c2024",
     core: "#9aa1a8", exhaust: "#20252a", plug: "#626b73", spinner: "#89939b",
+    propspinner: liv.engine && liv.engine !== W ? liv.engine : "#cfd3d7",
   };
   const out = [];
   for (const [role, col] of Object.entries(colours)) for (const g of modelParts(model, role)) out.push(colorize(g, col));

@@ -171,10 +171,12 @@ AeroDataBox describes runway/time enrichment as dependent on local ADS-B coverag
   1. `node tools/blender/export-specs.mjs` (refreshes `tools/blender/specs.json`)
   2. `blender -b --factory-startup --python tools/blender/build_aircraft.py -- public/models`
      (add type codes at the end to rebuild only those).
-- Blender builds the fuselage (incl. 747/A380 upper decks), wings, sharklets / blended /
-  curved winglets, flap-track fairings and under-wing turbofans with pylons. Rear
-  engines, propellers, raked / scimitar / fence wingtips, fin, stabiliser, gear,
-  flight controls, lights, windows, doors and titles are still drawn in code.
+- Blender builds the fuselage (incl. 747/A380 upper decks and nose-engine cowlings),
+  wings, sharklets / blended / curved winglets, flap-track fairings, under-wing
+  turbofans with pylons, rear-mounted engines (incl. Falcon centre engines),
+  turboprop nacelles and propeller spinners. Spinning propeller blades and fans,
+  raked / scimitar / fence wingtips, fin, stabiliser, gear, flight controls, lights,
+  windows, doors and titles are still drawn in code.
 - The site reads `index.json` at start-up, preloads the commonest types, and fetches
   any other type's model the first time it appears; planes swap to it when it arrives.
   If a model fails to load, that type keeps the built-in shape.

@@ -51,6 +51,14 @@ def frame(s):
         return R * (1 + 0.3 * k * k * (3 - 2 * k))
 
     def at(x):
+        if x > xNose and s.get("engPos") == "nose":  # engine cowling: blunt, round, ending at the spinner
+            u = min(1.0, (x - xNose) / noseLen)
+            tip_r, tip_c = R * 0.4, -R * 0.1
+            k = (max(0.0, 1 - u ** 2.2)) ** 0.62
+            top = tip_c + tip_r + (H(x) - tip_c - tip_r) * k
+            bot = tip_c - tip_r - (R + tip_c - tip_r) * k
+            rz = tip_r + (R - tip_r) * k
+            return dict(cy=(top + bot) / 2, rTop=(top - bot) / 2, rBot=(top - bot) / 2, rz=rz, top=top, bot=bot)
         if x > xNose:  # radome and cockpit: full on top, gently rising chin
             u = min(1.0, (x - xNose) / noseLen)
             top = tipY + (H(x) - tipY) * (max(0.0, 1 - u ** 2.5)) ** 0.56
@@ -317,7 +325,13 @@ def build_engine(s, w, side, parts, zfrac):
     yw = w["y0"] + max(0, b) * w["dihedral"]
     x = xw + Ln * 0.55
     y = yw - R * 1.15
-    c = (x, y, z)
+    turbofan((x, y, z), R, Ln, parts)
+    wing_pylon(s, w, (x, y, z), R, Ln, xw, yw, parts)
+    return dict(x=x, y=y, z=z)
+
+def turbofan(c, R, Ln, parts, segs=40):
+    """A high-bypass nacelle with its intake lip at c, pointing forward (+x)."""
+    x, y, z = c
     cowl = [(0.0, 0.88 * R), (0.035, 0.955 * R), (0.12, 0.99 * R), (0.3, R), (0.48 * Ln, R), (0.68 * Ln, 0.95 * R), (0.8 * Ln, 0.86 * R), (0.86 * Ln, 0.8 * R)]
     parts.append(("nacelle",) + lathe(cowl, c, segs=40, flip=True))
     lip = [(0.012, 0.82 * R), (0.0, 0.86 * R), (0.0, 0.88 * R)]
@@ -334,7 +348,9 @@ def build_engine(s, w, side, parts, zfrac):
     parts.append(("plug",) + lathe(plug, c, segs=24, flip=True))
     spin = [(0.36, 0.27 * R), (0.25, 0.22 * R), (0.14, 0.11 * R), (0.08, 0.005 * R)]
     parts.append(("spinner",) + lathe(spin, c, segs=24, flip=True))
-    # pylon: a thin aerofoil-shaped wall from the nacelle top up to the wing
+def wing_pylon(s, w, c, R, Ln, xw, yw, parts):
+    """A thin aerofoil-shaped wall from the nacelle top up to the wing."""
+    x, y, z = c
     nb = 18
     bottom_y = y + R * 0.9
     xs_front, xs_back = x - Ln * 0.22, x - Ln * 1.22
@@ -349,7 +365,71 @@ def build_engine(s, w, side, parts, zfrac):
             pv.append((px, yy, z + zz))
     pf = grid_faces(nb + 1, 4, close_cols=True)
     parts.append(("pylon", pv, pf))
-    return dict(x=x, y=y, z=z)
+
+def rear_engines(s, f, parts):
+    """Business-jet / CRJ engines on the rear fuselage, where the site puts them."""
+    R, Ln = s["engR"], s["engL"]
+    x = -f["L"] / 2 + f["tailLen"] * 1.25
+    r = f["at"](x - Ln / 2)
+    y = r["cy"] + f["R"] * 0.25
+    for side in (1, -1):
+        z = side * (r["rz"] + R * 1.15)
+        turbofan((x, y, z), R, Ln, parts, segs=32)
+        # stub pylon: an aerofoil section reaching from inside the fuselage to the nacelle
+        z_in, z_out = side * r["rz"] * 0.7, side * (r["rz"] + R * 0.6)
+        secs = [((x - Ln * 0.18, y, zz), (-Ln * 0.62, 0, 0), (0, 1, 0), Ln * 0.62, 0.26) for zz in (z_in, z_out)]
+        v, fa = airfoil_loft(secs, n_chord=10)
+        parts.append(("pylon", v, fa))
+    if s.get("eng") == 3:  # centre engine on top of the tail (Falcon 7X/8X/900)
+        rc = f["at"](x)
+        turbofan((x + 0.5, rc["cy"] + rc["rTop"] + R * 0.6, 0.0), R * 0.9, Ln * 0.9, parts, segs=32)
+
+def prop_nacelle(c, R, Ln, high, parts, wing_y):
+    """Turboprop engine housing: round intake behind the spinner, long body running
+    under (or over) the wing and tapering aft, joined to the wing by a fillet."""
+    x, y, z = c
+    prof = [(0.0, 0.62 * R), (0.06 * Ln, 0.86 * R), (0.22 * Ln, R), (0.55 * Ln, 0.98 * R),
+            (0.85 * Ln, 0.82 * R), (1.1 * Ln, 0.5 * R), (1.32 * Ln, 0.08 * R)]
+    parts.append(("nacelle",) + lathe(prof, c, segs=24, flip=True))
+    parts.append(("intake",) + disc((x - 0.02, y, z), 0.62 * R, segs=24, facing=1))
+    # fillet between the nacelle and the wing
+    top = wing_y
+    nb = 12
+    pv = []
+    for i in range(nb + 1):
+        u = i / nb
+        px = x - 0.1 * Ln - u * Ln * 0.95
+        th = 0.55 * R * (NACA(u) / NACA(0.3))
+        y_nac = y + (0.7 * R if high else -0.7 * R)
+        for yy, zz in ((y_nac, -th), (top, -th), (top, th), (y_nac, th)):
+            pv.append((px, yy, z + zz))
+    parts.append(("nacelle", pv, grid_faces(nb + 1, 4, close_cols=True)))
+    # exhaust stub on the outboard side
+    parts.append(("exhaust",) + lathe([(0.0, 0.16 * R), (0.35 * R, 0.16 * R)], (x - 0.45 * Ln, y + 0.2 * R, z + 0.85 * R * (1 if z > 0 else -1)), segs=10, flip=True))
+
+def spinner_cone(c, R, parts):
+    """Propeller spinner as the site places it (base at c, pointing forward)."""
+    x, y, z = c
+    prof = [(0.0, 0.55 * R), (-0.45 * R, 0.48 * R), (-0.9 * R, 0.28 * R), (-1.25 * R, 0.04 * R)]
+    parts.append(("propspinner",) + lathe(prof, (x - 0.05 * R, y, z), segs=20))
+
+def prop_engines(s, f, w, parts):
+    R, Ln = s["engR"], s["engL"]
+    if s.get("engPos") == "nose":
+        x = f["L"] / 2 + 0.05
+        spinner_cone((x, -f["R"] * 0.1, 0.0), R, parts)
+        return
+    high = w["high"]
+    for zfrac in ([s["engZ"], s["engZ2"]] if s.get("eng") == 4 else [s["engZ"]]):
+        for side in (1, -1):
+            z = side * zfrac * s["span"] / 2
+            b = abs(z) - w["z0"]
+            xw = w["xLE"] - w["tanS"] * max(0, b)
+            yw = w["y0"] + max(0, b) * w["dihedral"]
+            yy = yw - R * 0.3 if high else yw + R * 0.2
+            x = xw + Ln * 0.45
+            prop_nacelle((x, yy, z), R, Ln, high, parts, yw)
+            spinner_cone((x, yy, z), R, parts)
 
 # ---------------------------------------------------------------------------
 # Export
@@ -398,12 +478,13 @@ def clear():
     for me in list(bpy.data.meshes):
         bpy.data.meshes.remove(me)
 
-def finish(ob, angle=50):
+def finish(ob, angle=50, orient=True):
     """Blender smoothing: weld, recalc normals outward, smooth by angle."""
     bpy.context.view_layer.objects.active = ob
     bm = bmesh.new(); bm.from_mesh(ob.data)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if orient:  # open shells (intake ducts, discs) keep the winding they were built with
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(ob.data); bm.free()
     for p in ob.data.polygons:
         p.use_smooth = True
@@ -415,6 +496,7 @@ def finish(ob, angle=50):
     mod.keep_sharp = True
     return ob
 
+OPEN_ROLES = {"intake", "lip"}
 def build(type_code, s):
     clear()
     f = frame(s)
@@ -422,10 +504,17 @@ def build(type_code, s):
     objs = []
     def add(role, verts, faces, angle=50, recalc=True):
         ob = make_obj(f"{type_code}_{role}_{len(objs)}", verts, faces)
-        if recalc: finish(ob, angle)
+        if recalc: finish(ob, angle, orient=role not in OPEN_ROLES)
         objs.append((role, ob))
         return ob
     add("body", *build_fuselage(s, f, w), angle=60)
+    eparts = []
+    if s.get("engPos") == "rear":
+        rear_engines(s, f, eparts)
+    elif s.get("engPos") in ("prop", "nose"):
+        prop_engines(s, f, w, eparts)
+    for role, v, fa in eparts:
+        add(role, v, fa, angle=35 if role not in ("pylon",) else 30)
     (av, af), (dv, df) = build_apu(f)
     add("exhaust", av, af); add("exhaust", dv, df)
     jet_wing = s.get("engPos") == "wing"
