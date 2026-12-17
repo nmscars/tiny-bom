@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { evaluatePushbackClearance, pushbackCorridor } from "../public/js/departure-control.js";
+import { evaluatePushbackClearance, pushbackCorridor, sortPushbackQueue } from "../public/js/departure-control.js";
 
 const gate = { busy: "A", door: { x: 0, y: 0 }, out: { x: 1, y: 0 } };
 const corridor = pushbackCorridor(gate);
@@ -14,3 +14,10 @@ assert.equal(evaluatePushbackClearance(candidate, [{ hex: "A", onGround: true, s
 assert.equal(evaluatePushbackClearance({ ...candidate, gate: { ...gate, busy: "B" } }, [], 0, 100000).reason, "stand occupied");
 assert.equal(evaluatePushbackClearance({ ...candidate, gate: null }, [], 0, 100000).allowed, false);
 console.log("Departure control audit passed: tug corridor, turnaround readiness, queue spacing and stand-side clearance.");
+
+const ordered = sortPushbackQueue([
+  { hex: "B", pushbackAt: 300 },
+  { hex: "C", pushbackAt: 200 },
+  { hex: "A", pushbackAt: 200 },
+]);
+assert.deepEqual(ordered.map((item) => item.hex), ["A", "C", "B"], "Dispatch order must be FIFO with a stable identity tie-break");
