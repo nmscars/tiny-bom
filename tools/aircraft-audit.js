@@ -5,6 +5,7 @@ const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf
 const source = read("public/js/aircraft.js");
 const airlineSource = read("public/js/info.js");
 const planesSource = read("public/js/planes.js");
+assert.ok(planesSource.includes("aircraftConflict("), "Ground movement must use aircraft footprint conflict checks");
 const groundSource = read("public/js/ground.js");
 const gateAllocationSource = read("public/js/gate-allocation.js");
 const taxiwayControlSource = read("public/js/taxiway-control.js");
