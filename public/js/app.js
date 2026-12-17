@@ -3,6 +3,7 @@ import { OrbitControls } from "three/addons/OrbitControls.js";
 import { buildScene } from "./scene.js";
 import { Fleet, toWorld } from "./planes.js";
 import { Airport, Mover } from "./ground.js";
+import { evaluatePushbackClearance, sortPushbackQueue } from "./departure-control.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
 import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, normalizeAircraftIdentifier, sameAircraftIdentity } from "./flight-identity.js";
 
@@ -195,7 +196,7 @@ function altText(p) {
     if (ph === "climb") return `${Math.max(0, Math.round((p.pos.y - 25) / 0.3048 / 50) * 50)} ft · est.`;
     return { pushback: "pushing back · est.", taxi: "taxiing to runway · est.", lineup: "lining up · est.", takeoff: "take-off roll · est." }[ph] || "departing · est.";
   }
-  if (p.scheduled) return "at gate · sched.";
+  if (p.scheduled) return p.pushbackWaitReason === "turnaround incomplete" ? "at gate · turnaround" : p.pushbackWaitReason ? "at gate · awaiting pushback" : "at gate · sched.";
   if (p.mover) return { approach: "landing · est.", rollout: "landing · est.", taxi: "taxiing · est.", parked: p.plan?.gate?.term === "GA" ? "by the hangars · est." : "at gate · est." }[p.mover.phase];
   if (p.onGround) {
     const positionAge = p.fix ? Date.now() - p.fix.t : 0;
@@ -354,6 +355,12 @@ function syncScheduled() {
     // can remain parked (night stop/maintenance); unidentifiable arrivals fade out.
     if (!d && known && age <= 3 * 3600e3) want.set(key, { f, d: null });
   }
+  const pushbackQueue = sortPushbackQueue([...leave.entries()].map(([hex, { d }]) => ({ hex, pushbackAt: d.pushbackAt, d })));
+  for (const item of pushbackQueue) {
+    const plane = fleet.planes.get(item.hex);
+    if (!plane?.scheduled || plane.departing) continue;
+    if (startDeparture(plane, item.d)) break;
+  }
   for (const [hex, p] of fleet.planes) {
     if (!p.scheduled) continue;
     if (p.departing) {
@@ -362,7 +369,10 @@ function syncScheduled() {
       continue;
     }
     if (want.has(hex)) { p.nextDep = want.get(hex).d || null; continue; }
-    if (leave.has(hex)) { startDeparture(p, leave.get(hex).d); continue; }
+    if (leave.has(hex)) {
+      if (!p.pushbackWaitReason) p.pushbackWaitReason = "pushback queue";
+      continue;
+    }
     ap.release(hex); fleet.remove(hex); if (state.selected === hex) closeCard();
   }
   let n = [...fleet.planes.values()].filter((p) => p.scheduled).length;
@@ -420,20 +430,34 @@ function pumpRegTypes() {
   }
 }
 
+let lastPushbackStartedAt = 0;
 function startDeparture(p, d) {
   const ap = fleet.airport;
   const gate = p.plan?.gate;
-  if (!d || !d.pushbackAt || /cancelled|canceled|diverted/i.test(d.status || "")) return;
+  if (!d || !d.pushbackAt || /cancelled|canceled|diverted/i.test(d.status || "")) return false;
+  const clearance = evaluatePushbackClearance(
+    { hex: p.hex, gate, ready: p.turnaround?.ready === true },
+    [...fleet.planes.values()],
+    lastPushbackStartedAt,
+    Date.now(),
+  );
+  if (!clearance.allowed) {
+    p.pushbackWaitReason = clearance.reason;
+    return false;
+  }
   const selectedRunway = ap.chooseDepartureRunway(d.runway, state.boardList || []);
   const plan = gate && selectedRunway && ap.planTaxiOut(gate, selectedRunway.name, selectedRunway.source);
   if (!plan) { ap.release(p.hex); fleet.remove(p.hex); return; }
-  p.departing = true; // only a listed departure can start a simulated pushback
+  lastPushbackStartedAt = Date.now();
+  p.pushbackWaitReason = null;
+  p.departing = true; // only a listed departure with a clear pushback lane can start
   p.board = d;
   p.boardRunway = d.runway || null;
   p.ac = { ...p.ac, flight: d.cs || d.num || p.ac.flight };
   p.startEstimate(new Mover(plan));
   p.plan = plan;
   if (state.selected === p.hex) renderCard();
+  return true;
 }
 setInterval(syncScheduled, 60 * 1000);
 
