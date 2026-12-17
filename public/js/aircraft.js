@@ -784,6 +784,65 @@ function buildPushbackTug(fuselageLength) {
   return tug;
 }
 
+// Self-propelled passenger stairs, parked against the front left door at remote stands.
+const stairMats = {};
+function buildStairTruck(door) {
+  const m = (k, c, r = 0.7) => stairMats[k] || (stairMats[k] = new THREE.MeshStandardMaterial({ color: c, roughness: r }));
+  const white = m("w", 0xe9ecee), grey = m("g", 0x8b949b), dark = m("d", 0x263039, 0.6), yellow = m("y", 0xe4b530, 0.75), glass = m("gl", 0x38515e, 0.25);
+  const g = new THREE.Group();
+  const h = Math.max(1.0, door.y), run = h / Math.tan(((door.builtIn ? 45 : 36) * Math.PI) / 180), wdt = door.builtIn ? 0.8 : 1.7, z0 = door.z - (door.builtIn ? 0.05 : 0.35); // top of the stairs
+  const steps = Math.max(5, Math.round(h / 0.2));
+  const stepGeo = new THREE.BoxGeometry(wdt, 0.08, run / steps + 0.05);
+  for (let i = 0; i < steps; i++) {
+    const st = new THREE.Mesh(stepGeo, grey);
+    st.position.set(door.x, (h * (i + 0.5)) / steps, z0 - run + (run * (i + 0.5)) / steps);
+    g.add(st);
+  }
+  // side stringers and handrails
+  const slope = Math.hypot(run, h), ang = Math.atan2(h, run);
+  for (const sx of [-1, 1]) {
+    const str = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.45, slope), white);
+    str.position.set(door.x + sx * (wdt / 2 + 0.06), h / 2, z0 - run / 2);
+    str.rotation.x = -ang;
+    g.add(str);
+    const rh = door.builtIn ? 0.75 : 0.95;
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, slope * 0.85), yellow);
+    rail.position.set(door.x + sx * (wdt / 2 + 0.06), h * 0.45 + rh, z0 - run * 0.55);
+    rail.rotation.x = -ang;
+    g.add(rail);
+  }
+  if (door.builtIn) { g.visible = false; return g; }
+  // top platform with a canopy
+  const plat = new THREE.Mesh(new THREE.BoxGeometry(wdt + 0.3, 0.12, 1.1), grey);
+  plat.position.set(door.x, h, z0 + 0.45);
+  g.add(plat);
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(wdt + 0.4, 0.08, 1.3), white);
+  canopy.position.set(door.x, h + 2.1, z0 + 0.35);
+  g.add(canopy);
+  // the truck underneath: chassis along the stairs, cab at the outer end
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(wdt + 0.5, 0.5, run + 1.0), white);
+  chassis.position.set(door.x, 0.55, z0 - run / 2 - 0.2);
+  g.add(chassis);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(wdt + 0.5, 1.2, 1.4), white);
+  cab.position.set(door.x, 1.1, z0 - run - 1.2);
+  g.add(cab);
+  const win = new THREE.Mesh(new THREE.BoxGeometry(wdt + 0.52, 0.5, 1.0), glass);
+  win.position.set(door.x, 1.35, z0 - run - 1.25);
+  g.add(win);
+  const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.25, 10);
+  wheelGeo.rotateZ(Math.PI / 2);
+  for (const z of [z0 - run - 1.1, z0 - 0.3]) for (const sx of [-1, 1]) {
+    const wh = new THREE.Mesh(wheelGeo, dark);
+    wh.position.set(door.x + sx * (wdt / 2 + 0.2), 0.38, z);
+    g.add(wh);
+  }
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa91e, toneMapped: false }));
+  beacon.position.set(door.x, 1.8, z0 - run - 1.2);
+  g.add(beacon);
+  g.visible = false;
+  return g;
+}
+
 function buildFlightControls(s, w, lift) {
   const flaps = [], slats = [], spoilers = [];
   const flapMat = new THREE.MeshStandardMaterial({ color: 0xc8cdd1, roughness: 0.78, metalness: 0.04 });
@@ -2092,7 +2151,12 @@ function template(spec, liv, typeKey) {
     }
     const cockpit = cockpitGeometry(spec, f);
     cockpit.translate(0, lift, 0);
-    t = { body, paintBody, paintTex, fin: fin.geo, gear, flightControls, fanRotors: eng.fanRotors, reverserPoints: eng.reverserPoints, strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), wingTipLights: [{ x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: -w.semi - 0.08 }, { x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: w.semi + 0.08 }], beaconPoints: [{ x: -f.L * 0.12, y: lift + f.R * 0.94, z: 0 }, { x: -f.L * 0.12, y: lift - f.R * 0.94, z: 0 }], landingLightPoints: [{ x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: -(w.z0 + f.R * 0.6) }, { x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: (w.z0 + f.R * 0.6) }], L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
+    // turboprops have their own fold-down airstair (the ATR's is in the rear door)
+    const builtIn = spec.engPos === "prop";
+    const fwdDoor = builtIn && /^AT[47]/.test(typeKey || "") ? Math.min(...(spec.doors || [0.06, 0.94])) : Math.max(...(spec.doors || [0.06, 0.94]));
+    const dx = cabinStart + fwdDoor * (cabinEnd - cabinStart), dAt = f.at(dx);
+    const stairDoor = { x: dx, y: lift + dAt.cy + Math.cos(1.5) * dAt.rz, z: -(dAt.rz + 0.15), builtIn };
+    t = { stairDoor, body, paintBody, paintTex, fin: fin.geo, gear, flightControls, fanRotors: eng.fanRotors, reverserPoints: eng.reverserPoints, strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), wingTipLights: [{ x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: -w.semi - 0.08 }, { x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: w.semi + 0.08 }], beaconPoints: [{ x: -f.L * 0.12, y: lift + f.R * 0.94, z: 0 }, { x: -f.L * 0.12, y: lift - f.R * 0.94, z: 0 }], landingLightPoints: [{ x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: -(w.z0 + f.R * 0.6) }, { x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: (w.z0 + f.R * 0.6) }], L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
   }
   cache.set(key, t);
   return t;
@@ -2171,6 +2235,8 @@ export function buildAircraft(ac, airline) {
   group.add(gear);
   const pushbackTug = buildPushbackTug(t.L);
   group.add(pushbackTug);
+  const stairTruck = t.stairDoor ? buildStairTruck(t.stairDoor) : null;
+  if (stairTruck) group.add(stairTruck);
   const flaps = [], slats = [], spoilers = [];
   for (const pivot of t.flightControls.flaps) { group.add(pivot); flaps.push(pivot); }
   for (const pivot of t.flightControls.slats) { group.add(pivot); slats.push(pivot); }
@@ -2297,5 +2363,5 @@ export function buildAircraft(ac, airline) {
     return rotor;
   });
   group.traverse((o) => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
-  return { group, rotor: null, gear, pushbackTug, props, fanRotors, reverserPanels, flaps, slats, spoilers, strobeLights, beaconLights, landingLights, closeDetailMeshes, L: t.L, span: t.span, top: t.top, heli: false };
+  return { group, rotor: null, gear, pushbackTug, stairTruck, props, fanRotors, reverserPanels, flaps, slats, spoilers, strobeLights, beaconLights, landingLights, closeDetailMeshes, L: t.L, span: t.span, top: t.top, heli: false };
 }

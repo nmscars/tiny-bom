@@ -91,6 +91,7 @@ class Plane {
     this.color = al ? al.color : "#7d8894";
     this.airline = al ? al.code : null;
     this.priv = isPrivate(ac, al);
+    this.prop = !this.priv && specFor(ac).engPos === "prop";
     this.disposeModelResources();
     this.model.clear();
     const m = buildAircraft(ac, al);
@@ -109,6 +110,7 @@ class Plane {
     this.fanRotors = m.fanRotors || [];
     this.reverserPanels = m.reverserPanels || [];
     this.pushbackTug = m.pushbackTug || null;
+    this.stairTruck = m.stairTruck || null;
     this.gearExtension = 1;
     this.fanSpeed = 8;
     this.lodLevel = -1;
@@ -289,6 +291,7 @@ class Plane {
     }
     for (const spoiler of this.spoilers || []) spoiler.rotation.z += ((spoilerTarget * -0.85) - spoiler.rotation.z) * smooth;
     const reverserOn = rolloutPhase && groundSpeed > 18;
+    if (this.stairTruck) this.stairTruck.visible = parkedAtStand && !!this.plan.gate.remote && lod >= 1;
     if (this.pushbackTug) {
       const pushing = movementPhase === "pushback";
       this.pushbackTug.visible = pushing;
@@ -408,7 +411,7 @@ export class Fleet {
     const al = airlineFor(ac.flight);
     const term = ap.terminalFor(al ? al.code : null, ac.intl, isPrivate(ac, al));
     const span = specFor(ac).span;
-    const free = ap.gates.filter((g) => !g.busy && g.term === term && ap.fits(g, span));
+    const free = ap.standPool(term, span, !isPrivate(ac, al) && specFor(ac).engPos === "prop");
     if (!free.length) return false; // terminal full: leave it off rather than park it at the wrong one
     // Board-only aircraft have no precise stand position; choose the stable
     // central stand in their assigned terminal rather than a random gate.

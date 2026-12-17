@@ -371,6 +371,14 @@ export function buildScene(data, renderer) {
   add(ribbons(data.rivers, 0.25), COLORS.water);
   add(ribbons(data.roads, 0.35), COLORS.road);
   add(flatPolys(data.aprons, 0.45), COLORS.apron, { polygonOffset: true, polygonOffsetFactor: -1 });
+  // remote stands marked on the map sit on bare ground: pave a bay under each lead-in line
+  const bays = (data.stands || []).map((st) => {
+    const ax = st[0], ay = st[1], bx = st[st.length - 2], by = st[st.length - 1];
+    const l = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / l, uy = (by - ay) / l, px = -uy * 24, py = ux * 24;
+    const x0 = ax - ux * 26, y0 = ay - uy * 26, x1 = bx + ux * 26, y1 = by + uy * 26;
+    return [x0 + px, y0 + py, x1 + px, y1 + py, x1 - px, y1 - py, x0 - px, y0 - py];
+  });
+  add(flatPolys(bays, 0.44), COLORS.apron, { polygonOffset: true, polygonOffsetFactor: -1 });
   add(ribbons(data.taxiways, 0.55), COLORS.taxiway);
   // taxiway centrelines
   add(ribbons(data.taxiways.map((t) => ({ p: t.p, w: 0.9 })), 0.7), COLORS.yellow);

@@ -28,6 +28,7 @@ list.forEach((item, i) => {
   if (t === "B412") ac.category = "A7";
   const m = buildAircraft(ac, airlineFor(ac.flight));
   m.group.rotation.y = +(q.get("rot") || 0.5);
+  if (q.has("stairs") && m.stairTruck) m.stairTruck.visible = true;
   if (q.has("gear") && m.gear) { const g = +q.get("gear"); m.gear.position.y = (1 - g) * Math.min(5.5, m.span * 0.05); m.gear.visible = g >= 0.2; m.gear.rotation.z = (1 - g) * 0.45; }
   m.group.position.set((i % cols - (cols - 1) / 2) * gap, 0, Math.floor(i / cols) * gap * 0.9 - 80);
   scene.add(m.group);

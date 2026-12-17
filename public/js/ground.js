@@ -123,7 +123,7 @@ export class Airport {
       if (out.length() < 1) continue;
       out.normalize();
       if (gates.some((g) => g.door.distanceTo(door) < 28)) continue;
-      gates.push({ door, out, term: term.name, busy: null });
+      gates.push({ door, out, term: term.name, busy: null, bridge: true });
     }
     // access point: the taxiway node in front of each gate
     for (const g of gates) {
@@ -172,6 +172,96 @@ export class Airport {
           this.gates.push({ door, out, term: "GA", busy: null, access: bi, accessDist: bd, apron: true });
         }
       }
+    }
+
+    // ---- remote stands: open apron spots near T1 / T2 with no jet bridge. Turboprops
+    // park here, and jets do when every bridge gate is taken; passengers use stairs.
+    const mainTerms = terms.filter((t) => t.name !== "GA");
+    const tCentre = (f) => { let x = 0, y = 0; const n = f.length / 2; for (let i = 0; i < f.length; i += 2) { x += f[i]; y += f[i + 1]; } return W(x / n, y / n); };
+    const insideP = (pt, f) => {
+      let c = false;
+      for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) {
+        const a = W(f[i], f[i + 1]), b = W(f[j], f[j + 1]);
+        if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < ((b.x - a.x) * (pt.y - a.y)) / (b.y - a.y) + a.x) c = !c;
+      }
+      return c;
+    };
+    const contact = this.gates.filter((g) => g.bridge).map((g) => g.door.clone().addScaledVector(g.out, 12));
+    const gaT = terms.find((t) => t.name === "GA");
+    const gaCentre = gaT ? tCentre(gaT.p) : null;
+    const remote = [];
+    // near a runway centreline (within its length)? then it isn't a parking spot
+    const nearRunway = (pt, m) => this.ends.some((e) => {
+      const v = pt.clone().sub(e.thr), along = v.dot(e.dir);
+      return along > -150 && along < e.len + 150 && Math.abs(v.x * e.dir.y - v.y * e.dir.x) < m;
+    });
+    const onApron = (pt) => (data.aprons || []).some((ap) => insideP(pt, ap) || distToPoly(pt, ap) < 25);
+    // marked stands from the map (lead-in lines): park at the end away from the taxiway
+    for (const st of data.stands || []) {
+      const a = W(st[0], st[1]), b = W(st[st.length - 2], st[st.length - 1]);
+      const near = (q) => { let bi = -1, bd = Infinity; this.nodes.forEach((n, i) => { if (!this.main[i]) return; const d = n.distanceTo(q); if (d < bd) { bd = d; bi = i; } }); return [bi, bd]; };
+      const [ia, da] = near(a), [ib, db] = near(b);
+      const [spot, entry, bi, bd] = da > db ? [a, b, ib, db] : [b, a, ia, da];
+      if (bi < 0 || bd > 320 || nearRunway(spot, 160) || contact.some((d) => d.distanceTo(spot) < 60) || remote.some((r) => r.spot.distanceTo(spot) < 40)) continue;
+      let term = null, td = Infinity;
+      for (const t of mainTerms) { const d = distToPoly(spot, t.p); if (d < td) { td = d; term = t.name; } }
+      if (!term) continue;
+      remote.push({ spot, out: entry.clone().sub(spot).normalize(), term, access: bi, accessDist: bd });
+    }
+    // dead-end taxilanes on the aprons are stand lead-ins: park at the end
+    this.nodes.forEach((n, i) => {
+      if (!this.main[i] || this.adj[i].length !== 1) return;
+      if (nearRunway(n, 160) || !onApron(n)) return;
+      if (gaCentre && n.distanceTo(gaCentre) < 450) return;
+      if (contact.some((d) => d.distanceTo(n) < 70) || remote.some((r) => r.spot.distanceTo(n) < 40)) return;
+      let term = null, td = Infinity;
+      for (const t of mainTerms) { const d = distToPoly(n, t.p); if (d < td) { td = d; term = t.name; } }
+      if (!term || td > 900 || td < 30) return;
+      // walk back along the lane ~60 m for the access point
+      let prev = i, cur = this.adj[i][0][0], walked = this.adj[i][0][1];
+      while (walked < 60 && this.adj[cur].length === 2) {
+        const nx = this.adj[cur][0][0] === prev ? this.adj[cur][1] : this.adj[cur][0];
+        prev = cur; cur = nx[0]; walked += nx[1];
+      }
+      if (walked < 12) return;
+      const out = this.nodes[this.adj[i][0][0]].clone().sub(n).normalize();
+      remote.push({ spot: n.clone(), out, term, access: cur, accessDist: walked });
+    });
+    // open apron beside the taxilanes (east of T1, the T2 remote bays): nose-in to the lane
+    const segs = [];
+    this.adj.forEach((list, u) => { if (this.main[u]) for (const [v] of list) if (v > u) segs.push([this.nodes[u], this.nodes[v], u, v]); });
+    const segDist = (pt) => {
+      let best = Infinity;
+      for (const [a, b] of segs) {
+        const ab = b.clone().sub(a), l2 = ab.lengthSq();
+        const t = l2 ? Math.min(1, Math.max(0, pt.clone().sub(a).dot(ab) / l2)) : 0;
+        best = Math.min(best, a.clone().addScaledVector(ab, t).distanceTo(pt));
+      }
+      return best;
+    };
+    const inApron = (pt) => (data.aprons || []).some((ap) => insideP(pt, ap) && distToPoly(pt, ap) > 14);
+    for (const [a, b, u, v] of segs) {
+      const ab = b.clone().sub(a), len = ab.length();
+      if (len < 1) continue;
+      const dir = ab.clone().divideScalar(len), perp = new THREE.Vector2(-dir.y, dir.x);
+      for (let t = 20; t < len - 10; t += 40) {
+        const on = a.clone().addScaledVector(dir, t);
+        for (const sgn of [1, -1]) {
+          const spot = on.clone().addScaledVector(perp, 28 * sgn);
+          if (!inApron(spot) || nearRunway(spot, 220) || segDist(spot) < 20) continue;
+          if (gaCentre && spot.distanceTo(gaCentre) < 450) continue;
+          if (contact.some((d) => d.distanceTo(spot) < 75) || remote.some((r) => r.spot.distanceTo(spot) < 44)) continue;
+          let term = null, td = Infinity;
+          for (const tt of mainTerms) { const d = distToPoly(spot, tt.p); if (d < td) { td = d; term = tt.name; } }
+          if (!term || td > 1200) continue;
+          const acc = t < len / 2 ? u : v;
+          remote.push({ spot, out: perp.clone().multiplyScalar(-sgn), term, access: acc, accessDist: this.nodes[acc].distanceTo(spot) });
+        }
+      }
+    }
+    for (const r of remote) {
+      const door = r.spot.clone().addScaledVector(r.out, -38 * 0.32);
+      this.gates.push({ door, out: r.out, term: r.term, busy: null, access: r.access, accessDist: r.accessDist, remote: true });
     }
   }
 
@@ -279,15 +369,34 @@ export class Airport {
     return T1_AIRLINES.has(airlineCode) && !intl ? "T1" : "T2";
   }
 
-  pickGate(airlineCode, near, span, intl, priv) {
+  // Free stands for a plane: turboprops go to remote (stairs) stands; jets take a
+  // jet-bridge gate and fall back to a remote stand when every bridge is taken.
+  standPool(term, span, prop) {
+    const free = (f) => this.gates.filter((g) => !g.busy && f(g) && this.fits(g, span));
+    if (term === "GA") return free((g) => g.term === "GA");
+    const remoteHere = () => free((g) => g.remote && g.term === term);
+    const remoteAny = () => free((g) => g.remote && g.term !== "GA");
+    if (prop) {
+      let pool = remoteHere();
+      if (!pool.length) pool = remoteAny();
+      if (!pool.length) pool = free((g) => !g.remote && g.term === term);
+      return pool;
+    }
+    let pool = free((g) => !g.remote && g.term === term);
+    if (!pool.length && term === "T2") pool = free((g) => !g.remote && g.term !== "T1" && g.term !== "GA");
+    if (!pool.length) pool = remoteHere();
+    if (!pool.length) pool = remoteAny();
+    return pool;
+  }
+
+  pickGate(airlineCode, near, span, intl, priv, prop) {
     const term = this.terminalFor(airlineCode, intl, priv);
-    let pool = this.gates.filter((g) => !g.busy && g.term === term && this.fits(g, span));
+    let pool = this.standPool(term, span, prop);
     // terminal full: a live plane takes the spot of one we only placed from the schedule
     if (!pool.length && this.evict) {
       const g = this.gates.find((x) => x.term === term && x.busy && this.evict(x.busy));
       if (g) { g.busy = null; pool = [g]; }
     }
-    if (!pool.length && term === "T2") pool = this.gates.filter((g) => !g.busy && g.term !== "T1" && g.term !== "GA" && this.fits(g, span));
     if (!pool.length) return null;
     // Prefer the closest compatible stand, with stable tie-breaks.
     return rankGateCandidates(pool, near)[0];
@@ -406,7 +515,7 @@ export class Airport {
     const minRoll = plane.span < 30 ? 700 : 1300;
     const exits = e.exits.filter((x) => x.along > 380 + minRoll && x.along < e.len - 200);
     const firstExit = exits[0] ? this.nodes[exits[0].node] : e.thr;
-    const gate = this.pickGate(plane.airline, firstExit, plane.span, plane.intl, plane.priv);
+    const gate = this.pickGate(plane.airline, firstExit, plane.span, plane.intl, plane.priv, plane.prop);
     let taxi = null, exitUsed = null;
     for (const ex of exits.slice(0, 6)) {
       if (!gate) break;
@@ -431,7 +540,7 @@ export class Airport {
     const p2 = new THREE.Vector2(pos.x, pos.z);
     const start = this.nearestNode(p2);
     if (start < 0 || this.nodes[start].distanceTo(p2) > 400) return null;
-    const gate = this.pickGate(plane.airline, p2, plane.span, plane.intl, plane.priv);
+    const gate = this.pickGate(plane.airline, p2, plane.span, plane.intl, plane.priv, plane.prop);
     if (!gate) return null;
     const r = this.route(start, gate.access);
     if (!r) return null;
