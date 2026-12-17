@@ -183,3 +183,24 @@ AeroDataBox describes runway/time enrichment as dependent on local ADS-B coverag
 - Liveries are unchanged: the Blender body is cut along each livery's paint edges
   before colouring, so stripes stay crisp.
 - Gallery comparison: `/gallery?list=B77W:UAE1,AT76:IGO1` (add `&models=0` for the old shapes).
+
+## Bluebell shapes (most airliners)
+
+- Airliners and regional types that Bluebell covers (A319–A321 incl. neo, A300/A310,
+  A330, A340, A380, 737 incl. MAX, 747, 757, 767, 777, 787, ATR 42/72, E-Jets, CRJs)
+  now use geometry from [Bluebell](https://github.com/oktal3700/bluebell) by oktal3700
+  and contributors. Its text files (the geometry) are CC0. Its textures are licensed
+  separately and are **not** used: Tiny BOM paints its own liveries.
+- Convert: clone Bluebell, then
+  `python3 tools/bluebell/convert.py <bluebell checkout> public/models [TYPE ...]`.
+  Run it after the Blender build, as it overwrites those types.
+- The converter keeps fuselage, wings (slats/flaps at rest), wingtip devices, engines and
+  pylons; drops fin, tailplanes, gear and propellers (drawn in code). Stretched or
+  re-engined variants (787-9/-10, 777-9, 747-8, neo, MAX, E2) are made by lengthening the
+  cabin ahead of and behind the wing and resizing the engines.
+- Each model's `.json` also carries the measured wing (`wing`), engine positions
+  (`engines`) and the real skin distance by station and angle (`sect` for the nose,
+  `hull` for the whole body). The site uses these to place lights, gear, fans, props,
+  windows, doors, titles and cockpit glass on the faceted Bluebell skin.
+- Types not in Bluebell or not converted (A350, Q400, business jets, Caravan, PC-12,
+  military, Cessnas…) keep their Blender models.

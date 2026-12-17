@@ -532,9 +532,11 @@ function cockpitGeometry(s, f) {
     for (let j = 0; j <= NA; j++) {
       const a = (j / NA) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
       const k = 1.012;
-      const y = r.cy + (ca >= 0 ? r.rTop : r.rBot) * ca;
-      row.push([x, r.cy + (y - r.cy) * k + 0.003 * D, r.rz * sa * k]);
-      frow.push(glassField((f.L / 2 - x) / D, y / f.R, (r.rz * sa) / f.R, s, ((a <= Math.PI ? a : 2 * Math.PI - a) * 180) / Math.PI, f.model));
+      const sk = f.skin ? f.skin(x, a) : 0;
+      const y = sk ? r.cy + sk * ca : r.cy + (ca >= 0 ? r.rTop : r.rBot) * ca;
+      const z = sk ? sk * sa : r.rz * sa;
+      row.push([x, r.cy + (y - r.cy) * k + 0.003 * D, z * k]);
+      frow.push(glassField((f.L / 2 - x) / D, y / f.R, z / f.R, s, ((a <= Math.PI ? a : 2 * Math.PI - a) * 180) / Math.PI, f.model && !f.skin));
     }
     P.push(row); F.push(frow);
   }
@@ -666,17 +668,20 @@ function airfoilPanelGeometry(rootLE, tipLE, tipTE, rootTE, rootThickness, tipTh
 
 function wingGeometry(s, f, liv) {
   const parts = [], tipParts = [];
-  const semi = s.span / 2;
+  // A Bluebell model carries its measured wing; use it so lights, gear and
+  // flight controls sit on the wing that is actually drawn.
+  const mw = f.wing;
+  const semi = mw ? mw.zmax : s.span / 2;
   const R = f.R;
   const z0 = R * 0.75;
   const b = semi - z0;
-  const cr = s.span * s.cr;
-  const ct = cr * s.taper;
-  const tanS = Math.tan((s.sweep * Math.PI) / 180);
+  const cr = mw ? Math.max(1, (mw.root_le - mw.root_te) / 0.85) : s.span * s.cr;
+  const ct = mw ? Math.max(0.4, mw.tip_le - mw.tip_te) : cr * s.taper;
+  const tanS = mw ? mw.tanS : Math.tan((s.sweep * Math.PI) / 180);
   const high = s.wing === "high";
-  const y0 = high ? R * 0.8 : -R * 0.5;
-  const dihedral = high ? -0.01 : 0.085;
-  const xLE = s.engPos === "rear" ? -f.L * 0.02 + cr * 0.5 : f.L * 0.08;
+  const dihedral = mw ? mw.dihedral : high ? -0.01 : 0.085;
+  const y0 = mw ? mw.root_y - dihedral * (mw.zr - z0) : high ? R * 0.8 : -R * 0.5;
+  const xLE = mw ? mw.root_le + tanS * (mw.zr - z0) : s.engPos === "rear" ? -f.L * 0.02 + cr * 0.5 : f.L * 0.08;
   const wingCol = "#d6d9dd";
   const tip = { x: xLE - tanS * b, y: y0 + b * dihedral };
   const kinkAt = s.kink ?? 0.58;
@@ -948,7 +953,12 @@ function engines(s, f, w, liv) {
     const b = Math.abs(z) - w.z0;
     return { xLE: w.xLE - w.tanS * Math.max(0, b), y: w.y0 + Math.max(0, b) * w.dihedral };
   };
-  if (s.engPos === "wing") {
+  if (f.engines && (s.engPos === "wing" || s.engPos === "rear")) {
+    // Bluebell model: fans and reversers go where its engines are drawn.
+    for (const e of f.engines) addNacelle(e.x, e.y, e.z, e.R * 0.92, e.L);
+  } else if (f.engines && s.engPos === "prop") {
+    for (const e of f.engines) props.push({ x: e.x + 0.08, y: e.y, z: e.z, r: s.prop || 1.9, blades: s.propBlades || 4 });
+  } else if (s.engPos === "wing") {
     const zs = s.eng === 4 ? [s.engZ, s.engZ2] : [s.engZ];
     for (const fr of zs) for (const side of [1, -1]) {
       const z = side * fr * (s.span / 2);
@@ -1677,8 +1687,10 @@ function bodyStrip(f, x0, x1, a0, a1, side, lift) {
     for (let j = 0; j <= na; j++) {
       const a = a0 + ((a1 - a0) * j) / na;
       const ca = Math.cos(a), sa = Math.sin(a);
-      const y = r.cy + (ca >= 0 ? r.rTop : r.rBot) * ca * (1 + lift);
-      const z = side * r.rz * sa * (1 + lift);
+      // Bluebell bodies are faceted: follow the real skin, not an ellipse.
+      const sk = f.hull ? f.hull(x, a) : 0;
+      const y = r.cy + (sk || (ca >= 0 ? r.rTop : r.rBot)) * ca * (1 + lift);
+      const z = side * (sk || r.rz) * sa * (1 + lift);
       pos.push(x, y, z);
       uv.push(i / nx, 1 - j / na);
     }
@@ -1813,7 +1825,20 @@ function profileFrame(meta) {
     const m = (j) => a[j] + (b[j] - a[j]) * k;
     return { cy: m(1), rTop: m(2), rBot: m(3), rz: m(4) };
   };
-  return { L: meta.L, R: meta.R, noseLen: meta.noseLen, tailLen: meta.tailLen, xNose: meta.xNose, xTail: meta.xTail, at, model: true };
+  return { L: meta.L, R: meta.R, noseLen: meta.noseLen, tailLen: meta.tailLen, xNose: meta.xNose, xTail: meta.xTail, at, model: true, wing: meta.wing || null, engines: meta.engines || null, skin: meta.sect ? skinAt(meta.sect) : null, hull: meta.hull ? skinAt(meta.hull) : null };
+}
+
+// Distance from the axis to the real (faceted) skin of a Bluebell nose, by station and angle.
+function skinAt(sect) {
+  const rows = sect.rows, n = rows.length - 1, m = rows[0].length;
+  return (x, a) => {
+    const t = Math.max(0, Math.min(n - 0.0001, ((x - sect.x0) / (sect.x1 - sect.x0)) * n));
+    const i = Math.floor(t), k = t - i;
+    const u = (((a / (Math.PI * 2)) % 1 + 1) % 1) * m;
+    const j = Math.floor(u) % m, j2 = (j + 1) % m, q = u - Math.floor(u);
+    const r = (row) => row[j] + (row[j2] - row[j]) * q;
+    return r(rows[i]) + (r(rows[i + 1]) - r(rows[i])) * k;
+  };
 }
 
 function modelParts(model, role) {
@@ -1931,12 +1956,13 @@ function template(spec, liv, typeKey) {
       ? [fus, ...modelSkin(model, liv), ...(model.roles.has("winglet") ? [] : w.tipParts), ...(model.roles.has("nacelle") ? [] : eng.parts), ...stab]
       : [fus, ...w.parts, ...stab, ...eng.parts]);
     // lift the whole aircraft so the wheels touch y = 0
-    const lowest = spec.engPos === "wing" ? Math.min(-f.R, w.y0 - spec.engR * 2.2) : -f.R;
+    const lowest = f.engines && spec.engPos === "wing" ? Math.min(-f.R, ...f.engines.map((e) => e.y - e.R))
+      : spec.engPos === "wing" ? Math.min(-f.R, w.y0 - spec.engR * 2.2) : -f.R;
     const lift = -lowest + Math.max(0.4, f.R * 0.35);
     body.translate(0, lift, 0);
     fin.geo.translate(0, lift, 0);
     const gear = mergeGeometries(gearGeometry(spec, f, w, lift - f.R));
-    const flightControls = buildFlightControls(spec, w, lift);
+    const flightControls = f.wing ? { flaps: [], slats: [], spoilers: [] } : buildFlightControls(spec, w, lift);
     // titles & windows along the body
     const x0 = f.xTail + f.L * 0.02, x1 = f.xNose - f.L * 0.02;
     const nameLen = Math.min((x1 - x0) * 0.66, f.R * 2 * (liv.name || "").length * 0.45 + 2.6);
@@ -1981,7 +2007,7 @@ function template(spec, liv, typeKey) {
     }
     const cockpit = cockpitGeometry(spec, f);
     cockpit.translate(0, lift, 0);
-    t = { body, fin: fin.geo, gear, flightControls, fanRotors: eng.fanRotors, reverserPoints: eng.reverserPoints, strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), wingTipLights: [{ x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: -(spec.span / 2) - 0.08 }, { x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: (spec.span / 2) + 0.08 }], beaconPoints: [{ x: -f.L * 0.12, y: lift + f.R * 0.94, z: 0 }, { x: -f.L * 0.12, y: lift - f.R * 0.94, z: 0 }], landingLightPoints: [{ x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: -(w.z0 + f.R * 0.6) }, { x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: (w.z0 + f.R * 0.6) }], L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
+    t = { body, fin: fin.geo, gear, flightControls, fanRotors: eng.fanRotors, reverserPoints: eng.reverserPoints, strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), wingTipLights: [{ x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: -w.semi - 0.08 }, { x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: w.semi + 0.08 }], beaconPoints: [{ x: -f.L * 0.12, y: lift + f.R * 0.94, z: 0 }, { x: -f.L * 0.12, y: lift - f.R * 0.94, z: 0 }], landingLightPoints: [{ x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: -(w.z0 + f.R * 0.6) }, { x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: (w.z0 + f.R * 0.6) }], L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
   }
   cache.set(key, t);
   return t;
