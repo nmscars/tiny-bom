@@ -1,6 +1,7 @@
 import { createTurnaround, advanceTurnaround, turnaroundSnapshot } from "./turnaround.js";
 import { resolveTaxiwayReservations, taxiwayEdgeKey, taxiwayNodeKey } from "./taxiway-control.js";
 import { aircraftConflict } from "./ground-conflict.js";
+import { classifyWakeCategory, hasWakeSeparation, shouldHoldArrival } from "./runway-sequencing.js";
 import { rankGateCandidates } from "./gate-allocation.js";
 // Little aircraft models and the bookkeeping that moves them smoothly
 // between the (roughly 5-second) position updates.
@@ -354,6 +355,9 @@ export class Fleet {
   constructor(scene) {
     this.scene = scene;
     this.planes = new Map();
+    this.runwayWasBusy = false;
+    this.runwayLeaderWake = null;
+    this.lastRunwayMovement = null;
   }
 
   remove(hex) {
@@ -506,9 +510,27 @@ export class Fleet {
       if (!q.onGround) return q.pos.y < 350 && (ac.baro_rate ?? ac.geom_rate ?? -1) < 0;
       return (ac.gs ?? 0) > 40;
     };
-    const runwayBusy = (me) => [...this.planes.values()].some((q) => q !== me && (liveBusy(q) || (q.mover && q.pos.y < 360 &&
-      (q.mover.phase === "lineup" || q.mover.phase === "takeoff" || q.mover.phase === "rollout" || (q.mover.phase === "climb" && q.pos.y < 150) ||
-       (q.mover.phase === "approach" && q.pos.y < 350)))));
+    const runwayTraffic = [...this.planes.values()].filter((q) => liveBusy(q) || (q.mover && q.pos.y < 360 &&
+      (q.mover.phase === "lineup" || q.mover.phase === "takeoff" || q.mover.phase === "rollout" ||
+       (q.mover.phase === "climb" && q.pos.y < 150) || (q.mover.phase === "approach" && q.pos.y < 350))));
+    if (runwayTraffic.length) {
+      if (!this.runwayWasBusy) this.runwayLeaderWake = classifyWakeCategory(runwayTraffic[0].ac || {});
+      this.runwayWasBusy = true;
+    } else if (this.runwayWasBusy) {
+      this.lastRunwayMovement = { wakeCategory: this.runwayLeaderWake || "medium", clearedAt: Date.now() };
+      this.runwayWasBusy = false;
+      this.runwayLeaderWake = null;
+    }
+    const runwayBusy = (me) => runwayTraffic.some((q) => q !== me);
+    const now = Date.now();
+    for (const p of this.planes.values()) {
+      const m = p.mover;
+      if (!m || m.done || m.depart || m.arrivalHoldS === Infinity || m.arrivalHoldS === undefined || m.arrivalHoldComplete) continue;
+      const nearHoldPoint = m.arrivalHoldS - m.s <= 260 && m.arrivalHoldS - m.s >= -0.05;
+      m.arrivalHold = nearHoldPoint && shouldHoldArrival(
+        runwayBusy(p), this.lastRunwayMovement, classifyWakeCategory(p.ac || {}), now,
+      );
+    }
     for (const p of ground) {
       const m = p.mover;
       if (!m) continue;
@@ -516,12 +538,15 @@ export class Fleet {
       if (p.departing && m.s > 150 && this.airport) this.airport.release(p.hex);
       let hold = reservationBlocked.has(p.hex), stuck = false, rwyHold = false;
       if (m.depart && m.phase === "lineup" && runwayBusy(p)) hold = rwyHold = true;
+      if (m.depart && m.phase === "lineup" && !runwayBusy(p) &&
+        !hasWakeSeparation(this.lastRunwayMovement, classifyWakeCategory(p.ac || {}), Date.now())) hold = rwyHold = true;
       if (m.depart && m.phase === "taxi") {
         // Stop short of the runway entry while another aircraft occupies it.
         const i = m.seg();
         let next = -1;
         for (let j = i; j < m.v.length; j++) if (m.v[j] >= 30) { next = j; break; }
-        if (next > 0 && m.cum[next - 1] - m.s < 120 && m.cum[next - 1] - m.s > 3 && runwayBusy(p)) hold = rwyHold = true;
+        if (next > 0 && m.cum[next - 1] - m.s < 120 && m.cum[next - 1] - m.s > 3 &&
+          (runwayBusy(p) || !hasWakeSeparation(this.lastRunwayMovement, classifyWakeCategory(p.ac || {}), Date.now()))) hold = rwyHold = true;
       }
       for (const q of ground) {
         if (q === p || !blocks(p, q)) continue;
