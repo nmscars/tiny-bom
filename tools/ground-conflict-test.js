@@ -23,7 +23,7 @@ assert.equal(aircraftFootprintsOverlap(plane(0, 0, 0, 18, 18), plane(0, -30, 0, 
 
 // Predictive checks stop a taxiing aircraft before its footprint reaches a parked aircraft.
 const moving = plane(0, 0, 0, 38, 36, 20);
-const parked = plane(0, -75);
+const parked = plane(0, -70); // ac.gs is knots, converted to metres per second by the predictor
 assert.equal(aircraftConflict(moving, parked, { lookAheadSeconds: 3, margin: 5 }), true);
 assert.equal(aircraftConflict(plane(0, 0), plane(0, -100), { lookAheadSeconds: 3 }), false);
 
