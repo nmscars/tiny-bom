@@ -25,6 +25,11 @@ assert.equal(aircraftFootprintsOverlap(plane(0, 0, 0, 18, 18), plane(0, -30, 0, 
 const moving = plane(0, 0, 0, 38, 36, 20);
 const parked = plane(0, -70); // ac.gs is knots, converted to metres per second by the predictor
 assert.equal(aircraftConflict(moving, parked, { lookAheadSeconds: 3, margin: 5 }), true);
+
+// A longer predictive window catches a fast taxi conflict before the braking zone.
+const fastTaxi = plane(0, 0, 0, 70, 60, 35);
+const standAircraft = plane(0, -170, 0, 70, 60);
+assert.equal(aircraftConflict(fastTaxi, standAircraft, { lookAheadSeconds: 8, margin: 8 }), true);
 assert.equal(aircraftConflict(plane(0, 0), plane(0, -100), { lookAheadSeconds: 3 }), false);
 
 console.log("Ground conflict audit passed: oriented aircraft footprints and predictive clearance.");

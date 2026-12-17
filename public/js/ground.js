@@ -615,7 +615,7 @@ export class Mover {
       target = Math.min(target, vmax);
     }
     if (this.hold) target = 0; // waiting for another plane to clear
-    const acc = target > this.speed ? (target > 30 ? 2.0 : 1.2) : 2.2;
+    const acc = target > this.speed ? (target > 30 ? 2.0 : 1.2) : (this.hold ? 4.5 : 2.2);
     this.speed += THREE.MathUtils.clamp(target - this.speed, -acc * dt, acc * dt);
     const approachingLineup = this.lineupS !== Infinity && !this.lineupComplete && this.lineupS - this.s < 150;
     if (!this.hold && !approachingLineup) this.speed = Math.max(this.speed, this.s < this.total - 2 ? 1.2 : 0);

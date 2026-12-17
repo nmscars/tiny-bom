@@ -1,6 +1,6 @@
 import { createTurnaround, advanceTurnaround, turnaroundSnapshot } from "./turnaround.js";
 import { resolveTaxiwayReservations, taxiwayEdgeKey, taxiwayNodeKey } from "./taxiway-control.js";
-import { aircraftConflict } from "./ground-conflict.js";
+import { aircraftConflict, aircraftFootprintsOverlap } from "./ground-conflict.js";
 import { classifyWakeCategory, hasWakeSeparation, shouldHoldArrival } from "./runway-sequencing.js";
 import { rankGateCandidates } from "./gate-allocation.js";
 // Little aircraft models and the bookkeeping that moves them smoothly
@@ -494,11 +494,11 @@ export class Fleet {
     const reservationBlocked = resolveTaxiwayReservations(reservations);
     const blocks = (p, q) => {
       const m = p.mover;
-      if (!m || m.done || !["taxi", "pushback", "lineup"].includes(m.phase)) return false;
+      if (!m || m.done || !["taxi", "pushback", "lineup", "rollout"].includes(m.phase)) return false;
       // Compare the full, oriented aircraft footprints, not just a narrow corridor
       // in front of the moving aircraft. This includes parked aircraft and wingtip
       // clearance, and checks a short predicted movement window before contact.
-      return aircraftConflict(p, q, { margin: 5, lookAheadSeconds: 3 });
+      return aircraftConflict(p, q, { margin: 8, lookAheadSeconds: 8 });
     };
     // one take-off or landing on the runways at a time
     const liveBusy = (q) => {
@@ -556,7 +556,17 @@ export class Fleet {
           (runwayBusy(p) || !hasWakeSeparation(this.lastRunwayMovement, classifyWakeCategory(p.ac || {}), Date.now()))) hold = rwyHold = true;
       }
       for (const q of ground) {
-        if (q === p || !blocks(p, q)) continue;
+        if (q === p) continue;
+        // If two footprints already intersect, do not let the current frame's
+        // movement deepen the overlap. Predictive checks below should prevent
+        // this state in normal operation; this is the last-resort brake.
+        if (aircraftFootprintsOverlap(p, q, { margin: 5 })) {
+          hold = true;
+          stuck = true;
+          m.speed = 0;
+          continue;
+        }
+        if (!blocks(p, q)) continue;
         if (blocks(q, p)) {
           // blocking each other: the one that started later waits, the other goes
           if ((p.moverStart || 0) >= (q.moverStart || 0)) { hold = true; stuck = true; }
