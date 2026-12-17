@@ -8,6 +8,7 @@ const planesSource = read("public/js/planes.js");
 const groundSource = read("public/js/ground.js");
 const gateAllocationSource = read("public/js/gate-allocation.js");
 const taxiwayControlSource = read("public/js/taxiway-control.js");
+const serviceRoutingSource = read("public/js/service-routing.js");
 const turnaroundSource = read("public/js/turnaround.js");
 const sceneSource = read("public/js/scene.js");
 const appSource = read("public/js/app.js");
@@ -218,6 +219,11 @@ for (const marker of ["pushbackAt","chooseDepartureRunway(d.runway","flightRecor
 assert.ok(gateAllocationSource.includes("export function rankGateCandidates(gates, near)"), "Stable gate candidate ranking helper is missing");
 assert.ok(groundSource.includes("return rankGateCandidates(pool, near)[0]"), "Arrivals must select the nearest compatible gate deterministically");
 assert.ok(taxiwayControlSource.includes("export function resolveTaxiwayReservations(candidates)"), "Taxiway reservation controller is missing");
+assert.ok(serviceRoutingSource.includes("export function buildApronRouteNetwork"), "Mapped apron route graph is missing");
+assert.ok(serviceRoutingSource.includes("export function routeServiceVehicle"), "Service vehicle route planner is missing");
+assert.ok(serviceRoutingSource.includes("export function isServiceStandClear"), "Aircraft stand clearance check is missing");
+assert.ok(sceneSource.includes("routeServiceVehicle(apronRouteNetwork"), "Apron vehicles must follow mapped apron routes");
+assert.ok(sceneSource.includes("hasVehicleClearance(next"), "Apron vehicles must maintain vehicle separation");
 assert.ok(planesSource.includes("const reservationBlocked = resolveTaxiwayReservations(reservations)"), "Ground traffic must apply taxiway reservations");
 assert.ok(appSource.includes("rankGateCandidates(free, centre)[0]") || read("public/js/planes.js").includes("rankGateCandidates(free, centre)[0]"), "Board-only parked aircraft must use stable terminal stand allocation");
 
@@ -226,7 +232,7 @@ assert.ok(turnaroundSource.includes("export function advanceTurnaround"), "Turna
 assert.ok(turnaroundSource.includes("export function turnaroundSnapshot"), "Turnaround stage snapshot is missing");
 assert.ok(planesSource.includes("advanceTurnaround(this.turnaroundState"), "Parked aircraft must advance their turnaround workflow");
 assert.ok(appSource.includes("airportTick(now, dt, fleet.planes)"), "Scene service vehicles must receive live aircraft states");
-assert.ok(sceneSource.includes("plane.turnaround.service !== item.kind"), "Service vehicles must be dispatched by matching turnaround task");
+assert.ok(sceneSource.includes("plane.turnaround.service === item.kind"), "Service vehicles must be dispatched by matching turnaround task");
 assert.ok(sceneSource.includes("item.group.position.addScaledVector(delta"), "Dispatched service vehicles must move toward aircraft stands");
 assert.ok(sceneSource.includes("item.group.position.distanceTo(stand)"), "Service vehicle selection must use current vehicle position");
 assert.ok(appSource.includes("Ground handling:"), "Flight details must expose the active turnaround stage");
