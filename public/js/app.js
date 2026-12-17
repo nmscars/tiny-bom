@@ -3,7 +3,7 @@ import { OrbitControls } from "three/addons/OrbitControls.js";
 import { buildScene } from "./scene.js";
 import { Fleet, toWorld } from "./planes.js";
 import { Airport, Mover } from "./ground.js";
-import { evaluatePushbackClearance } from "./departure-control.js";
+import { evaluatePushbackClearance, sortPushbackQueue } from "./departure-control.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
 import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, normalizeAircraftIdentifier, sameAircraftIdentity } from "./flight-identity.js";
 
@@ -355,6 +355,12 @@ function syncScheduled() {
     // can remain parked (night stop/maintenance); unidentifiable arrivals fade out.
     if (!d && known && age <= 3 * 3600e3) want.set(key, { f, d: null });
   }
+  const pushbackQueue = sortPushbackQueue([...leave.entries()].map(([hex, { d }]) => ({ hex, pushbackAt: d.pushbackAt, d })));
+  for (const item of pushbackQueue) {
+    const plane = fleet.planes.get(item.hex);
+    if (!plane?.scheduled || plane.departing) continue;
+    if (startDeparture(plane, item.d)) break;
+  }
   for (const [hex, p] of fleet.planes) {
     if (!p.scheduled) continue;
     if (p.departing) {
@@ -363,7 +369,10 @@ function syncScheduled() {
       continue;
     }
     if (want.has(hex)) { p.nextDep = want.get(hex).d || null; continue; }
-    if (leave.has(hex)) { startDeparture(p, leave.get(hex).d); continue; }
+    if (leave.has(hex)) {
+      if (!p.pushbackWaitReason) p.pushbackWaitReason = "pushback queue";
+      continue;
+    }
     ap.release(hex); fleet.remove(hex); if (state.selected === hex) closeCard();
   }
   let n = [...fleet.planes.values()].filter((p) => p.scheduled).length;
