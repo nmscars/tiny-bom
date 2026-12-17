@@ -32,3 +32,9 @@ export function evaluatePushbackClearance(candidate, aircraft = [], lastPushback
   }
   return { allowed: true, reason: null, corridor };
 }
+
+
+// Stable FIFO ordering: earliest scheduled pushback first, then aircraft identity.
+export function sortPushbackQueue(candidates = []) {
+  return [...candidates].sort((a, b) => (Number(a.pushbackAt) || 0) - (Number(b.pushbackAt) || 0) || String(a.hex || "").localeCompare(String(b.hex || "")));
+}
