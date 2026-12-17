@@ -29,11 +29,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* ---------- loading ---------- */
 #loading {
-  position: fixed; inset: 0; display: grid; place-items: center; z-index: 20;
+  position: fixed; inset: 0; display: grid; place-items: center; z-index: 50;
   font-size: 14px; color: var(--muted);
-  transition: opacity .6s var(--ease); pointer-events: none;
+  background: radial-gradient(ellipse at 50% 40%, #fbf8f2 0%, #efe9df 70%, #e6dfd2 100%);
+  transition: opacity .8s var(--ease), visibility 0s linear .8s;
 }
-body.ready #loading { opacity: 0; }
+body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
+.load-title { font-family: var(--display); font-weight: 700; font-size: 34px; letter-spacing: -0.02em; color: var(--ink); }
+.load-sub { margin-top: -8px; font-size: 13px; color: var(--muted); }
+.load-step { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .load-card {
   display: flex; flex-direction: column; gap: 12px; align-items: center;
   padding: 18px 26px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
@@ -44,8 +48,9 @@ body.ready #loading { opacity: 0; }
   background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
   animation: shimmer 2.2s linear infinite;
 }
-.load-bar { width: 160px; height: 3px; border-radius: 3px; background: var(--tray); overflow: hidden; }
-.load-bar i { display: block; width: 40%; height: 100%; border-radius: 3px; background: var(--ink); opacity: .55; animation: slide 1.6s var(--ease) infinite; }
+.load-bar { width: 220px; height: 4px; border-radius: 4px; background: var(--tray); overflow: hidden; }
+.load-bar i { display: block; width: 4%; height: 100%; border-radius: 4px; background: var(--ink); opacity: .6; transition: width .6s var(--ease); }
+@media (prefers-reduced-motion: reduce) { .load-text { animation: none; color: var(--ink); } .load-bar i { transition: none; } }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
 @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
 

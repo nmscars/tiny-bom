@@ -1,6 +1,7 @@
 // Builds the miniature Mumbai airport from public/data/bom.json.
 // World axes: x = east (metres), y = up, z = south (so north is -z).
 import * as THREE from "three";
+import { loadTerminal2, buildCity } from "./buildings.js";
 import { mergeGeometries } from "three/addons/BufferGeometryUtils.js";
 import { buildApronRouteNetwork, routeServiceVehicle, isServiceStandClear, hasVehicleClearance } from "./service-routing.js";
 
@@ -390,19 +391,9 @@ export function buildScene(data, renderer) {
   // stands: tiny yellow lead-in lines
   add(ribbons(data.stands.map((p) => ({ p, w: 0.8 })), 0.75), COLORS.yellow);
 
-  // City buildings
-  const cityItems = data.buildings.map((b) => ({ h: b[0], p: b.slice(1) }));
-  const palette = [0xfbf8f2, 0xf7f1e7, 0xf3eee6, 0xfdfbf7, 0xf4ebe0, 0xeeeae3, 0xf8efe8, 0xeef1f0];
-  const city = new THREE.Mesh(
-    blocks(cityItems, (i, c, h) => {
-      c.setHex(palette[Math.floor(hash(i) * palette.length)]);
-      if (h > 40) c.lerp(new THREE.Color(0xdfe6ea), 0.5);
-    }),
-    new THREE.MeshLambertMaterial({ vertexColors: true })
-  );
-  city.castShadow = true;
-  city.receiveShadow = true;
-  group.add(city);
+  // City buildings: facades with windows, rooftop water tanks
+  const city = buildCity(data.buildings);
+  group.add(city.group);
 
   // Hangars
   const hangars = new THREE.Mesh(
@@ -412,20 +403,31 @@ export function buildScene(data, renderer) {
   hangars.castShadow = hangars.receiveShadow = true;
   group.add(hangars);
 
-  // Terminals
+  // Terminals (T2 is swapped for the Blender model once it has loaded)
+  let t2Model = null, nightNow = false;
   for (const t of data.terminals) {
+    const simple = [];
     const m = new THREE.Mesh(
       blocks([t], (i, c) => c.setHex(COLORS.terminal)),
       new THREE.MeshLambertMaterial({ vertexColors: true })
     );
     m.castShadow = m.receiveShadow = true;
     group.add(m);
+    simple.push(m);
     // a pale roof cap and articulated glass facade bands
     const roof = flatPolys([t.p], t.h + 0.4);
     const rm = add(roof, COLORS.terminalRoof);
-    if (rm) rm.castShadow = true;
+    if (rm) { rm.castShadow = true; simple.push(rm); }
+    const before = group.children.length;
     addTerminalWindows(group, t);
+    simple.push(...group.children.slice(before));
     const key = /2/.test(t.name) ? "T2" : /1/.test(t.name) ? "T1" : "GA";
+    if (key === "T2") {
+      info.t2Ready = loadTerminal2(group).then((model) => {
+        for (const o of simple) { group.remove(o); o.geometry?.dispose(); }
+        t2Model = model; model.setNight(nightNow);
+      }).catch((e) => console.warn("Terminal 2 model not loaded; keeping the simple one", e));
+    }
     info.places[key] = centroid(t.p);
   }
 
@@ -629,7 +631,7 @@ export function buildScene(data, renderer) {
   group.add(crowns, trunks);
 
   info.places.center = new THREE.Vector3(0, 0, 0);
-  info.setNight = (night) => { nightLights.visible = !!night; };
+  info.setNight = (night) => { nightLights.visible = !!night; nightNow = !!night; city.setNight(nightNow); if (t2Model) t2Model.setNight(nightNow); };
   const tick = (now, dt, planes = new Map()) => {
     // Assign only compatible vehicles to active tasks and require a safe stand approach.
     const active = [...(planes?.values?.() || [])].filter((plane) =>

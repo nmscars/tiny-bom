@@ -1090,14 +1090,27 @@ function frame(now) {
 }
 
 // ---------------- boot ----------------
+const LOAD_STEPS = ["Unrolling the runways…", "Folding the paper planes…", "Building 12,900 little buildings…", "Raising the Terminal 2 roof…", "Tuning in to the planes…"];
+function loadStep(i) {
+  const el = $("#loading");
+  if (!el) return;
+  el.querySelector(".load-text").textContent = LOAD_STEPS[i];
+  el.querySelector(".load-step").textContent = `Step ${i + 1} of ${LOAD_STEPS.length}`;
+  el.querySelector(".load-bar i").style.width = `${Math.round(((i + 0.5) / LOAD_STEPS.length) * 100)}%`;
+  return new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30))); // let it paint
+}
+const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
+
 async function boot() {
   camera.position.set(-9000, 11000, 14000);
+  await loadStep(0);
   controls.target.set(0, 0, 0);
   // Blender-built aircraft models: wait briefly, never block the airport for them
   const models = Promise.race([loadAircraftModels(), new Promise((r) => setTimeout(r, 4000))]);
   const data = await fetch("/data/bom.json").then((r) => r.json());
+  await loadStep(1);
   await models;
-  await new Promise((r) => setTimeout(r, 30)); // let the loading text paint
+  await loadStep(2);
   const { group, info, tick } = buildScene(data, renderer);
   scene.add(group);
   airportInfo = info;
@@ -1133,10 +1146,15 @@ async function boot() {
     }
   };
   setupViews(info);
-  document.body.classList.add("ready");
   requestAnimationFrame(frame);
   VIEWS.overview();
-  poll();
+  await loadStep(3);
+  await within(info.t2Ready || Promise.resolve(), 20000);
+  await loadStep(4);
+  await within(poll(), 8000);
+  $("#loading .load-bar i").style.width = "100%";
+  await new Promise((r) => setTimeout(r, 250));
+  document.body.classList.add("ready");
   loadBoard();
   setInterval(loadBoard, 30 * 60 * 1000);
 }

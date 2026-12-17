@@ -1,0 +1,229 @@
+// Blender-built airport buildings (tools/blender/build_t2.py -> public/models/terminal2.*)
+// plus the realistic facade materials they use.
+import * as THREE from "three";
+import { environmentMap } from "./aircraft.js";
+
+function canvasTex(w, h, draw, repeat = true) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  draw(c.getContext("2d"), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
+// T2's roof: pale metal panels with rows of round "peacock eye" skylights.
+// One tile = 24 m of roof.
+function roofTexture() {
+  return canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = "#dedbd3"; g.fillRect(0, 0, w, h);
+    g.strokeStyle = "rgba(120,120,118,0.18)"; g.lineWidth = 2;
+    for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(0, (i * h) / 8); g.lineTo(w, (i * h) / 8); g.stroke(); }
+    for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo((i * w) / 4, 0); g.lineTo((i * w) / 4, h); g.stroke(); }
+    const eye = (x, y, r) => {
+      g.fillStyle = "#c9b98f"; g.beginPath(); g.ellipse(x, y, r * 1.25, r, 0, 0, 7); g.fill();
+      const gr = g.createRadialGradient(x - r * 0.3, y - r * 0.3, 1, x, y, r);
+      gr.addColorStop(0, "#9fb6c2"); gr.addColorStop(1, "#3c5260");
+      g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r * 0.95, r * 0.75, 0, 0, 7); g.fill();
+    };
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) eye(((c + 0.5 + (r % 2) * 0.5) * (w / 3)) % w, (r + 0.5) * (h / 3), 34);
+  });
+}
+
+// Curtain-wall glass: tinted panes, slim mullions every 1.5 m, transoms every 3.5 m.
+// Painted for 6 m across x 7 m up.
+function glassTexture() {
+  return canvasTex(256, 256, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, "#5d7a88"); gr.addColorStop(1, "#33495a");
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#c9ced1";
+    for (let i = 0; i < 4; i++) g.fillRect((i * w) / 4, 0, 4, h);
+    for (let j = 0; j < 2; j++) g.fillRect(0, (j * h) / 2, w, 5);
+  });
+}
+
+function plinthTexture() {
+  return canvasTex(128, 64, (g, w, h) => {
+    g.fillStyle = "#6b6f72"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#585c5f"; for (let i = 0; i < 4; i++) g.fillRect((i * w) / 4, 0, 2, h);
+  });
+}
+
+export async function loadTerminal2(group, onReady) {
+  const [meta, buf] = await Promise.all([
+    fetch("/models/terminal2.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+    fetch("/models/terminal2.bin").then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }),
+  ]);
+  const env = environmentMap();
+  const [cx, cy] = meta.centre, q = meta.quant;
+  const roofTex = roofTexture(), glassTex = glassTexture(), plinthTex = plinthTexture();
+  const mats = {
+    roof: new THREE.MeshStandardMaterial({ map: roofTex, roughness: 0.42, metalness: 0.25, envMap: env, envMapIntensity: 0.5 }),
+    soffit: new THREE.MeshStandardMaterial({ color: 0xcfc6b4, roughness: 0.8 }),
+    fascia: new THREE.MeshStandardMaterial({ color: 0xf1f0ec, roughness: 0.35, metalness: 0.3, envMap: env, envMapIntensity: 0.5 }),
+    glass: new THREE.MeshStandardMaterial({ map: glassTex, roughness: 0.12, metalness: 0.45, envMap: env, envMapIntensity: 1.1, emissive: 0xffd9a0, emissiveIntensity: 0 }),
+    plinth: new THREE.MeshStandardMaterial({ map: plinthTex, roughness: 0.85 }),
+  };
+  const t2 = new THREE.Group();
+  for (const p of meta.parts) {
+    const n = p.count;
+    const src = new Int16Array(buf, p.position, n * 3), nrm = new Int8Array(buf, p.normal, n * 4);
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+    const uvs = p.uv != null ? new Float32Array(buf, p.uv, n * 2) : null;
+    for (let i = 0; i < n; i++) {
+      const x = src[i * 3] * q + cx, y = src[i * 3 + 1] * q + cy, z = src[i * 3 + 2] * q;
+      pos[i * 3] = x; pos[i * 3 + 1] = z; pos[i * 3 + 2] = -y;           // map (east, north, up) -> scene
+      nor[i * 3] = nrm[i * 4] / 127; nor[i * 3 + 1] = nrm[i * 4 + 2] / 127; nor[i * 3 + 2] = -nrm[i * 4 + 1] / 127;
+      if (uvs) {
+        const s = p.material === "glass" ? [6, 7] : p.material === "plinth" ? [8, 1.2] : [4, 1];
+        uv[i * 2] = uvs[i * 2] / s[0]; uv[i * 2 + 1] = uvs[i * 2 + 1] / s[1];
+      } else { uv[i * 2] = x / 24; uv[i * 2 + 1] = y / 24; }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+    g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    const m = new THREE.Mesh(g, mats[p.material]);
+    m.castShadow = p.material !== "soffit";
+    m.receiveShadow = true;
+    t2.add(m);
+  }
+  group.add(t2);
+  if (onReady) onReady(t2);
+  return {
+    group: t2,
+    setNight(night) { mats.glass.emissiveIntensity = night ? 0.55 : 0; mats.glass.envMapIntensity = night ? 0.3 : 1.1; },
+  };
+}
+
+// ---- City: every block gets a facade of windows. Low and mid-rise blocks get
+// punched windows on painted walls; towers get ribbon glazing. Roofs get the
+// black water tanks seen on Mumbai rooftops.
+function punchedTexture() {
+  return canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = "#ffffff"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#e9e6e1"; g.fillRect(0, h - 10, w, 10);                // floor band
+    const x0 = w * 0.22, x1 = w * 0.78, y0 = h * 0.2, y1 = h * 0.68;
+    const gr = g.createLinearGradient(0, y0, 0, y1);
+    gr.addColorStop(0, "#7d8f9a"); gr.addColorStop(1, "#3d4a54");
+    g.fillStyle = gr; g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    g.fillStyle = "#d6d2cb"; g.fillRect(x0 - 4, y1, x1 - x0 + 8, 5);         // sill
+    g.fillStyle = "rgba(255,255,255,0.55)"; g.fillRect(w / 2 - 1, y0, 2, y1 - y0); // frame
+  });
+}
+function ribbonTexture() {
+  return canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = "#ffffff"; g.fillRect(0, 0, w, h);
+    const y0 = h * 0.12, y1 = h * 0.84;
+    const gr = g.createLinearGradient(0, y0, 0, y1);
+    gr.addColorStop(0, "#9db3c0"); gr.addColorStop(1, "#4b6272");
+    g.fillStyle = gr; g.fillRect(0, y0, w, y1 - y0);
+    g.fillStyle = "#e3e6e8"; for (const x of [0, w / 2]) g.fillRect(x, y0, 3, y1 - y0);
+  });
+}
+function glowTexture(kind) {
+  return canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#ffcf8a";
+    if (kind === "punched") g.fillRect(w * 0.22, h * 0.2, w * 0.56, h * 0.48);
+    else g.fillRect(0, h * 0.12, w, h * 0.72);
+  });
+}
+
+const WALLS = [0xf4efe6, 0xeee4d3, 0xf1e6c8, 0xe9dccc, 0xefd9cf, 0xd9d6cf, 0xcfd3d2, 0xe5e1d6, 0xd8cdb8, 0xf2ece3, 0xc9c2b4];
+const ROOFS = [0xb7b0a6, 0xa9a49c, 0xc2b9ab, 0x9e9a93, 0xbdb3a2, 0x8f8a83];
+
+function hash(i) { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); }
+
+function facadeGeometry(items) {
+  const pos = [], nor = [], col = [], uv = [];
+  const c = new THREE.Color(), r = new THREE.Color();
+  for (const { h, p, i: idx } of items) {
+    let pts = [];
+    for (let k = 0; k < p.length; k += 2) pts.push(new THREE.Vector2(p[k], p[k + 1]));
+    if (pts.length > 2 && pts[0].distanceTo(pts[pts.length - 1]) < 0.1) pts.pop();
+    if (pts.length < 3) continue;
+    if (THREE.ShapeUtils.isClockWise(pts)) pts = pts.reverse();
+    const tower = h > 40;
+    // compound walls and slivers in the map data: no windows
+    let area = 0, perim = 0;
+    for (let k = 0; k < pts.length; k++) { const a = pts[k], b = pts[(k + 1) % pts.length]; area += a.x * b.y - b.x * a.y; perim += a.distanceTo(b); }
+    const plain = Math.abs(area) / 2 / perim < 1.6 || h < 3.5;
+    c.setHex(tower ? 0xdfe5ea : WALLS[Math.floor(hash(idx) * WALLS.length)]);
+    if (!tower) c.multiplyScalar(0.9 + hash(idx + 3) * 0.1);                    // weathering
+    r.setHex(ROOFS[Math.floor(hash(idx + 5) * ROOFS.length)]);
+    const bay = tower ? 3 + hash(idx + 1) * 1.5 : 2.6 + hash(idx + 1) * 1.6;   // window spacing (m)
+    const floor = tower ? 3.6 : 3.0 + hash(idx + 2) * 0.4;
+    const n = pts.length;
+    let along = 0;
+    for (let k = 0; k < n; k++) {
+      const a = pts[k], b = pts[(k + 1) % n];
+      const ax = a.x, az = -a.y, bx = b.x, bz = -b.y;
+      let nx = bz - az, nz = -(bx - ax);
+      const L = Math.hypot(nx, nz) || 1;
+      nx /= L; nz /= L;
+      const shade = 0.88 + 0.12 * Math.max(0, nx * 0.6 - nz * 0.4);
+      const u0 = along / bay, u1 = (along + L) / bay, v1 = h / floor;
+      along += L;
+      pos.push(ax, 0, az, bx, 0, bz, bx, h, bz, ax, 0, az, bx, h, bz, ax, h, az);
+      if (plain) uv.push(0.02, 0.98, 0.02, 0.98, 0.02, 0.98, 0.02, 0.98, 0.02, 0.98, 0.02, 0.98);
+      else uv.push(u0, 0, u1, 0, u1, v1, u0, 0, u1, v1, u0, v1);
+      for (let q = 0; q < 6; q++) { nor.push(-nx, 0, -nz); col.push(c.r * shade, c.g * shade, c.b * shade); }
+    }
+    const tris = THREE.ShapeUtils.triangulateShape(pts, []);
+    for (const t of tris) for (const k of [t[0], t[2], t[1]]) {
+      pos.push(pts[k].x, h, -pts[k].y); nor.push(0, 1, 0); col.push(r.r, r.g, r.b);
+      uv.push(0.02, 0.98);                                                       // plain wall texel
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  return g;
+}
+
+export function buildCity(buildings) {
+  const items = buildings.map((b, i) => ({ h: b[0], p: b.slice(1), i }));
+  const env = environmentMap();
+  const group = new THREE.Group();
+  const mats = [];
+  for (const kind of ["punched", "ribbon"]) {
+    const list = items.filter((it) => (it.h > 40 || (it.h > 22 && hash(it.i + 9) > 0.6)) === (kind === "ribbon"));
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true, map: kind === "punched" ? punchedTexture() : ribbonTexture(),
+      roughness: kind === "ribbon" ? 0.35 : 0.85, metalness: kind === "ribbon" ? 0.2 : 0,
+      envMap: env, envMapIntensity: kind === "ribbon" ? 0.8 : 0.15,
+      emissiveMap: glowTexture(kind), emissive: 0xffffff, emissiveIntensity: 0,
+    });
+    mats.push(mat);
+    const m = new THREE.Mesh(facadeGeometry(list), mat);
+    m.castShadow = m.receiveShadow = true;
+    group.add(m);
+  }
+  // rooftop water tanks on many low and mid-rise blocks
+  const tanks = items.filter((it) => it.h >= 7 && it.h <= 45 && hash(it.i + 11) < 0.45);
+  const tankGeo = new THREE.CylinderGeometry(0.9, 0.9, 1.5, 10);
+  tankGeo.translate(0, 0.75, 0);
+  const tankMesh = new THREE.InstancedMesh(tankGeo, new THREE.MeshStandardMaterial({ color: 0x1f2326, roughness: 0.6 }), tanks.length * 2);
+  const mtx = new THREE.Matrix4();
+  let k = 0;
+  for (const it of tanks) {
+    let x = 0, y = 0; const n = it.p.length / 2;
+    for (let j = 0; j < it.p.length; j += 2) { x += it.p[j]; y += it.p[j + 1]; }
+    x /= n; y /= n;
+    const two = hash(it.i + 13) > 0.6 ? 2 : 1;
+    for (let t = 0; t < two; t++) {
+      mtx.makeTranslation(x + (t ? 2.2 : 0) + (hash(it.i + 17) - 0.5) * 2, it.h, -(y + (hash(it.i + 19) - 0.5) * 2));
+      tankMesh.setMatrixAt(k++, mtx);
+    }
+  }
+  tankMesh.count = k;
+  tankMesh.castShadow = true;
+  group.add(tankMesh);
+  return { group, setNight(night) { for (const m of mats) m.emissiveIntensity = night ? 0.35 : 0; } };
+}

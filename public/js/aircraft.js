@@ -2365,3 +2365,6 @@ export function buildAircraft(ac, airline) {
   group.traverse((o) => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
   return { group, rotor: null, gear, pushbackTug, stairTruck, props, fanRotors, reverserPanels, flaps, slats, spoilers, strobeLights, beaconLights, landingLights, closeDetailMeshes, L: t.L, span: t.span, top: t.top, heli: false };
 }
+
+// The soft sky reflection used by the aircraft, shared with the buildings.
+export function environmentMap() { return aircraftEnv; }
