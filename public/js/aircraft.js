@@ -477,12 +477,25 @@ function paintFuselage(liv, t, yr, cosA, frame, x) {
 // d = distance back from the nose tip in fuselage diameters, h = height above
 // the body axis in radii.
 // --------------------------------------------------------------------------
-function glassField(d, h, zr, s, ang) {
+function glassField(d, h, zr, s, ang, model) {
   // ang = angle round the body from the top (degrees)
   const cl = (v) => Math.max(0, Math.min(1, v));
   if (s.flatEngine) d /= 1.12; // 737 family: longer nose
-  const sill = 0.25 + 0.1 * cl((d - 0.35) / 0.45);               // bottom edge of the band
-  const top = 0.55 + 0.07 * cl((d - 0.45) / 0.4);                // top edge of the band
+  let sill = 0.25 + 0.1 * cl((d - 0.35) / 0.45);                 // bottom edge of the band
+  let top = 0.55 + 0.07 * cl((d - 0.45) / 0.4);                  // top edge of the band
+  if (model) {
+    // Blender noses are rounder on top: keep the lower edge of the windscreen level
+    // across the front, the band a little shallower, and the frames between panes bolder.
+    sill += 0.1 - 0.3 * cl((36 - ang) / 14);
+    top += 0.05;
+    return Math.min(
+      h - sill, top - h, 1.0 - 0.08 * cl((h - 0.4) / 0.2) - d, d - 0.14,
+      Math.abs(zr) - 0.06,
+      Math.abs(ang - 38) - 4.2,
+      (66 - ang) / 40,                                         // side panes stop short of the cheek
+      Math.abs(d - (0.8 + 0.06 * (h - 0.45))) - 0.035,
+    );
+  }
   const post2 = 0.8 + 0.06 * (h - 0.45);                       // side window | rear window
   const rear = 1.0 - 0.08 * cl((h - 0.4) / 0.2);
   return Math.min(
@@ -521,7 +534,7 @@ function cockpitGeometry(s, f) {
       const k = 1.012;
       const y = r.cy + (ca >= 0 ? r.rTop : r.rBot) * ca;
       row.push([x, r.cy + (y - r.cy) * k + 0.003 * D, r.rz * sa * k]);
-      frow.push(glassField((f.L / 2 - x) / D, y / f.R, (r.rz * sa) / f.R, s, ((a <= Math.PI ? a : 2 * Math.PI - a) * 180) / Math.PI));
+      frow.push(glassField((f.L / 2 - x) / D, y / f.R, (r.rz * sa) / f.R, s, ((a <= Math.PI ? a : 2 * Math.PI - a) * 180) / Math.PI, f.model));
     }
     P.push(row); F.push(frow);
   }
@@ -1800,7 +1813,7 @@ function profileFrame(meta) {
     const m = (j) => a[j] + (b[j] - a[j]) * k;
     return { cy: m(1), rTop: m(2), rBot: m(3), rz: m(4) };
   };
-  return { L: meta.L, R: meta.R, noseLen: meta.noseLen, tailLen: meta.tailLen, xNose: meta.xNose, xTail: meta.xTail, at };
+  return { L: meta.L, R: meta.R, noseLen: meta.noseLen, tailLen: meta.tailLen, xNose: meta.xNose, xTail: meta.xTail, at, model: true };
 }
 
 function modelParts(model, role) {
