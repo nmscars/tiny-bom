@@ -1,5 +1,6 @@
 import { createTurnaround, advanceTurnaround, turnaroundSnapshot } from "./turnaround.js";
 import { resolveTaxiwayReservations, taxiwayEdgeKey, taxiwayNodeKey } from "./taxiway-control.js";
+import { aircraftConflict } from "./ground-conflict.js";
 import { rankGateCandidates } from "./gate-allocation.js";
 // Little aircraft models and the bookkeeping that moves them smoothly
 // between the (roughly 5-second) position updates.
@@ -489,20 +490,11 @@ export class Fleet {
     const reservationBlocked = resolveTaxiwayReservations(reservations);
     const blocks = (p, q) => {
       const m = p.mover;
-      if (!m || m.done) return false;
-      const ph = m.phase;
-      if (ph !== "taxi" && ph !== "pushback" && ph !== "lineup") return false;
-      const i = m.seg(), a = m.pts[i - 1], b = m.pts[i];
-      let fx = b.x - a.x, fz = b.z - a.z;
-      const L = Math.hypot(fx, fz) || 1; fx /= L; fz /= L;
-      const rx = q.pos.x - p.pos.x, rz = q.pos.z - p.pos.z;
-      const along = rx * fx + rz * fz, lat = Math.abs(rx * fz - rz * fx);
-      // nosing into its own stand: the neighbours either side are not in the way
-      const qParked = !q.mover || q.mover.done;
-      if (qParked && m.total - m.s < 90 && lat > 8) return false;
-      const ahead = ((p.len || 38) + (q.len || 38)) / 2 + 25;
-      const wide = ((p.span || 36) + (q.span || 36)) / 2 + 3;
-      return along > -5 && along < ahead && lat < wide;
+      if (!m || m.done || !["taxi", "pushback", "lineup"].includes(m.phase)) return false;
+      // Compare the full, oriented aircraft footprints, not just a narrow corridor
+      // in front of the moving aircraft. This includes parked aircraft and wingtip
+      // clearance, and checks a short predicted movement window before contact.
+      return aircraftConflict(p, q, { margin: 5, lookAheadSeconds: 3 });
     };
     // one take-off or landing on the runways at a time
     const liveBusy = (q) => {
