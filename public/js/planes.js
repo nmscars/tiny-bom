@@ -262,7 +262,10 @@ class Plane {
     const gearTarget = this.onGround || this.pos.y < 600 ? 1 : this.pos.y < 1500 ? 0.55 : 0;
     this.gearExtension += (gearTarget - this.gearExtension) * Math.min(1, dt * 1.6);
     if (this.gear) {
-      this.gear.visible = lod >= 1 && (this.onGround || this.pos.y < 2400);
+      // The wheels stay on whenever the plane is on or near the ground, even when it is
+      // far from the camera (planes are drawn larger with distance, so a missing
+      // undercarriage looks like a belly landing).
+      this.gear.visible = (this.onGround || this.pos.y < 2400) && (lod >= 1 || this.onGround || this.pos.y < 900);
       this.gear.position.y = (1 - this.gearExtension) * 5.5;
       this.gear.rotation.z = (1 - this.gearExtension) * 0.45;
     }
