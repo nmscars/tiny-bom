@@ -266,7 +266,11 @@ class Plane {
       // far from the camera (planes are drawn larger with distance, so a missing
       // undercarriage looks like a belly landing).
       this.gear.visible = (this.onGround || this.pos.y < 2400) && (lod >= 1 || this.onGround || this.pos.y < 900);
-      this.gear.position.y = (1 - this.gearExtension) * 5.5;
+      // Retract into the body: how far up depends on the plane's size (5.5 m on a
+      // jumbo would push a small turboprop's wheels out through the top), and the
+      // gear disappears once it is mostly up.
+      if (this.gearExtension < 0.2) this.gear.visible = false;
+      this.gear.position.y = (1 - this.gearExtension) * Math.min(5.5, (this.span || 30) * 0.05);
       this.gear.rotation.z = (1 - this.gearExtension) * 0.45;
     }
     const groundSpeed = this.mover ? this.mover.speed * 1.94384 : (this.ac?.gs || 0);
@@ -558,6 +562,13 @@ export class Fleet {
         if (next > 0 && m.cum[next - 1] - m.s < 120 && m.cum[next - 1] - m.s > 3 &&
           (runwayBusy(p) || !hasWakeSeparation(this.lastRunwayMovement, classifyWakeCategory(p.ac || {}), Date.now()))) hold = rwyHold = true;
       }
+      // Head-on: two planes about to use the same stretch of taxiway in opposite
+      // directions. The one not yet on that stretch waits short of it.
+      for (const q of ground) {
+        if (q === p) continue;
+        const yieldTo = headOnYield(p, q);
+        if (yieldTo === p) hold = true;
+      }
       for (const q of ground) {
         if (q === p) continue;
         // If two footprints already intersect, do not let the current frame's
@@ -631,4 +642,38 @@ export class Fleet {
   hitTargets() {
     return [...this.planes.values()].filter((p) => p.shown !== false).map((p) => p.hit);
   }
+}
+
+// Points every 25 m along a taxiing plane's route ahead (with direction).
+function pathAhead(p, dist = 1200, step = 25) {
+  const m = p.mover;
+  if (!m || m.done || m.phase !== "taxi") return null;
+  const out = [];
+  let i = 1;
+  for (let d = 0; d <= dist; d += step) {
+    const s = m.s + d;
+    if (s > m.total) break;
+    while (i < m.cum.length - 1 && m.cum[i] < s) i++;
+    if (d > 0 && m.v[i] >= 30) break;                  // stop at the runway
+    const a = m.pts[i - 1], b = m.pts[i];
+    const len = Math.max(1e-6, m.cum[i] - m.cum[i - 1]);
+    const k = Math.min(1, Math.max(0, (s - m.cum[i - 1]) / len));
+    out.push({ x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, dx: (b.x - a.x) / len, dz: (b.z - a.z) / len });
+  }
+  return out;
+}
+
+// Returns the plane that must wait (or null) when p and q would meet head-on.
+function headOnYield(p, q) {
+  if (Math.hypot(p.pos.x - q.pos.x, p.pos.z - q.pos.z) > 2400) return null;
+  const A = pathAhead(p), B = pathAhead(q);
+  if (!A || !B || !A.length || !B.length) return null;
+  const opp = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < 28 * 28 && a.dx * b.dx + a.dz * b.dz < -0.6;
+  let shared = false;
+  for (const a of A) { for (const b of B) if (opp(a, b)) { shared = true; break; } if (shared) break; }
+  if (!shared) return null;
+  const inP = B.some((b) => opp(A[0], b)), inQ = A.some((a) => opp(a, B[0]));
+  if (inP && !inQ) return q;
+  if (inQ && !inP) return p;
+  return (p.moverStart || 0) > (q.moverStart || 0) || ((p.moverStart || 0) === (q.moverStart || 0) && p.hex > q.hex) ? p : q;
 }

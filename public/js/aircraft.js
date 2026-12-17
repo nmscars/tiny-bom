@@ -1847,7 +1847,34 @@ function modelParts(model, role) {
 
 const cache = new Map();
 const matCache = new Map();
-const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.035 });
+const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 });
+let aircraftEnv = null;
+let envLevel = 0.3;
+// A soft sky/ground reflection for aircraft paint, so bodies get a gentle sheen
+// instead of looking flat. Built once from a tiny gradient scene.
+export function setAircraftEnvironment(renderer) {
+  const pm = new THREE.PMREMGenerator(renderer);
+  const sc = new THREE.Scene();
+  const g = new THREE.SphereGeometry(10, 32, 16);
+  const col = [], p = g.attributes.position, c = new THREE.Color();
+  const sky = new THREE.Color(0xeef3f8), hor = new THREE.Color(0xf4ece0), gnd = new THREE.Color(0x8d8a82);
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i) / 10;
+    if (y > 0) c.copy(hor).lerp(sky, Math.min(1, y * 1.6)); else c.copy(hor).lerp(gnd, Math.min(1, -y * 4));
+    col.push(c.r, c.g, c.b);
+  }
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  sc.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  aircraftEnv = pm.fromScene(sc, 0.04).texture;
+  pm.dispose();
+  bodyMat.envMap = aircraftEnv; bodyMat.envMapIntensity = envLevel; bodyMat.needsUpdate = true;
+  for (const [k, m] of matCache) if (k.startsWith("paint")) { m.envMap = aircraftEnv; m.envMapIntensity = envLevel; m.needsUpdate = true; }
+}
+export function setAircraftNight(night) {
+  envLevel = night ? 0.05 : 0.3;
+  bodyMat.envMapIntensity = envLevel;
+  for (const [k, m] of matCache) if (k.startsWith("paint")) m.envMapIntensity = envLevel;
+}
 const rotorMat = new THREE.MeshLambertMaterial({ color: 0x33373c });
 const lightGeometry = new THREE.SphereGeometry(1, 10, 8);
 let winTex = null;
@@ -1910,8 +1937,8 @@ function modelFuselage(model, liv) {
 }
 
 const paintRgb = new Map();
-function liveryImage(liv, f, y0, y1) {
-  const W2 = 1024, H2 = 256;
+function liveryImage(liv, f, y0, y1, decals) {
+  const W2 = Math.max(512, Math.min(2048, Math.round(f.L * 40))), H2 = 320;
   const cv = document.createElement("canvas");
   cv.width = W2; cv.height = H2;
   const ctx = cv.getContext("2d");
@@ -1932,6 +1959,38 @@ function liveryImage(liv, f, y0, y1) {
     }
   }
   ctx.putImageData(img, 0, 0);
+  if (decals) {
+    // body position (x along the plane, a = angle round from the top) -> image pixel
+    const px = (x) => ((x + f.L / 2) / f.L) * W2;
+    const py = (x, a) => {
+      const r = f.at(x), sk = f.hull ? f.hull(x, a) : 0;
+      const y = r.cy + (sk || (Math.cos(a) >= 0 ? r.rTop : r.rBot)) * Math.cos(a);
+      return ((y1 - y / f.R) / (y1 - y0)) * H2;
+    };
+    for (const row of decals.rows) {
+      const n = Math.floor((row.x1 - row.x0) / row.pitch);
+      const mid = (row.a0 + row.a1) / 2, half = (row.a1 - row.a0) * 0.62;
+      const aT = mid - half, aB = mid + half;   // real cabin windows are taller than wide
+      ctx.fillStyle = "#26333e";
+      for (let k = 0; k < n; k++) {
+        const x = row.x0 + (k + 0.5) * row.pitch, hw = row.pitch * 0.14;
+        const l = px(x - hw), rr = px(x + hw), tp = py(x, aT), bt = py(x, aB);
+        const w = Math.max(1, rr - l), h = Math.max(1, bt - tp);
+        ctx.beginPath(); ctx.roundRect(l, tp, w, h, Math.min(w, h) * 0.4); ctx.fill();
+      }
+    }
+    const d = decals.doors, len = d.x1 - d.x0;
+    ctx.strokeStyle = "rgba(120,130,138,0.55)";
+    ctx.lineWidth = Math.max(1, W2 / f.L * 0.035);
+    const door = (u, exit) => {
+      const x = d.x0 + u * len, hw = (exit ? 4 : 6) / 512 * len;
+      const aT = d.a0 + (d.a1 - d.a0) * ((128 - (exit ? 58 : 92)) / 128), aB = d.a0 + (d.a1 - d.a0) * (118 / 128);
+      const l = px(x - hw), rr = px(x + hw), tp = py(x, aT), bt = py(x, aB);
+      ctx.beginPath(); ctx.roundRect(l, tp, rr - l, bt - tp, [(rr - l) / 2, (rr - l) / 2, 1, 1]); ctx.stroke();
+    };
+    for (const u of d.at) door(u, false);
+    for (const u of d.exits) door(u, true);
+  }
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
@@ -1977,7 +2036,6 @@ function template(spec, liv, typeKey) {
     body.translate(0, lift, 0);
     fin.geo.translate(0, lift, 0);
     const paintBody = paint ? fus.clone().translate(0, lift, 0) : null;
-    const paintTex = paint ? liveryImage(liv, f, paint.y0, paint.y1) : null;
     const gear = mergeGeometries(gearGeometry(spec, f, w, lift - f.R));
     const flightControls = f.wing ? { flaps: [], slats: [], spoilers: [] } : buildFlightControls(spec, w, lift);
     // titles & windows along the body
@@ -2022,6 +2080,16 @@ function template(spec, liv, typeKey) {
         winStrips.push({ geo: upper, len: cabinEnd - upperStart, pitch: spec.windowPitch || 0.9 });
       }
     }
+    // Model-based planes get their windows and door outlines painted into the livery
+    // image, so they sit flush with the skin instead of floating on separate strips.
+    let paintTex = null;
+    if (paint) {
+      const rows = [{ x0: cabinStart, x1: cabinEnd, a0: 1.2, a1: 1.38, pitch: spec.windowPitch || 0.86 }];
+      if (spec.upperDeck) rows.push({ x0: Math.max(cabinStart, f.L / 2 - f.L * spec.upperDeck), x1: cabinEnd, a0: 0.5, a1: 0.72, pitch: spec.windowPitch || 0.9 });
+      paintTex = liveryImage(liv, f, paint.y0, paint.y1, { rows, doors: { x0: cabinStart, x1: cabinEnd, a0: 0.72, a1: 1.5, at: spec.doors || [0.06, 0.94], exits: spec.exits || [] } });
+      winStrips.length = 0;
+      doorStrips.length = 0;
+    }
     const cockpit = cockpitGeometry(spec, f);
     cockpit.translate(0, lift, 0);
     t = { body, paintBody, paintTex, fin: fin.geo, gear, flightControls, fanRotors: eng.fanRotors, reverserPoints: eng.reverserPoints, strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), wingTipLights: [{ x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: -w.semi - 0.08 }, { x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: w.semi + 0.08 }], beaconPoints: [{ x: -f.L * 0.12, y: lift + f.R * 0.94, z: 0 }, { x: -f.L * 0.12, y: lift - f.R * 0.94, z: 0 }], landingLightPoints: [{ x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: -(w.z0 + f.R * 0.6) }, { x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: (w.z0 + f.R * 0.6) }], L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
@@ -2055,7 +2123,7 @@ export function buildAircraft(ac, airline) {
     return { group, rotor, tailRotor: tr, gear: null, props: [], L: t.L, span: t.span, top: t.top, heli: true };
   }
   group.add(new THREE.Mesh(t.body, bodyMat));
-  if (t.paintBody) group.add(new THREE.Mesh(t.paintBody, material("paint" + typeKey + lk, () => new THREE.MeshStandardMaterial({ map: t.paintTex, roughness: 0.72, metalness: 0.035 }))));
+  if (t.paintBody) group.add(new THREE.Mesh(t.paintBody, material("paint" + typeKey + lk, () => new THREE.MeshStandardMaterial({ map: t.paintTex, roughness: 0.5, metalness: 0.05, envMap: aircraftEnv, envMapIntensity: envLevel }))));
   const finFront = material("finFront" + lk, () => new THREE.MeshStandardMaterial({ map: drawFin(liv, false), roughness: 0.68, metalness: 0.025 }));
   const finBack = material("finBack" + lk, () => new THREE.MeshStandardMaterial({ map: drawFin(liv, true), roughness: 0.68, metalness: 0.025 }));
   const finEdge = material("finEdge" + lk, () => new THREE.MeshStandardMaterial({ color: liv.fin.c[0], roughness: 0.72, metalness: 0.02 }));
@@ -2148,14 +2216,14 @@ export function buildAircraft(ac, airline) {
   const landingLights = [];
   if (t.beaconPoints?.length) {
     const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff2638, toneMapped: false });
-    const beaconGlowMat = new THREE.MeshBasicMaterial({ color: 0xff2638, transparent: true, opacity: 0.2, depthWrite: false, toneMapped: false });
+    const beaconGlowMat = new THREE.MeshBasicMaterial({ color: 0xff2638, transparent: true, opacity: 0.13, depthWrite: false, toneMapped: false });
     for (const pt of t.beaconPoints) {
       const lamp = new THREE.Mesh(lightGeometry, beaconMat);
       lamp.position.set(pt.x, pt.y, pt.z);
-      lamp.scale.setScalar(0.2);
+      lamp.scale.setScalar(0.16);
       const glow = new THREE.Mesh(lightGeometry, beaconGlowMat);
       glow.position.copy(lamp.position);
-      glow.scale.setScalar(0.46);
+      glow.scale.setScalar(0.32);
       group.add(glow, lamp);
       beaconLights.push(lamp, glow);
     }
@@ -2163,14 +2231,14 @@ export function buildAircraft(ac, airline) {
   }
   if (t.landingLightPoints?.length) {
     const landingMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
-    const landingGlowMat = new THREE.MeshBasicMaterial({ color: 0xfff2c4, transparent: true, opacity: 0.28, depthWrite: false, toneMapped: false });
+    const landingGlowMat = new THREE.MeshBasicMaterial({ color: 0xfff2c4, transparent: true, opacity: 0.16, depthWrite: false, toneMapped: false });
     for (const pt of t.landingLightPoints) {
       const lamp = new THREE.Mesh(lightGeometry, landingMat);
       lamp.position.set(pt.x, pt.y, pt.z);
-      lamp.scale.setScalar(0.22);
+      lamp.scale.setScalar(0.17);
       const glow = new THREE.Mesh(lightGeometry, landingGlowMat);
       glow.position.copy(lamp.position);
-      glow.scale.setScalar(0.48);
+      glow.scale.setScalar(0.32);
       group.add(glow, lamp);
       landingLights.push(lamp, glow);
     }
@@ -2183,17 +2251,17 @@ export function buildAircraft(ac, airline) {
     ];
     const strobeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
     const glowMats = [
-      new THREE.MeshBasicMaterial({ color: 0xff2638, transparent: true, opacity: 0.24, depthWrite: false, toneMapped: false }),
-      new THREE.MeshBasicMaterial({ color: 0x20ff78, transparent: true, opacity: 0.24, depthWrite: false, toneMapped: false }),
+      new THREE.MeshBasicMaterial({ color: 0xff2638, transparent: true, opacity: 0.14, depthWrite: false, toneMapped: false }),
+      new THREE.MeshBasicMaterial({ color: 0x20ff78, transparent: true, opacity: 0.14, depthWrite: false, toneMapped: false }),
     ];
     t.wingTipLights.forEach((pt, i) => {
       const lamp = new THREE.Mesh(lightGeometry, navMats[i]);
       lamp.position.set(pt.x, pt.y, pt.z);
-      lamp.scale.setScalar(0.19);
+      lamp.scale.setScalar(0.15);
       lamp.castShadow = false;
       const glow = new THREE.Mesh(lightGeometry, glowMats[i]);
       glow.position.copy(lamp.position);
-      glow.scale.setScalar(0.42);
+      glow.scale.setScalar(0.3);
       glow.castShadow = false;
       const strobe = new THREE.Mesh(lightGeometry, strobeMat);
       strobe.position.set(pt.x - 0.32, pt.y + 0.035, pt.z);

@@ -6,7 +6,7 @@ import { Airport, Mover } from "./ground.js";
 import { evaluatePushbackClearance, sortPushbackQueue } from "./departure-control.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
 import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, normalizeAircraftIdentifier, sameAircraftIdentity } from "./flight-identity.js";
-import { loadAircraftModels, onAircraftModel } from "./aircraft.js";
+import { loadAircraftModels, onAircraftModel, setAircraftEnvironment, setAircraftNight } from "./aircraft.js";
 
 const $ = (s) => document.querySelector(s);
 const POLL_MS = 5000;
@@ -23,6 +23,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+setAircraftEnvironment(renderer);
 canvasWrap.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -55,6 +56,7 @@ function setNightMode(enabled) {
   ambient.intensity = nightMode ? 0.2 : 0.55;
   sun.color.setHex(nightMode ? 0x8fa7d5 : 0xfff4e6);
   sun.intensity = nightMode ? 0.12 : 1.9;
+  setAircraftNight(nightMode);
   if (airportInfo?.setNight) airportInfo.setNight(nightMode);
   const button = $("#btn-night");
   if (button) {
