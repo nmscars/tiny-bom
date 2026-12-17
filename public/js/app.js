@@ -6,6 +6,7 @@ import { Airport, Mover } from "./ground.js";
 import { evaluatePushbackClearance, sortPushbackQueue } from "./departure-control.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
 import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, normalizeAircraftIdentifier, sameAircraftIdentity } from "./flight-identity.js";
+import { loadAircraftModels } from "./aircraft.js";
 
 const $ = (s) => document.querySelector(s);
 const POLL_MS = 5000;
@@ -1086,7 +1087,10 @@ function frame(now) {
 async function boot() {
   camera.position.set(-9000, 11000, 14000);
   controls.target.set(0, 0, 0);
+  // Blender-built aircraft models: wait briefly, never block the airport for them
+  const models = Promise.race([loadAircraftModels(), new Promise((r) => setTimeout(r, 5000))]);
   const data = await fetch("/data/bom.json").then((r) => r.json());
+  await models;
   await new Promise((r) => setTimeout(r, 30)); // let the loading text paint
   const { group, info, tick } = buildScene(data, renderer);
   scene.add(group);

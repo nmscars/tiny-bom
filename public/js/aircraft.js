@@ -1729,6 +1729,56 @@ function buildHeli(liv, spec) {
 // --------------------------------------------------------------------------
 // Public: build (and cache) a model for an aircraft
 // --------------------------------------------------------------------------
+// --------------------------------------------------------------------------
+// Blender-built models (tools/blender/build_*.py -> public/models/<TYPE>.json/.bin)
+// When a type has one, its fuselage, wings, sharklets, flap-track fairings,
+// nacelles and pylons come from Blender; the fin, stabiliser, gear, flight
+// controls, lights, windows, doors and titles are still built here, laid on the
+// Blender body through its exported cross-section table.
+// --------------------------------------------------------------------------
+const MODELS = new Map();
+export async function loadAircraftModels(types = ["A20N", "A21N"]) {
+  await Promise.all(types.map(async (type) => {
+    try {
+      const [meta, buf] = await Promise.all([
+        fetch(`/models/${type}.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+        fetch(`/models/${type}.bin`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }),
+      ]);
+      const parts = meta.parts.map((p) => {
+        const pos = new Float32Array(buf, p.position, p.count * 3);
+        const nor = new Int8Array(buf, p.normal, p.count * 3);
+        const idx = new Uint16Array(buf, p.index, p.indices);
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.BufferAttribute(pos.slice(), 3));
+        g.setAttribute("normal", new THREE.BufferAttribute(Float32Array.from(nor, (v) => v / 127), 3));
+        g.setIndex(new THREE.BufferAttribute(idx.slice(), 1));
+        return { role: p.role, geo: g.toNonIndexed() };
+      });
+      MODELS.set(type, { meta, parts });
+    } catch (e) {
+      console.warn(`No Blender model for ${type}; using the built-in shape.`, e);
+    }
+  }));
+  cache.clear();
+}
+
+// The site's fuselage frame, reading the cross-section from a model's profile table.
+function profileFrame(meta) {
+  const rows = meta.profile;
+  const x0 = rows[0][0], x1 = rows[rows.length - 1][0];
+  const at = (x) => {
+    const t = Math.max(0, Math.min(rows.length - 1.0001, ((x - x0) / (x1 - x0)) * (rows.length - 1)));
+    const i = Math.floor(t), k = t - i, a = rows[i], b = rows[i + 1];
+    const m = (j) => a[j] + (b[j] - a[j]) * k;
+    return { cy: m(1), rTop: m(2), rBot: m(3), rz: m(4) };
+  };
+  return { L: meta.L, R: meta.R, noseLen: meta.noseLen, tailLen: meta.tailLen, xNose: meta.xNose, xTail: meta.xTail, at };
+}
+
+function modelParts(model, role) {
+  return model.parts.filter((p) => p.role === role).map((p) => p.geo.clone());
+}
+
 const cache = new Map();
 const matCache = new Map();
 const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.035 });
@@ -1738,6 +1788,88 @@ let winTex = null;
 
 function liveryKey(liv) { return JSON.stringify(liv); }
 
+// Cut every triangle of a non-indexed geometry along planes, so paint edges
+// can fall exactly on them (positions and normals are interpolated). A plane
+// is [a, b, v]: the line a*x + b*y = v seen from the side.
+function slicePlanes(geo, planes) {
+  let P = Array.from(geo.attributes.position.array), N = Array.from(geo.attributes.normal.array);
+  for (const [pa, pb, v] of planes) {
+    const oP = [], oN = [];
+    for (let t = 0; t < P.length; t += 9) {
+      const vs = [0, 1, 2].map((k) => ({ p: P.slice(t + k * 3, t + k * 3 + 3), n: N.slice(t + k * 3, t + k * 3 + 3) }));
+      const d = vs.map((q) => pa * q.p[0] + pb * q.p[1] - v);
+      if (d.every((x) => x >= 0) || d.every((x) => x <= 0)) { for (const q of vs) { oP.push(...q.p); oN.push(...q.n); } continue; }
+      // the lone vertex is the one on the other side from the two others
+      const s0 = Math.sign(d[0]), s1 = Math.sign(d[1]), s2 = Math.sign(d[2]);
+      const lone = s0 !== s1 && s0 !== s2 ? 0 : s1 !== s0 && s1 !== s2 ? 1 : 2;
+      const a = vs[lone], b = vs[(lone + 1) % 3], c = vs[(lone + 2) % 3];
+      const da = d[lone], db = d[(lone + 1) % 3], dc = d[(lone + 2) % 3];
+      const mix = (u, w, k) => ({ p: u.p.map((x, i) => x + (w.p[i] - x) * k), n: u.n.map((x, i) => x + (w.n[i] - x) * k) });
+      const ab = mix(a, b, da / (da - db)), ac = mix(a, c, da / (da - dc));
+      for (const tri of [[a, ab, ac], [ab, b, c], [ab, c, ac]]) for (const q of tri) { oP.push(...q.p); oN.push(...q.n); }
+    }
+    P = oP; N = oN;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3));
+  return g;
+}
+
+// Paint a Blender fuselage with the livery. The body is first cut along the
+// livery's own edges (belly line, cheatlines and where they start and stop),
+// then each triangle takes the colour at its middle, so the edges are crisp
+// whatever the model's mesh looks like.
+const bodyPaintCache = new Map();
+function modelFuselage(model, liv) {
+  const f = profileFrame(model.meta);
+  const key = `${model.meta.type}|${liveryKey(liv)}`;
+  if (bodyPaintCache.has(key)) return { geo: bodyPaintCache.get(key).clone(), frame: f };
+  const planes = new Map();
+  const flat = (yr) => planes.set(`y${yr}`, [0, 1, yr * f.R]);
+  const cut = (t) => planes.set(`x${t}`, [1, 0, t * f.L - f.L / 2]);
+  if (liv.bellyLine != null) {
+    flat(liv.bellyLine);
+    if (liv.sweep) {
+      // the belly line climbs (or dips) linearly towards the tail before t = sweep[0]:
+      // yr = bellyLine + sweep[1] * (1 - t / sweep[0]), with t = (x + L/2) / L
+      const [s0, s1] = liv.sweep, k = s1 / (s0 * f.L);
+      planes.set("sweep", [k * f.R, 1, f.R * (liv.bellyLine + s1 - k * f.L / 2)]);
+      cut(s0);
+    }
+  }
+  for (const ch of liv.cheat || []) { flat(ch.y0); flat(ch.y1); cut(ch.t0 ?? 0.08); cut(ch.t1 ?? 0.96); }
+  const geos = modelParts(model, "body").map((g) => slicePlanes(g, [...planes.values()]));
+  const c = new THREE.Color();
+  for (const g of geos) {
+    const p = g.attributes.position.array, n = p.length / 3, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i += 3) {
+      const x = (p[i * 3] + p[i * 3 + 3] + p[i * 3 + 6]) / 3, y = (p[i * 3 + 1] + p[i * 3 + 4] + p[i * 3 + 7]) / 3;
+      const r = f.at(x);
+      const ca = Math.max(-1, Math.min(1, (y - r.cy) / Math.max(0.01, y >= r.cy ? r.rTop : r.rBot)));
+      c.set(paintFuselage(liv, (x + f.L / 2) / f.L, y / f.R, ca, f, x));
+      for (let k = 0; k < 3; k++) { col[(i + k) * 3] = c.r; col[(i + k) * 3 + 1] = c.g; col[(i + k) * 3 + 2] = c.b; }
+    }
+    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  }
+  const geo = geos.length > 1 ? mergeGeometries(geos) : geos[0];
+  bodyPaintCache.set(key, geo);
+  return { geo: geo.clone(), frame: f };
+}
+
+// Everything else from the model, in the colours the built-in parts use.
+function modelSkin(model, liv) {
+  const engCol = liv.engine || "#e4e6e8";
+  const colours = {
+    wing: "#d6d9dd", canoe: "#c9ced3", winglet: liv.winglet || liv.fin.c[0],
+    nacelle: engCol, pylon: engCol === W ? "#e4e6e8" : "#d6d9dd", lip: "#c5cbd0", intake: "#1c2024",
+    core: "#9aa1a8", exhaust: "#20252a", plug: "#626b73", spinner: "#89939b",
+  };
+  const out = [];
+  for (const [role, col] of Object.entries(colours)) for (const g of modelParts(model, role)) out.push(colorize(g, col));
+  return out;
+}
+
 function template(spec, liv, typeKey) {
   const key = `${typeKey}|${liveryKey(liv)}`;
   if (cache.has(key)) return cache.get(key);
@@ -1746,12 +1878,15 @@ function template(spec, liv, typeKey) {
     const h = buildHeli(liv, spec);
     t = { heli: true, body: h.geo, rotor: h.rotor, tailRotor: h.tailRotor, L: h.L, span: h.span, top: h.top };
   } else {
-    const { geo: fus, frame: f } = buildFuselage(spec, liv);
+    const model = MODELS.get(typeKey);
+    const { geo: fus, frame: f } = model ? modelFuselage(model, liv) : buildFuselage(spec, liv);
     const w = wingGeometry(spec, f, liv);
     const fin = finGeometry(spec, f);
     const stab = stabGeometry(spec, f, fin);
     const eng = engines(spec, f, w, liv);
-    const body = mergeGeometries([fus, ...w.parts, ...stab, ...eng.parts]);
+    const body = mergeGeometries(model
+      ? [fus, ...modelSkin(model, liv), ...stab]
+      : [fus, ...w.parts, ...stab, ...eng.parts]);
     // lift the whole aircraft so the wheels touch y = 0
     const lowest = spec.engPos === "wing" ? Math.min(-f.R, w.y0 - spec.engR * 2.2) : -f.R;
     const lift = -lowest + Math.max(0.4, f.R * 0.35);

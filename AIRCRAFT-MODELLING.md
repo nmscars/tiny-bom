@@ -162,3 +162,17 @@ For departures, runway selection uses this order: the runway for that flight fro
 For a board-confirmed arrival that is still well outside the threshold, close to the extended centreline and aligned with the approach, the simulator can add one finite racetrack circuit before final. The aircraft joins at an entry point about 13 km before the threshold, circles a holding fix about 9 km out, completes one lap and returns to that fix before continuing to the runway. Arrivals already on base/final, or without a matched arrival-board record, do not get sent back around the pattern.
 
 AeroDataBox describes runway/time enrichment as dependent on local ADS-B coverage and not guaranteed for every movement. Its runway data is generally retrospective, not a guaranteed pre-departure clearance. When a flight-specific runway is absent, Tiny BOM labels its choice as an estimate rather than presenting it as an assigned runway. The holding circuit is a visual simulation, not an ATC clearance, published procedure or navigation instruction.
+
+## Blender-built models (pilot: A320neo family)
+
+- `tools/blender/build_a320neo.py` builds the A20N and A21N in Blender and writes
+  `public/models/<TYPE>.json` + `.bin`. Rebuild with:
+  `blender -b --factory-startup --python tools/blender/build_a320neo.py -- public/models`
+- The site loads these at start-up (`loadAircraftModels` in `public/js/aircraft.js`).
+  The fuselage, wings, sharklets, flap-track fairings, nacelles and pylons come from
+  Blender; fin, stabiliser, gear, flight controls, lights, windows, doors and titles
+  are still drawn in code on top, following the model's exported cross-section table.
+- Liveries are unchanged: the Blender body is cut along each livery's belly line and
+  cheatlines, then painted, so stripes stay crisp.
+- If a model file fails to load, that type falls back to the built-in shape.
+- Gallery comparison: `/gallery?list=A20N:IGO1,A21N:AIC1` (add `&models=0` for the old shapes).
