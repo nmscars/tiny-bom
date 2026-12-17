@@ -4,6 +4,7 @@
 // World coordinates: x = east, z = south (-north), y = up (metres).
 import * as THREE from "three";
 import { buildHoldingCircuit, resolveRunwayDesignation } from "./flight-planning.js";
+import { arrivalHoldAlong } from "./runway-sequencing.js";
 import { rankGateCandidates } from "./gate-allocation.js";
 export { rankGateCandidates } from "./gate-allocation.js";
 
@@ -358,6 +359,16 @@ export class Airport {
     } else {
       return null; // close in but well off the centreline: we can't honestly guess its path
     }
+    // Board-confirmed arrivals wait at a defined point before the runway threshold.
+    const holdAlong = plane?.boardArrival === true ? arrivalHoldAlong(along) : null;
+    if (holdAlong !== null) {
+      const holdPoint = e.thr.clone().addScaledVector(e.dir, holdAlong);
+      pts.push({
+        x: holdPoint.x, z: holdPoint.y,
+        y: Math.max(25, Math.min(120, 15 + Math.abs(holdAlong) * 0.045)),
+        v: Math.max(60, vApp * 0.85), arrivalHold: true,
+      });
+    }
     const thresholdIndex = pts.length;
     pts.push({ x: e.thr.x, z: e.thr.y, v: vTd + 4, ground: false });
     const touchdownIndex = pts.length;
@@ -546,6 +557,10 @@ export class Mover {
     for (let i = 1; i < this.pts.length; i++) this.cum.push(this.cum[i - 1] + this.pts[i].distanceTo(this.pts[i - 1]));
     this.total = this.cum[this.cum.length - 1];
     this.touch = pts.findIndex((p) => p.touchdown);
+    const arrivalHoldIndex = pts.findIndex((p) => p.arrivalHold);
+    this.arrivalHoldS = arrivalHoldIndex >= 0 ? this.cum[arrivalHoldIndex] : Infinity;
+    this.arrivalHold = false;
+    this.arrivalHoldComplete = false;
     this.rev = pts.map((p) => !!p.rev);
     const lo = pts.findIndex((p) => p.liftoff);
     this.liftoffS = lo >= 0 ? this.cum[lo] : Infinity;
@@ -572,6 +587,13 @@ export class Mover {
 
   step(dt) {
     if (this.done) return;
+    // Pause an arrival at its planned final hold-short point, never mid-approach.
+    if (this.arrivalHoldS !== Infinity && !this.arrivalHoldComplete && this.s >= this.arrivalHoldS - 0.05) {
+      this.s = this.arrivalHoldS;
+      this.speed = 0;
+      if (!this.arrivalHold) this.arrivalHoldComplete = true;
+      return;
+    }
     // Hold the aircraft at the runway entry until it is aligned and the
     // runway is available. The pause is part of the motion plan, not a label.
     if (this.lineupS !== Infinity && !this.lineupComplete && this.s >= this.lineupS - 0.05) {
@@ -643,6 +665,7 @@ export class Mover {
       return this.v[i] >= 30 ? "takeoff" : "taxi";
     }
     if (this.done) return "parked";
+    if (this.arrivalHoldS !== Infinity && !this.arrivalHoldComplete && this.s >= this.arrivalHoldS - 0.05) return "holding";
     if (this.holdingStartS !== Infinity && this.holdingEndS !== Infinity &&
       this.s >= this.holdingStartS && this.s < this.holdingEndS) return "holding";
     if (this.touch >= 0 && this.s < this.cum[this.touch]) return "approach";
