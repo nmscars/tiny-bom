@@ -1,0 +1,1 @@
+{"name": "hangars", "version": 2, "centre": [-1065.04, 352.71], "quant": 0.08, "parts": [{"material": "metal", "count": 2952, "position": 0, "normal": 17712, "uv": 29520}, {"material": "clad", "count": 6564, "position": 53136, "normal": 92520, "uv": 118776}, {"material": "door", "count": 282, "position": 171288, "normal": 172980, "uv": 174108}]}

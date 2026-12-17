@@ -1090,7 +1090,7 @@ function frame(now) {
 }
 
 // ---------------- boot ----------------
-const LOAD_STEPS = ["Unrolling the runways…", "Folding the paper planes…", "Building 12,900 little buildings…", "Raising the Terminal 2 roof…", "Tuning in to the planes…"];
+const LOAD_STEPS = ["Unrolling the runways…", "Folding the paper planes…", "Building 12,900 little buildings…", "Raising the terminals and the tower…", "Tuning in to the planes…"];
 function loadStep(i) {
   const el = $("#loading");
   if (!el) return;
@@ -1149,7 +1149,7 @@ async function boot() {
   requestAnimationFrame(frame);
   VIEWS.overview();
   await loadStep(3);
-  await within(info.t2Ready || Promise.resolve(), 20000);
+  await within(info.modelsReady || Promise.resolve(), 20000);
   await loadStep(4);
   await within(poll(), 8000);
   $("#loading .load-bar i").style.width = "100%";

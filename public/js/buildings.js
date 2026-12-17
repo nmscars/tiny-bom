@@ -52,51 +52,136 @@ function plinthTexture() {
   });
 }
 
-export async function loadTerminal2(group, onReady) {
+// Load a Blender-built model (<name>.json/.bin) as one group, one mesh per material.
+// scales: metres per texture tile for each material's UVs, [u, v].
+async function loadModel(name, mats, scales) {
   const [meta, buf] = await Promise.all([
-    fetch("/models/terminal2.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
-    fetch("/models/terminal2.bin").then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }),
+    fetch(`/models/${name}.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+    fetch(`/models/${name}.bin`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }),
   ]);
-  const env = environmentMap();
   const [cx, cy] = meta.centre, q = meta.quant;
-  const roofTex = roofTexture(), glassTex = glassTexture(), plinthTex = plinthTexture();
-  const mats = {
-    roof: new THREE.MeshStandardMaterial({ map: roofTex, roughness: 0.42, metalness: 0.25, envMap: env, envMapIntensity: 0.5 }),
-    soffit: new THREE.MeshStandardMaterial({ color: 0xcfc6b4, roughness: 0.8 }),
-    fascia: new THREE.MeshStandardMaterial({ color: 0xf1f0ec, roughness: 0.35, metalness: 0.3, envMap: env, envMapIntensity: 0.5 }),
-    glass: new THREE.MeshStandardMaterial({ map: glassTex, roughness: 0.12, metalness: 0.45, envMap: env, envMapIntensity: 1.1, emissive: 0xffd9a0, emissiveIntensity: 0 }),
-    plinth: new THREE.MeshStandardMaterial({ map: plinthTex, roughness: 0.85 }),
-  };
-  const t2 = new THREE.Group();
+  const out = new THREE.Group();
   for (const p of meta.parts) {
     const n = p.count;
     const src = new Int16Array(buf, p.position, n * 3), nrm = new Int8Array(buf, p.normal, n * 4);
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
     const uvs = p.uv != null ? new Float32Array(buf, p.uv, n * 2) : null;
+    const sc = scales[p.material] || [4, 4];
     for (let i = 0; i < n; i++) {
       const x = src[i * 3] * q + cx, y = src[i * 3 + 1] * q + cy, z = src[i * 3 + 2] * q;
       pos[i * 3] = x; pos[i * 3 + 1] = z; pos[i * 3 + 2] = -y;           // map (east, north, up) -> scene
       nor[i * 3] = nrm[i * 4] / 127; nor[i * 3 + 1] = nrm[i * 4 + 2] / 127; nor[i * 3 + 2] = -nrm[i * 4 + 1] / 127;
-      if (uvs) {
-        const s = p.material === "glass" ? [6, 7] : p.material === "plinth" ? [8, 1.2] : [4, 1];
-        uv[i * 2] = uvs[i * 2] / s[0]; uv[i * 2 + 1] = uvs[i * 2 + 1] / s[1];
-      } else { uv[i * 2] = x / 24; uv[i * 2 + 1] = y / 24; }
+      if (uvs) { uv[i * 2] = uvs[i * 2] / sc[0]; uv[i * 2 + 1] = uvs[i * 2 + 1] / sc[1]; }
+      else { uv[i * 2] = x / 24; uv[i * 2 + 1] = y / 24; }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
     g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-    const m = new THREE.Mesh(g, mats[p.material]);
+    const m = new THREE.Mesh(g, mats[p.material] || mats.default);
     m.castShadow = p.material !== "soffit";
     m.receiveShadow = true;
-    t2.add(m);
+    out.add(m);
   }
+  return out;
+}
+
+function seamTexture() {
+  return canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = "#d9d8d3"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "rgba(110,112,112,0.22)";
+    for (let i = 0; i < 16; i++) g.fillRect((i * w) / 16, 0, 2, h);
+    g.fillStyle = "rgba(255,255,255,0.25)";
+    for (let i = 0; i < 16; i++) g.fillRect((i * w) / 16 + 3, 0, 1, h);
+  });
+}
+function corrugatedTexture() {
+  return canvasTex(64, 64, (g, w, h) => {
+    for (let x = 0; x < w; x++) { const k = 0.5 + 0.5 * Math.sin((x / w) * Math.PI * 2 * 4); const c = Math.round(150 + 34 * k); g.fillStyle = `rgb(${c - 4},${c + 4},${c + 10})`; g.fillRect(x, 0, 1, h); }
+  });
+}
+function cladTexture() {
+  return canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = "#dfe2e1"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "rgba(90,98,104,0.18)"; for (let i = 0; i < 8; i++) g.fillRect((i * w) / 8, 0, 2, h);
+    g.fillStyle = "rgba(90,98,104,0.12)"; g.fillRect(0, h - 3, w, 3);
+  });
+}
+function doorTexture() {
+  return canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = "#7c8388"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#666d72"; for (let j = 0; j < 4; j++) g.fillRect(0, (j * h) / 4, w, 3);
+    g.fillStyle = "#555b60"; g.fillRect(w - 3, 0, 3, h);
+  });
+}
+function concreteTexture() {
+  return canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = "#e2ded6"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 500; i++) { const v = 200 + Math.floor(Math.random() * 40); g.fillStyle = `rgba(${v},${v - 4},${v - 10},0.35)`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+    g.fillStyle = "rgba(120,116,108,0.25)"; g.fillRect(0, h - 2, w, 2);
+  });
+}
+
+function glassMaterial(env) {
+  return new THREE.MeshStandardMaterial({ map: glassTexture(), roughness: 0.12, metalness: 0.45, envMap: env, envMapIntensity: 1.1, emissive: 0xffd9a0, emissiveIntensity: 0 });
+}
+const nightGlass = (mat, night) => { mat.emissiveIntensity = night ? 0.55 : 0; mat.envMapIntensity = night ? 0.3 : 1.1; };
+
+export async function loadTerminal2(group, onReady) {
+  const env = environmentMap();
+  const glass = glassMaterial(env);
+  const mats = {
+    roof: new THREE.MeshStandardMaterial({ map: roofTexture(), roughness: 0.42, metalness: 0.25, envMap: env, envMapIntensity: 0.5 }),
+    soffit: new THREE.MeshStandardMaterial({ color: 0xcfc6b4, roughness: 0.8 }),
+    fascia: new THREE.MeshStandardMaterial({ color: 0xf1f0ec, roughness: 0.35, metalness: 0.3, envMap: env, envMapIntensity: 0.5 }),
+    glass, plinth: new THREE.MeshStandardMaterial({ map: plinthTexture(), roughness: 0.85 }),
+  };
+  const t2 = await loadModel("terminal2", mats, { glass: [6, 7], plinth: [8, 1.2], fascia: [4, 1] });
   group.add(t2);
   if (onReady) onReady(t2);
-  return {
-    group: t2,
-    setNight(night) { mats.glass.emissiveIntensity = night ? 0.55 : 0; mats.glass.envMapIntensity = night ? 0.3 : 1.1; },
+  return { group: t2, setNight(night) { nightGlass(glass, night); } };
+}
+
+export async function loadTerminal1(group) {
+  const env = environmentMap();
+  const glass = glassMaterial(env);
+  const mats = {
+    roof: new THREE.MeshStandardMaterial({ map: seamTexture(), roughness: 0.45, metalness: 0.3, envMap: env, envMapIntensity: 0.5 }),
+    soffit: new THREE.MeshStandardMaterial({ color: 0xc9c3b8, roughness: 0.8 }),
+    fascia: new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.35, metalness: 0.3, envMap: env, envMapIntensity: 0.5 }),
+    glass, plinth: new THREE.MeshStandardMaterial({ map: plinthTexture(), roughness: 0.85 }),
+    plant: new THREE.MeshStandardMaterial({ map: cladTexture(), roughness: 0.7 }),
+    vents: new THREE.MeshStandardMaterial({ color: 0x8e959a, roughness: 0.5, metalness: 0.4 }),
   };
+  const t1 = await loadModel("terminal1", mats, { glass: [6, 7], plinth: [8, 1.4], fascia: [4, 1], plant: [4, 3.2] });
+  group.add(t1);
+  return { group: t1, setNight(night) { nightGlass(glass, night); } };
+}
+
+export async function loadTower(group) {
+  const env = environmentMap();
+  const cab = new THREE.MeshStandardMaterial({ map: glassTexture(), color: 0x9fc0cc, roughness: 0.08, metalness: 0.5, envMap: env, envMapIntensity: 1.2, emissive: 0x9fe0ff, emissiveIntensity: 0 });
+  const mats = {
+    concrete: new THREE.MeshStandardMaterial({ map: concreteTexture(), roughness: 0.8 }),
+    fascia: new THREE.MeshStandardMaterial({ color: 0xf3f2ee, roughness: 0.35, metalness: 0.3, envMap: env, envMapIntensity: 0.5 }),
+    glass: cab,
+    mast: new THREE.MeshStandardMaterial({ color: 0xd04a3c, roughness: 0.5 }),
+  };
+  const t = await loadModel("tower", mats, { concrete: [8, 8], glass: [4, 3.5] });
+  group.add(t);
+  return { group: t, setNight(night) { cab.emissiveIntensity = night ? 0.5 : 0; } };
+}
+
+export async function loadHangars(group) {
+  const env = environmentMap();
+  const mats = {
+    metal: new THREE.MeshStandardMaterial({ map: corrugatedTexture(), roughness: 0.4, metalness: 0.45, envMap: env, envMapIntensity: 0.6 }),
+    clad: new THREE.MeshStandardMaterial({ map: cladTexture(), roughness: 0.7 }),
+    door: new THREE.MeshStandardMaterial({ map: doorTexture(), roughness: 0.6, metalness: 0.3 }),
+  };
+  const h = await loadModel("hangars", mats, { metal: [3, 3], clad: [4, 4], door: [6, 3.5] });
+  group.add(h);
+  return { group: h, setNight() {} };
 }
 
 // ---- City: every block gets a facade of windows. Low and mid-rise blocks get

@@ -1,7 +1,7 @@
 // Builds the miniature Mumbai airport from public/data/bom.json.
 // World axes: x = east (metres), y = up, z = south (so north is -z).
 import * as THREE from "three";
-import { loadTerminal2, buildCity } from "./buildings.js";
+import { loadTerminal2, loadTerminal1, loadTower, loadHangars, buildCity } from "./buildings.js";
 import { mergeGeometries } from "three/addons/BufferGeometryUtils.js";
 import { buildApronRouteNetwork, routeServiceVehicle, isServiceStandClear, hasVehicleClearance } from "./service-routing.js";
 
@@ -402,9 +402,20 @@ export function buildScene(data, renderer) {
   );
   hangars.castShadow = hangars.receiveShadow = true;
   group.add(hangars);
+  // Blender-built models replace the simple shapes once they've loaded
+  const detailed = [], waits = [];
+  let nightNow = false;
+  const swap = (loader, simple) => {
+    const p = loader(group).then((model) => {
+      for (const o of simple) { group.remove(o); o.traverse?.((x) => x.geometry?.dispose()); }
+      detailed.push(model); model.setNight(nightNow);
+    }).catch((e) => console.warn("Model not loaded; keeping the simple one", e));
+    waits.push(p);
+    return p;
+  };
+  swap(loadHangars, [hangars]);
 
   // Terminals (T2 is swapped for the Blender model once it has loaded)
-  let t2Model = null, nightNow = false;
   for (const t of data.terminals) {
     const simple = [];
     const m = new THREE.Mesh(
@@ -422,12 +433,8 @@ export function buildScene(data, renderer) {
     addTerminalWindows(group, t);
     simple.push(...group.children.slice(before));
     const key = /2/.test(t.name) ? "T2" : /1/.test(t.name) ? "T1" : "GA";
-    if (key === "T2") {
-      info.t2Ready = loadTerminal2(group).then((model) => {
-        for (const o of simple) { group.remove(o); o.geometry?.dispose(); }
-        t2Model = model; model.setNight(nightNow);
-      }).catch((e) => console.warn("Terminal 2 model not loaded; keeping the simple one", e));
-    }
+    if (key === "T2") swap(loadTerminal2, simple);
+    if (key === "T1") swap(loadTerminal1, simple);
     info.places[key] = centroid(t.p);
   }
 
@@ -564,6 +571,7 @@ export function buildScene(data, renderer) {
     [shaft, cab, cap].forEach((m) => { m.castShadow = true; tower.add(m); });
     tower.position.copy(c);
     group.add(tower);
+    swap(loadTower, [tower]);
     info.places.tower = c;
   }
 
@@ -631,7 +639,8 @@ export function buildScene(data, renderer) {
   group.add(crowns, trunks);
 
   info.places.center = new THREE.Vector3(0, 0, 0);
-  info.setNight = (night) => { nightLights.visible = !!night; nightNow = !!night; city.setNight(nightNow); if (t2Model) t2Model.setNight(nightNow); };
+  info.setNight = (night) => { nightLights.visible = !!night; nightNow = !!night; city.setNight(nightNow); for (const m of detailed) m.setNight(nightNow); };
+  info.modelsReady = Promise.all(waits);
   const tick = (now, dt, planes = new Map()) => {
     // Assign only compatible vehicles to active tasks and require a safe stand approach.
     const active = [...(planes?.values?.() || [])].filter((plane) =>
