@@ -777,6 +777,7 @@ function renderList() {
   $("#count-arr").textContent = visiblePlanes().filter((p) => classify(p) === "arr").length;
   $("#count-dep").textContent = visiblePlanes().filter((p) => classify(p) === "dep").length;
   $("#count-ground").textContent = visiblePlanes().filter((p) => classify(p) === "ground").length;
+  placeTabInd();
   if (!items.length) {
     const msg = { arr: "Nobody within 10 km of landing right now. The sky is having a quiet moment.", dep: "No departures climbing out right now. We wave them off at 5,000 ft.", ground: "Nothing on the ground is broadcasting right now." }[state.tab];
     ul.innerHTML = `<li class="empty">${state.lastOk ? msg : "Looking for planes…"}</li>`;
@@ -805,12 +806,22 @@ $("#list").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-hex]");
   if (b) { select(b.dataset.hex, true); if (window.innerWidth < 760) $("#panel").classList.remove("open"); }
 });
+// slide the highlight under the chosen tab
+function placeTabInd() {
+  const on = document.querySelector(".tabs button.on"), ind = document.querySelector(".tabs-ind");
+  if (!on || !ind || !on.offsetWidth) return;
+  ind.style.width = `${on.offsetWidth}px`;
+  ind.style.transform = `translateX(${on.offsetLeft}px)`;
+}
 document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
   state.tab = b.dataset.tab;
   state.tabChosen = true;
-  document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".tabs button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b); });
+  placeTabInd();
   renderList();
 }));
+window.addEventListener("resize", placeTabInd);
+requestAnimationFrame(placeTabInd);
 
 // ---------------- how far out we track ----------------
 // Arrivals (and anything just passing by) appear once they're within 10 km of a
@@ -873,7 +884,8 @@ function autoTab() {
   const pick = n("arr") ? "arr" : n("dep") ? "dep" : n("ground") ? "ground" : "arr";
   if (pick !== state.tab) {
     state.tab = pick;
-    document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === pick));
+    document.querySelectorAll(".tabs button").forEach((x) => { x.classList.toggle("on", x.dataset.tab === pick); x.setAttribute("aria-selected", x.dataset.tab === pick); });
+    placeTabInd();
   }
 }
 
@@ -994,7 +1006,7 @@ $("#btn-show").addEventListener("click", () => {
   if (best) select(best.hex, true);
   else toast("No planes nearby yet — try again in a moment.");
 });
-$("#btn-panel").addEventListener("click", () => $("#panel").classList.toggle("open"));
+$("#btn-panel").addEventListener("click", () => { $("#panel").classList.toggle("open"); requestAnimationFrame(placeTabInd); });
 $("#btn-about").addEventListener("click", (e) => { e.preventDefault(); $("#about").showModal(); });
 $("#about-close").addEventListener("click", () => $("#about").close());
 
@@ -1003,8 +1015,12 @@ function toast(msg) {
   const t = $("#toast");
   t.textContent = msg;
   t.hidden = false;
+  requestAnimationFrame(() => t.classList.add("show"));
   clearTimeout(toastT);
-  toastT = setTimeout(() => (t.hidden = true), 3200);
+  toastT = setTimeout(() => {
+    t.classList.remove("show");
+    toastT = setTimeout(() => (t.hidden = true), 260);
+  }, 3600);
 }
 
 // ---------------- resize & loop ----------------
