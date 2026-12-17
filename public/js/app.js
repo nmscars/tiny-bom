@@ -6,7 +6,7 @@ import { Airport, Mover } from "./ground.js";
 import { evaluatePushbackClearance, sortPushbackQueue } from "./departure-control.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
 import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, normalizeAircraftIdentifier, sameAircraftIdentity } from "./flight-identity.js";
-import { loadAircraftModels } from "./aircraft.js";
+import { loadAircraftModels, onAircraftModel } from "./aircraft.js";
 
 const $ = (s) => document.querySelector(s);
 const POLL_MS = 5000;
@@ -85,6 +85,10 @@ const state = {
   lastOk: 0,
 };
 const fleet = new Fleet(scene);
+// A Blender-built model that arrives after a plane was drawn replaces its stand-in shape
+onAircraftModel((type) => {
+  for (const p of fleet.planes.values()) if (String(p.ac?.t || p.fr24?.type || "").trim().toUpperCase() === type) p.applyLivery(p.ac);
+});
 const aircraftRegistry = new AircraftRegistry();
 window.__fleet = fleet; // handy for debugging in the browser console
 window.__camera = camera; window.__controls = controls;
@@ -1088,7 +1092,7 @@ async function boot() {
   camera.position.set(-9000, 11000, 14000);
   controls.target.set(0, 0, 0);
   // Blender-built aircraft models: wait briefly, never block the airport for them
-  const models = Promise.race([loadAircraftModels(), new Promise((r) => setTimeout(r, 5000))]);
+  const models = Promise.race([loadAircraftModels(), new Promise((r) => setTimeout(r, 4000))]);
   const data = await fetch("/data/bom.json").then((r) => r.json());
   await models;
   await new Promise((r) => setTimeout(r, 30)); // let the loading text paint

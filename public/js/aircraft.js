@@ -652,7 +652,7 @@ function airfoilPanelGeometry(rootLE, tipLE, tipTE, rootTE, rootThickness, tipTh
 }
 
 function wingGeometry(s, f, liv) {
-  const parts = [];
+  const parts = [], tipParts = [];
   const semi = s.span / 2;
   const R = f.R;
   const z0 = R * 0.75;
@@ -701,6 +701,7 @@ function wingGeometry(s, f, liv) {
     addWingSeam(0.72, 0.96); // aileron boundary
     const wcol = liv.winglet || liv.fin.c[0];
     const h = s.span * 0.065;
+    const tipStart = parts.length;
     if (s.tip === "sharklet" || s.tip === "blended" || s.tip === "curved" || s.tip === "winglet") {
       const cant = s.tip === "curved" ? 0.55 : s.tip === "winglet" ? 0.2 : 0.3;
       const hh = s.tip === "winglet" ? h * 0.7 : s.tip === "blended" ? h * 1.05 : h;
@@ -724,8 +725,9 @@ function wingGeometry(s, f, liv) {
       const d = new THREE.Vector3(tip.x - ct * 0.8, tip.y - 0.6, side * semi);
       parts.push(colorize(slab(a, new THREE.Vector3(tip.x - 0.1, tip.y + 1.0, side * semi), new THREE.Vector3(tip.x - ct * 0.85, tip.y + 1.0, side * semi), d, 0.12, 0.1), wcol));
     }
+    tipParts.push(...parts.slice(tipStart));
   }
-  return { parts, xLE, y0, cr, ct, semi, b, z0, tanS, dihedral, tip };
+  return { parts, tipParts, xLE, y0, cr, ct, semi, b, z0, tanS, dihedral, tip };
 }
 
 function buildPushbackTug(fuselageLength) {
@@ -1736,30 +1738,56 @@ function buildHeli(liv, spec) {
 // controls, lights, windows, doors and titles are still built here, laid on the
 // Blender body through its exported cross-section table.
 // --------------------------------------------------------------------------
-const MODELS = new Map();
-export async function loadAircraftModels(types = ["A20N", "A21N"]) {
-  await Promise.all(types.map(async (type) => {
-    try {
-      const [meta, buf] = await Promise.all([
-        fetch(`/models/${type}.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
-        fetch(`/models/${type}.bin`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }),
-      ]);
-      const parts = meta.parts.map((p) => {
-        const pos = new Float32Array(buf, p.position, p.count * 3);
-        const nor = new Int8Array(buf, p.normal, p.count * 3);
-        const idx = new Uint16Array(buf, p.index, p.indices);
-        const g = new THREE.BufferGeometry();
-        g.setAttribute("position", new THREE.BufferAttribute(pos.slice(), 3));
-        g.setAttribute("normal", new THREE.BufferAttribute(Float32Array.from(nor, (v) => v / 127), 3));
-        g.setIndex(new THREE.BufferAttribute(idx.slice(), 1));
-        return { role: p.role, geo: g.toNonIndexed() };
-      });
-      MODELS.set(type, { meta, parts });
-    } catch (e) {
-      console.warn(`No Blender model for ${type}; using the built-in shape.`, e);
-    }
-  }));
-  cache.clear();
+const MODELS = new Map();          // type -> decoded model
+const MODEL_LOADS = new Map();     // type -> Promise
+let MODEL_INDEX = null;            // Set of types that have a model
+const modelListeners = new Set();
+export function onAircraftModel(fn) { modelListeners.add(fn); return () => modelListeners.delete(fn); }
+export function hasAircraftModel(type) { return MODELS.has(String(type || "").trim().toUpperCase()); }
+
+function decodeModel(meta, buf) {
+  const parts = meta.parts.map((p) => {
+    const g = new THREE.BufferGeometry();
+    const pos = meta.version >= 2
+      ? Float32Array.from(new Int16Array(buf, p.position, p.count * 3), (v) => v * meta.scale)
+      : new Float32Array(buf, p.position, p.count * 3).slice();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(Float32Array.from(new Int8Array(buf, p.normal, p.count * 3), (v) => v / 127), 3));
+    g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf, p.index, p.indices).slice(), 1));
+    return { role: p.role, geo: g.toNonIndexed() };
+  });
+  return { meta, parts, roles: new Set(parts.map((p) => p.role)) };
+}
+
+// Start loading one type's model (no-op if there is none or it is loading).
+export function requestAircraftModel(type) {
+  type = String(type || "").trim().toUpperCase();
+  if (!MODEL_INDEX || !MODEL_INDEX.has(type) || MODELS.has(type)) return Promise.resolve(MODELS.has(type));
+  if (MODEL_LOADS.has(type)) return MODEL_LOADS.get(type);
+  const job = Promise.all([
+    fetch(`/models/${type}.json`).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+    fetch(`/models/${type}.bin`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }),
+  ]).then(([meta, buf]) => {
+    MODELS.set(type, decodeModel(meta, buf));
+    for (const k of [...cache.keys()]) if (k.startsWith(type + "|")) cache.delete(k);
+    for (const fn of modelListeners) { try { fn(type); } catch (e) { console.warn(e); } }
+    return true;
+  }).catch((e) => { console.warn(`No Blender model for ${type}; using the built-in shape.`, e); MODEL_INDEX.delete(type); return false; });
+  MODEL_LOADS.set(type, job);
+  return job;
+}
+
+// Read the list of Blender-built types, and load the most common ones up front.
+export async function loadAircraftModels(preload = ["A20N", "A21N", "A320", "A321", "B738", "B38M", "AT76"]) {
+  try {
+    const idx = await fetch("/models/index.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    MODEL_INDEX = new Set(idx.types);
+  } catch (e) {
+    console.warn("Aircraft models unavailable; using built-in shapes.", e);
+    MODEL_INDEX = new Set();
+    return;
+  }
+  await Promise.all(preload.map(requestAircraftModel));
 }
 
 // The site's fuselage frame, reading the cross-section from a model's profile table.
@@ -1871,21 +1899,22 @@ function modelSkin(model, liv) {
 }
 
 function template(spec, liv, typeKey) {
-  const key = `${typeKey}|${liveryKey(liv)}`;
+  const model = spec.heli ? null : MODELS.get(typeKey);
+  if (!model && !spec.heli) requestAircraftModel(typeKey);
+  const key = `${typeKey}|${model ? "m" : "p"}|${liveryKey(liv)}`;
   if (cache.has(key)) return cache.get(key);
   let t;
   if (spec.heli) {
     const h = buildHeli(liv, spec);
     t = { heli: true, body: h.geo, rotor: h.rotor, tailRotor: h.tailRotor, L: h.L, span: h.span, top: h.top };
   } else {
-    const model = MODELS.get(typeKey);
     const { geo: fus, frame: f } = model ? modelFuselage(model, liv) : buildFuselage(spec, liv);
     const w = wingGeometry(spec, f, liv);
     const fin = finGeometry(spec, f);
     const stab = stabGeometry(spec, f, fin);
     const eng = engines(spec, f, w, liv);
     const body = mergeGeometries(model
-      ? [fus, ...modelSkin(model, liv), ...stab]
+      ? [fus, ...modelSkin(model, liv), ...(model.roles.has("winglet") ? [] : w.tipParts), ...(model.roles.has("nacelle") ? [] : eng.parts), ...stab]
       : [fus, ...w.parts, ...stab, ...eng.parts]);
     // lift the whole aircraft so the wheels touch y = 0
     const lowest = spec.engPos === "wing" ? Math.min(-f.R, w.y0 - spec.engR * 2.2) : -f.R;

@@ -1,32 +1,30 @@
-# Tiny BOM: Airbus A320neo-family aircraft models, built in Blender.
+# Tiny BOM: aircraft models built in Blender, for every fixed-wing type the site knows.
 #
-# Run headless:
-#   blender -b --factory-startup --python tools/blender/build_a320neo.py -- public/models [--render out_dir]
+# Run headless (after refreshing the size table with node tools/blender/export-specs.mjs):
+#   blender -b --factory-startup --python tools/blender/build_aircraft.py -- public/models [TYPE ...]
 #
-# Builds smooth fuselage (with radome, cockpit, tail cone, APU exhaust and
-# wing-to-body fairing), wings with blended sharklets and flap-track fairings,
-# and LEAP/PW1100G-style nacelles with aerodynamic pylons, for A20N and A21N.
-# Positions follow the planform the site already uses (public/js/aircraft.js),
-# so landing gear, flaps, slats, spoilers, lights, fins and liveries still line up.
+# For each type it builds a smooth fuselage (radome, cockpit, tail cone, APU exhaust,
+# upper deck where there is one, wing-to-body fairing on low-wing jets), aerofoil
+# wings with sharklets / blended winglets, flap-track fairings, and under-wing
+# turbofan nacelles with aerodynamic pylons. Sizes and positions come from the
+# site's own TYPE_SPECS (tools/blender/specs.json), so landing gear, flaps, fins,
+# lights and liveries drawn by the site still line up. Rear-mounted engines,
+# propellers and other wingtip shapes are still drawn by the site.
 #
 # Output per type: <TYPE>.json (part list, fuselage profile table) and <TYPE>.bin
-# (Float32 positions, Int8 normals, Uint16 indices). Coordinates are the site's:
-# metres, x forward (nose +x), y up, z to the side, fuselage axis at y = 0.
+# (Int16 positions x scale, Int8 normals, Uint16 indices), plus index.json listing
+# the types. Coordinates are the site's: metres, x forward, y up, z to the side.
 
 import bpy, bmesh, math, json, os, struct, sys
 from mathutils import Vector
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = argv[0] if argv else "public/models"
-RENDER = argv[argv.index("--render") + 1] if "--render" in argv else None
+ONLY = set(argv[1:])
 os.makedirs(OUT, exist_ok=True)
-
-# Same specification values as TYPE_SPECS in public/js/aircraft.js
-NB = dict(L=37.6, D=3.95, span=35.8, sweep=27, cr=0.17, taper=0.25, engZ=0.34, finH=0.19, nose=1.25)
-TYPES = {
-    "A20N": dict(NB, engR=1.02, engL=4.5),
-    "A21N": dict(NB, L=44.5, engR=1.02, engL=4.5),
-}
+HERE = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(HERE, "specs.json")) as fh:
+    TYPES = json.load(fh)
 
 def smooth(t):
     t = max(0.0, min(1.0, t))
@@ -38,25 +36,35 @@ def smooth(t):
 def frame(s):
     L, R = s["L"], s["D"] / 2
     noseLen = s["D"] * s["nose"]
-    tailLen = L * 0.27
+    tailLen = L * (0.3 if s.get("engPos") == "rear" else 0.27)
     xNose, xTail = L / 2 - noseLen, -L / 2 + tailLen
     tipY = -0.17 * R
+    hump = s.get("hump")
+
+    def H(x):  # top of the fuselage: raised where there is an upper deck (747 hump, A380)
+        if not hump: return R
+        if hump == 1: return R * 1.32
+        e = L / 2 - L * hump
+        if x >= e + L * 0.05: return R * 1.3
+        if x <= e: return R
+        k = (x - e) / (L * 0.05)
+        return R * (1 + 0.3 * k * k * (3 - 2 * k))
 
     def at(x):
         if x > xNose:  # radome and cockpit: full on top, gently rising chin
             u = min(1.0, (x - xNose) / noseLen)
-            top = tipY + (R - tipY) * (max(0.0, 1 - u ** 2.5)) ** 0.56
+            top = tipY + (H(x) - tipY) * (max(0.0, 1 - u ** 2.5)) ** 0.56
             bot = tipY - (R + tipY) * (max(0.0, 1 - u ** 1.9)) ** 0.5
             rz = R * (max(0.0, 1 - u ** 2.15)) ** 0.5
             return dict(cy=(top + bot) / 2, rTop=max(0.004, (top - bot) / 2), rBot=max(0.004, (top - bot) / 2), rz=max(0.004, rz), top=top, bot=bot)
         if x < xTail:  # tail cone: straight top line, belly sweeping up smoothly
             u = min(1.0, (xTail - x) / tailLen)
-            top = R * (1 - 0.22 * u)
+            top = H(x) * (1 - 0.22 * u)
             bot = -R + R * 1.5 * (u ** 1.45)
             rz = R * (1 - 0.87 * (u ** 1.25))
             half = max(0.05, (top - bot) / 2)
             return dict(cy=(top + bot) / 2, rTop=half, rBot=half, rz=max(0.05, rz), top=top, bot=bot)
-        return dict(cy=0.0, rTop=R, rBot=R, rz=R, top=R, bot=-R)
+        return dict(cy=0.0, rTop=H(x), rBot=R, rz=R, top=H(x), bot=-R)
 
     return dict(L=L, R=R, noseLen=noseLen, tailLen=tailLen, xNose=xNose, xTail=xTail, at=at)
 
@@ -68,11 +76,12 @@ def wing_params(s, f):
     cr = s["span"] * s["cr"]
     ct = cr * s["taper"]
     tanS = math.tan(math.radians(s["sweep"]))
-    y0 = -R * 0.5
-    dihedral = 0.085
-    xLE = f["L"] * 0.08
-    return dict(semi=semi, z0=z0, b=b, cr=cr, ct=ct, tanS=tanS, y0=y0, dihedral=dihedral, xLE=xLE, kink=0.58,
-                tip=(xLE - tanS * b, y0 + b * dihedral))
+    high = s.get("wing") == "high"
+    y0 = R * 0.8 if high else -R * 0.5
+    dihedral = -0.01 if high else 0.085
+    xLE = -f["L"] * 0.02 + cr * 0.5 if s.get("engPos") == "rear" else f["L"] * 0.08
+    return dict(semi=semi, z0=z0, b=b, cr=cr, ct=ct, tanS=tanS, y0=y0, dihedral=dihedral, xLE=xLE, kink=s.get("kink", 0.58),
+                tip=(xLE - tanS * b, y0 + b * dihedral), high=high)
 
 def fairing(x, w):
     """Wing-to-body fairing strength along the body (0..1)."""
@@ -85,7 +94,7 @@ def ring_point(f, w, x, a):
     ca, sa = math.cos(a), math.sin(a)
     y = r["cy"] + (r["rTop"] if ca >= 0 else r["rBot"]) * ca
     z = r["rz"] * sa
-    if ca < 0:  # belly fairing: wider and slightly deeper below the floor line
+    if ca < 0 and not w["high"]:  # belly fairing: wider and slightly deeper below the floor line
         k = fairing(x, w) * (-ca) ** 0.9
         y -= f["R"] * 0.07 * k
         z *= 1 + 0.17 * k * (1 - (-ca) ** 6)
@@ -248,27 +257,32 @@ def wing_at(w, frac):
     lead = w["xLE"] - w["tanS"] * w["b"] * frac
     return chord, lead, w["y0"] + w["b"] * frac * w["dihedral"]
 
+TIPS = {  # height (x span*0.065), bend radius (x height), final angle, lean back
+    "sharklet": (1.0, 0.24, 78, 36), "blended": (1.05, 0.45, 72, 38),
+    "curved": (1.0, 0.75, 62, 42), "winglet": (0.7, 0.12, 84, 30),
+}
 def build_sharklet(s, w, side):
-    h = s["span"] * 0.065
+    hk, rk, ang, lean = TIPS[s["tip"]]
+    h = s["span"] * 0.065 * hk
     tipx, tipy = w["tip"]
     ct = w["ct"]
     secs = []
-    r_bend = 0.55
+    r_bend = max(0.15, h * rk)
     n = 10
-    total = r_bend * math.radians(78) + (h - r_bend)
+    total = r_bend * math.radians(ang) + (h - r_bend)
     for i in range(n + 1):
         d = total * i / n
-        if d <= r_bend * math.radians(78):
+        if d <= r_bend * math.radians(ang):
             phi = d / r_bend
             zz = r_bend * math.sin(phi); yy = r_bend * (1 - math.cos(phi))
         else:
-            phi = math.radians(78)
+            phi = math.radians(ang)
             extra = d - r_bend * phi
             zz = r_bend * math.sin(phi) + extra * math.cos(phi)
             yy = r_bend * (1 - math.cos(phi)) + extra * math.sin(phi)
         t = i / n
         chord = ct * (1 - 0.62 * t ** 1.1)
-        lead_x = tipx - 0.02 - yy * math.tan(math.radians(36)) - ct * 0.04 * t
+        lead_x = tipx - 0.02 - yy * math.tan(math.radians(lean)) - ct * 0.04 * t
         le = (lead_x, tipy + yy, side * (w["semi"] + zz))
         td = (0, math.cos(phi), -side * math.sin(phi))  # thickness direction turns inboard
         secs.append((le, (-chord, 0, 0), td, chord, chord * 0.09))
@@ -295,9 +309,9 @@ def build_canoe(w, frac, side):
     faces = grid_faces(len(prof), segs, close_cols=True)
     return verts, faces
 
-def build_engine(s, w, side, parts):
+def build_engine(s, w, side, parts, zfrac):
     R, Ln = s["engR"], s["engL"]
-    z = side * s["engZ"] * s["span"] / 2
+    z = side * zfrac * s["span"] / 2
     b = abs(z) - w["z0"]
     xw = w["xLE"] - w["tanS"] * max(0, b)
     yw = w["y0"] + max(0, b) * w["dihedral"]
@@ -338,46 +352,9 @@ def build_engine(s, w, side, parts):
     return dict(x=x, y=y, z=z)
 
 # ---------------------------------------------------------------------------
-# Glass: cockpit panes laid on the new nose
-# ---------------------------------------------------------------------------
-def build_glass(f, w):
-    L, R = f["L"], f["R"]
-    tipx = L / 2
-    panes = [  # (d0, d1) metres back from the nose tip, (a0, a1) angle from top at d0 and d1
-        dict(d=(1.42, 2.08), a0=(0.07, 0.07), a1=(0.66, 0.6), sill=True),
-        dict(d=(2.12, 2.62), a0=(0.72, 0.64), a1=(1.16, 1.12)),
-        dict(d=(2.7, 3.2), a0=(0.74, 0.7), a1=(1.14, 1.12)),
-    ]
-    verts, faces = [], []
-    for side in (1, -1):
-        for p in panes:
-            nx, na = 6, 5
-            base = len(verts)
-            for i in range(nx + 1):
-                t = i / nx
-                d = p["d"][0] + (p["d"][1] - p["d"][0]) * t
-                a0 = p["a0"][0] + (p["a0"][1] - p["a0"][0]) * t
-                a1 = p["a1"][0] + (p["a1"][1] - p["a1"][0]) * t
-                for j in range(na + 1):
-                    a = a0 + (a1 - a0) * j / na
-                    x = tipx - d
-                    px, py, pz = ring_point(f, w, x, a)
-                    r = f["at"](x)
-                    # push out along the local cross-section normal
-                    ny, nz = (py - r["cy"]) / max(1e-3, r["rTop"]), pz / max(1e-3, r["rz"])
-                    ln = math.hypot(ny, nz) or 1
-                    off = 0.018
-                    verts.append((px + 0.004, py + ny / ln * off, side * (abs(pz) + abs(nz) / ln * off)))
-            for i in range(nx):
-                for j in range(na):
-                    a = base + i * (na + 1) + j
-                    q = (a, a + 1, a + na + 2, a + na + 1)
-                    faces.append(q if side > 0 else q[::-1])
-    return verts, faces
-
-# ---------------------------------------------------------------------------
 # Export
 # ---------------------------------------------------------------------------
+SCALE = 0.0025  # metres per Int16 step: +-81.9 m, 2.5 mm resolution
 def export(type_code, objs, profile, meta):
     dg = bpy.context.evaluated_depsgraph_get()
     blob = bytearray()
@@ -404,14 +381,14 @@ def export(type_code, objs, profile, meta):
         assert len(P) < 65536, (role, len(P))
         def align(n):
             while len(blob) % n: blob.append(0)
-        align(4); po = len(blob); blob += struct.pack("<%df" % (len(P) * 3), *[c for p in P for c in p])
+        align(2); po = len(blob); blob += struct.pack("<%dh" % (len(P) * 3), *[max(-32767, min(32767, round(c / SCALE))) for p in P for c in p])
         no = len(blob); blob += struct.pack("<%db" % (len(N) * 3), *[c for n in N for c in n])
         align(2); io = len(blob); blob += struct.pack("<%dH" % len(I), *I)
         parts.append(dict(role=role, count=len(P), indices=len(I), position=po, normal=no, index=io))
     with open(os.path.join(OUT, f"{type_code}.bin"), "wb") as fh:
         fh.write(blob)
     with open(os.path.join(OUT, f"{type_code}.json"), "w") as fh:
-        json.dump(dict(type=type_code, version=1, source="tools/blender/build_a320neo.py", parts=parts, profile=profile, **meta), fh, separators=(",", ":"))
+        json.dump(dict(type=type_code, version=2, scale=SCALE, source="tools/blender/build_aircraft.py", parts=parts, profile=profile, **meta), fh, separators=(",", ":"))
     tris = sum(p["indices"] for p in parts) // 3
     print(f"EXPORT {type_code}: {len(parts)} parts, {tris} triangles, {len(blob)//1024} KB")
 
@@ -451,15 +428,22 @@ def build(type_code, s):
     add("body", *build_fuselage(s, f, w), angle=60)
     (av, af), (dv, df) = build_apu(f)
     add("exhaust", av, af); add("exhaust", dv, df)
+    jet_wing = s.get("engPos") == "wing"
     for side in (1, -1):
         add("wing", *build_wing_side(s, f, w, side), angle=40)
-        add("winglet", *build_sharklet(s, w, side), angle=40)
-        for frac in (0.2, 0.45, 0.66):
-            add("canoe", *build_canoe(w, frac, side))
-        eparts = []
-        build_engine(s, w, side, eparts)
-        for role, v, fa in eparts:
-            add(role, v, fa, angle=35 if role != "pylon" else 30)
+        if s.get("tip") in TIPS:
+            add("winglet", *build_sharklet(s, w, side), angle=40)
+        if jet_wing and s["sweep"] >= 20 and not w["high"]:
+            for frac in (0.2, 0.45, 0.66):
+                add("canoe", *build_canoe(w, frac, side))
+        if jet_wing:
+            for zfrac in ([s["engZ"], s["engZ2"]] if s.get("eng") == 4 else [s["engZ"]]):
+                eparts = []
+                e = build_engine(s, w, side, eparts, zfrac)
+                for role, v, fa in eparts:
+                    if s.get("flatEngine") and role != "pylon":  # 737: flattened bottom of the nacelle
+                        v = [(p[0], e["y"] + (p[1] - e["y"]) * (0.8 if p[1] < e["y"] else 1), p[2]) for p in v]
+                    add(role, v, fa, angle=35 if role != "pylon" else 30)
     # Body profile for the site's frame: windows, doors, titles, cockpit glass,
     # fin and stabiliser all read the fuselage cross-section from this table.
     xs = sorted(set([round(-f["L"] / 2 + f["L"] * i / 240, 4) for i in range(241)]))
@@ -467,48 +451,13 @@ def build(type_code, s):
     export(type_code, objs, profile, dict(L=f["L"], R=f["R"], noseLen=f["noseLen"], tailLen=f["tailLen"], xNose=f["xNose"], xTail=f["xTail"]))
     return objs
 
-def render_preview(type_code, path):
-    scn = bpy.context.scene
-    colours = dict(body=(0.97, 0.97, 0.96), wing=(0.84, 0.85, 0.87), winglet=(0.1, 0.16, 0.48), canoe=(0.79, 0.81, 0.83),
-                   nacelle=(0.95, 0.95, 0.95), lip=(0.77, 0.8, 0.82), intake=(0.12, 0.13, 0.15), core=(0.6, 0.63, 0.66),
-                   exhaust=(0.13, 0.14, 0.16), plug=(0.38, 0.41, 0.45), spinner=(0.55, 0.58, 0.6), pylon=(0.9, 0.91, 0.92), glass=(0.05, 0.07, 0.1))
-    mats = {}
-    for ob in [o for o in bpy.data.objects if o.type == "MESH"]:
-        role = ob.name.split("_")[1]
-        if role not in mats:
-            m = bpy.data.materials.new(role); m.use_nodes = True
-            bsdf = m.node_tree.nodes.get("Principled BSDF")
-            bsdf.inputs["Base Color"].default_value = colours.get(role, (0.8, 0.8, 0.8)) + (1,)
-            bsdf.inputs["Roughness"].default_value = 0.15 if role == "glass" else 0.45
-            mats[role] = m
-        ob.data.materials.append(mats[role])
-    bpy.ops.object.light_add(type="SUN", rotation=(math.radians(50), math.radians(10), math.radians(-35)))
-    bpy.context.object.data.energy = 3.2
-    world = bpy.data.worlds.new("w"); scn.world = world; world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs[0].default_value = (0.9, 0.89, 0.86, 1)
-    world.node_tree.nodes["Background"].inputs[1].default_value = 0.9
-    scn.render.engine = "CYCLES"; scn.cycles.samples = 24; scn.cycles.device = "CPU"
-    scn.render.resolution_x, scn.render.resolution_y = 1400, 820
-    L = TYPES[type_code]["L"]
-    views = (("side", (0, -60, 0), (math.radians(90), 0, 0), L * 1.08),
-             ("top", (0, 0, 60), (0, 0, 0), L * 1.08),
-             ("front", (60, 0, 0), (math.radians(90), 0, math.radians(90)), 38),
-             ("three-quarter", (L * 0.75, -L * 0.75, L * 0.35), None, 0))
-    for name, loc, rot, scale in views:
-        cam = bpy.data.cameras.new(name)
-        co = bpy.data.objects.new(name, cam); scn.collection.objects.link(co)
-        co.location = loc
-        if rot:
-            cam.type = "ORTHO"; cam.ortho_scale = scale; co.rotation_euler = rot
-        else:
-            cam.lens = 45
-            co.rotation_euler = (Vector((0, 0, -0.5)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
-        scn.camera = co
-        scn.render.filepath = os.path.join(path, f"{type_code}-{name}.png")
-        bpy.ops.render.render(write_still=True)
-
+built = []
 for code, spec in TYPES.items():
+    if spec.get("heli") or (ONLY and code not in ONLY):
+        continue
     build(code, spec)
-    if RENDER and code == "A20N":
-        os.makedirs(RENDER, exist_ok=True)
-        render_preview(code, RENDER)
+    built.append(code)
+if not ONLY:
+    with open(os.path.join(OUT, "index.json"), "w") as fh:
+        json.dump(dict(version=2, types=sorted(built)), fh)
+    print(f"INDEX {len(built)} types")

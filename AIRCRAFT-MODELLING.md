@@ -163,16 +163,21 @@ For a board-confirmed arrival that is still well outside the threshold, close to
 
 AeroDataBox describes runway/time enrichment as dependent on local ADS-B coverage and not guaranteed for every movement. Its runway data is generally retrospective, not a guaranteed pre-departure clearance. When a flight-specific runway is absent, Tiny BOM labels its choice as an estimate rather than presenting it as an assigned runway. The holding circuit is a visual simulation, not an ATC clearance, published procedure or navigation instruction.
 
-## Blender-built models (pilot: A320neo family)
+## Blender-built models (all fixed-wing types)
 
-- `tools/blender/build_a320neo.py` builds the A20N and A21N in Blender and writes
-  `public/models/<TYPE>.json` + `.bin`. Rebuild with:
-  `blender -b --factory-startup --python tools/blender/build_a320neo.py -- public/models`
-- The site loads these at start-up (`loadAircraftModels` in `public/js/aircraft.js`).
-  The fuselage, wings, sharklets, flap-track fairings, nacelles and pylons come from
-  Blender; fin, stabiliser, gear, flight controls, lights, windows, doors and titles
-  are still drawn in code on top, following the model's exported cross-section table.
-- Liveries are unchanged: the Blender body is cut along each livery's belly line and
-  cheatlines, then painted, so stripes stay crisp.
-- If a model file fails to load, that type falls back to the built-in shape.
-- Gallery comparison: `/gallery?list=A20N:IGO1,A21N:AIC1` (add `&models=0` for the old shapes).
+- `tools/blender/build_aircraft.py` builds a model for every fixed-wing type in the
+  site's size table and writes `public/models/<TYPE>.json` + `.bin` and `index.json`.
+  Rebuild after changing sizes in `public/js/aircraft.js`:
+  1. `node tools/blender/export-specs.mjs` (refreshes `tools/blender/specs.json`)
+  2. `blender -b --factory-startup --python tools/blender/build_aircraft.py -- public/models`
+     (add type codes at the end to rebuild only those).
+- Blender builds the fuselage (incl. 747/A380 upper decks), wings, sharklets / blended /
+  curved winglets, flap-track fairings and under-wing turbofans with pylons. Rear
+  engines, propellers, raked / scimitar / fence wingtips, fin, stabiliser, gear,
+  flight controls, lights, windows, doors and titles are still drawn in code.
+- The site reads `index.json` at start-up, preloads the commonest types, and fetches
+  any other type's model the first time it appears; planes swap to it when it arrives.
+  If a model fails to load, that type keeps the built-in shape.
+- Liveries are unchanged: the Blender body is cut along each livery's paint edges
+  before colouring, so stripes stay crisp.
+- Gallery comparison: `/gallery?list=B77W:UAE1,AT76:IGO1` (add `&models=0` for the old shapes).

@@ -7,7 +7,7 @@ import { rankGateCandidates } from "./gate-allocation.js";
 // between the (roughly 5-second) position updates.
 import * as THREE from "three";
 import { airlineFor } from "./info.js";
-import { buildAircraft, specFor } from "./aircraft.js";
+import { buildAircraft, specFor, hasAircraftModel } from "./aircraft.js";
 
 const DEG = Math.PI / 180;
 // nose attitude from vertical speed and ground speed (m/s): jets fly slightly nose-up
@@ -85,7 +85,7 @@ class Plane {
     // Flightradar24 can tell us the paint scheme (e.g. a wet-leased jet) and a missing type
     if (this.fr24) ac = { ...ac, t: ac.t || this.fr24.type || undefined };
     const al = (this.fr24?.painted_as && airlineFor(this.fr24.painted_as + "0")) || airlineFor(ac.flight);
-    const key = `${String(ac.t || "").trim().toUpperCase()}|${ac.category || ""}|${al ? al.code : ""}|${String(ac.r || "").trim().toUpperCase()}|${ac.liveryVariant || ""}`;
+    const key = `${String(ac.t || "").trim().toUpperCase()}|${hasAircraftModel(ac.t) ? "m" : "p"}|${ac.category || ""}|${al ? al.code : ""}|${String(ac.r || "").trim().toUpperCase()}|${ac.liveryVariant || ""}`;
     if (key === this.modelKey) return;
     this.modelKey = key;
     this.color = al ? al.color : "#7d8894";
