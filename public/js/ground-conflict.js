@@ -7,8 +7,16 @@ function dimensions(aircraft) {
   };
 }
 
+function headingDegrees(aircraft) {
+  const raw = aircraft?.mover && typeof aircraft.mover.track === "function"
+    ? aircraft.mover.track()
+    : aircraft?.trackDeg;
+  const value = Number(raw);
+  return Number.isFinite(value) ? value : 0;
+}
+
 function headingAxes(aircraft) {
-  const heading = ((Number(aircraft?.mover?.track?.()) || Number(aircraft?.trackDeg) || 0) * Math.PI) / 180;
+  const heading = (headingDegrees(aircraft) * Math.PI) / 180;
   const forward = { x: Math.sin(heading), z: -Math.cos(heading) };
   return [forward, { x: -forward.z, z: forward.x }];
 }
@@ -38,7 +46,7 @@ function predicted(aircraft, seconds) {
   const speed = aircraft?.mover && !aircraft.mover.done
     ? Math.max(0, Number(aircraft.mover.speed) || 0)
     : Math.max(0, Number(aircraft?.ac?.gs) || 0) * 0.514444;
-  const heading = ((Number(aircraft?.mover?.track?.()) || Number(aircraft?.trackDeg) || 0) * Math.PI) / 180;
+  const heading = (headingDegrees(aircraft) * Math.PI) / 180;
   return {
     ...aircraft,
     pos: {
