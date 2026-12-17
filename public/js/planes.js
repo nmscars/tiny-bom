@@ -513,8 +513,15 @@ export class Fleet {
     const runwayTraffic = [...this.planes.values()].filter((q) => liveBusy(q) || (q.mover && q.pos.y < 360 &&
       (q.mover.phase === "lineup" || q.mover.phase === "takeoff" || q.mover.phase === "rollout" ||
        (q.mover.phase === "climb" && q.pos.y < 150) || (q.mover.phase === "approach" && q.pos.y < 350))));
-    if (runwayTraffic.length) {
-      if (!this.runwayWasBusy) this.runwayLeaderWake = classifyWakeCategory(runwayTraffic[0].ac || {});
+    // Only record wake clearance when an aircraft actually occupies and then vacates
+    // the runway. A short-final arrival may block departures, but is not a runway movement.
+    const runwayOccupants = [...this.planes.values()].filter((q) =>
+      (q.mover && q.pos.y < 360 &&
+        (q.mover.phase === "lineup" || q.mover.phase === "takeoff" || q.mover.phase === "rollout" ||
+         (q.mover.phase === "climb" && q.pos.y < 150))) ||
+      (!q.mover && q.onGround && q.shown !== false && Math.hypot(q.pos.x, q.pos.z) < 9000 && (q.ac?.gs ?? 0) > 40));
+    if (runwayOccupants.length) {
+      if (!this.runwayWasBusy) this.runwayLeaderWake = classifyWakeCategory(runwayOccupants[0].ac || {});
       this.runwayWasBusy = true;
     } else if (this.runwayWasBusy) {
       this.lastRunwayMovement = { wakeCategory: this.runwayLeaderWake || "medium", clearedAt: Date.now() };
