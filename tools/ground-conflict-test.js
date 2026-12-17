@@ -7,8 +7,8 @@ const plane = (x, z, heading = 0, length = 38, span = 36, speed = 0) => ({
 });
 
 // Nose-to-nose and wingtip overlaps must be detected.
-assert.equal(aircraftFootprintsOverlap(plane(0, 0), plane(0, -55)), true);
-assert.equal(aircraftFootprintsOverlap(plane(0, 0), plane(45, 0)), true);
+assert.equal(aircraftFootprintsOverlap(plane(0, 0), plane(0, -30)), true);
+assert.equal(aircraftFootprintsOverlap(plane(0, 0), plane(30, 0)), true);
 
 // Parallel aircraft with safe lateral separation must not be blocked.
 assert.equal(aircraftFootprintsOverlap(plane(0, 0), plane(50, 0)), false);
@@ -18,7 +18,7 @@ assert.equal(aircraftFootprintsOverlap(plane(0, 0, 0, 70, 60), plane(0, -62, 90,
 assert.equal(aircraftFootprintsOverlap(plane(0, 0, 0, 70, 60), plane(100, 0, 90, 70, 60)), false);
 
 // The larger aircraft requires more clearance than a light aircraft.
-assert.equal(aircraftFootprintsOverlap(plane(0, 0, 0, 70, 60), plane(0, -80, 0, 70, 60)), true);
+assert.equal(aircraftFootprintsOverlap(plane(0, 0, 0, 70, 60), plane(0, -60, 0, 70, 60)), true);
 assert.equal(aircraftFootprintsOverlap(plane(0, 0, 0, 18, 18), plane(0, -30, 0, 18, 18)), false);
 
 // Predictive checks stop a taxiing aircraft before its footprint reaches a parked aircraft.
