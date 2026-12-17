@@ -225,6 +225,8 @@ assert.ok(serviceRoutingSource.includes("export function routeServiceVehicle"), 
 assert.ok(serviceRoutingSource.includes("export function isServiceStandClear"), "Aircraft stand clearance check is missing");
 assert.ok(departureControlSource.includes("export function evaluatePushbackClearance"), "Pushback dispatch clearance is missing");
 assert.ok(departureControlSource.includes("export function pushbackCorridor"), "Pushback corridor geometry is missing");
+assert.ok(departureControlSource.includes("export function sortPushbackQueue"), "FIFO pushback queue ordering is missing");
+assert.ok(appSource.includes("sortPushbackQueue([...leave.entries()]"), "Scheduled departures must be dispatched in FIFO order");
 assert.ok(appSource.includes("evaluatePushbackClearance("), "Scheduled departures must request pushback clearance");
 assert.ok(appSource.includes("p.turnaround?.ready === true"), "Scheduled departures must wait for turnaround readiness");
 assert.ok(appSource.includes("lastPushbackStartedAt"), "Pushback queue spacing must be enforced");
