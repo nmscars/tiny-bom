@@ -1888,39 +1888,54 @@ function slicePlanes(geo, planes) {
 // whatever the model's mesh looks like.
 const bodyPaintCache = new Map();
 function modelFuselage(model, liv) {
+  // The livery is painted into an image (length x height, seen from the side) and
+  // wrapped onto the body, so paint edges stay smooth whatever the model's facets.
   const f = profileFrame(model.meta);
-  const key = `${model.meta.type}|${liveryKey(liv)}`;
-  if (bodyPaintCache.has(key)) return { geo: bodyPaintCache.get(key).clone(), frame: f };
-  const planes = new Map();
-  const flat = (yr) => planes.set(`y${yr}`, [0, 1, yr * f.R]);
-  const cut = (t) => planes.set(`x${t}`, [1, 0, t * f.L - f.L / 2]);
-  if (liv.bellyLine != null) {
-    flat(liv.bellyLine);
-    if (liv.sweep) {
-      // the belly line climbs (or dips) linearly towards the tail before t = sweep[0]:
-      // yr = bellyLine + sweep[1] * (1 - t / sweep[0]), with t = (x + L/2) / L
-      const [s0, s1] = liv.sweep, k = s1 / (s0 * f.L);
-      planes.set("sweep", [k * f.R, 1, f.R * (liv.bellyLine + s1 - k * f.L / 2)]);
-      cut(s0);
+  const key = `${model.meta.type}`;
+  let geo = bodyPaintCache.get(key);
+  let y0 = -1.7, y1 = 1.2;
+  for (const r of model.meta.profile) y1 = Math.max(y1, (r[1] + r[2]) / f.R + 0.1), y0 = Math.min(y0, (r[1] - r[3]) / f.R - 0.1);
+  if (!geo) {
+    const geos = modelParts(model, "body");
+    geo = geos.length > 1 ? mergeGeometries(geos) : geos[0];
+    const p = geo.attributes.position.array, n = p.length / 3, uv = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      uv[i * 2] = (p[i * 3] + f.L / 2) / f.L;
+      uv[i * 2 + 1] = (p[i * 3 + 1] / f.R - y0) / (y1 - y0);
     }
+    geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    bodyPaintCache.set(key, geo);
   }
-  for (const ch of liv.cheat || []) { flat(ch.y0); flat(ch.y1); cut(ch.t0 ?? 0.08); cut(ch.t1 ?? 0.96); }
-  const geos = modelParts(model, "body").map((g) => slicePlanes(g, [...planes.values()]));
+  return { geo, frame: f, paint: { y0, y1 } };
+}
+
+const paintRgb = new Map();
+function liveryImage(liv, f, y0, y1) {
+  const W2 = 1024, H2 = 256;
+  const cv = document.createElement("canvas");
+  cv.width = W2; cv.height = H2;
+  const ctx = cv.getContext("2d");
+  const img = ctx.createImageData(W2, H2);
   const c = new THREE.Color();
-  for (const g of geos) {
-    const p = g.attributes.position.array, n = p.length / 3, col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i += 3) {
-      const x = (p[i * 3] + p[i * 3 + 3] + p[i * 3 + 6]) / 3, y = (p[i * 3 + 1] + p[i * 3 + 4] + p[i * 3 + 7]) / 3;
-      const r = f.at(x);
-      const ca = Math.max(-1, Math.min(1, (y - r.cy) / Math.max(0.01, y >= r.cy ? r.rTop : r.rBot)));
-      c.set(paintFuselage(liv, (x + f.L / 2) / f.L, y / f.R, ca, f, x));
-      for (let k = 0; k < 3; k++) { col[(i + k) * 3] = c.r; col[(i + k) * 3 + 1] = c.g; col[(i + k) * 3 + 2] = c.b; }
+  const rgb = (hex) => {
+    let v = paintRgb.get(hex);
+    if (!v) { c.set(hex); c.convertLinearToSRGB(); v = [Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255)]; paintRgb.set(hex, v); }
+    return v;
+  };
+  for (let j = 0; j < H2; j++) {
+    const yr = y1 - ((j + 0.5) / H2) * (y1 - y0);   // image row 0 = top of the plane
+    for (let i = 0; i < W2; i++) {
+      const t = (i + 0.5) / W2;
+      const v = rgb(paintFuselage(liv, t, yr, 0, f, t * f.L - f.L / 2));
+      const o = (j * W2 + i) * 4;
+      img.data[o] = v[0]; img.data[o + 1] = v[1]; img.data[o + 2] = v[2]; img.data[o + 3] = 255;
     }
-    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   }
-  const geo = geos.length > 1 ? mergeGeometries(geos) : geos[0];
-  bodyPaintCache.set(key, geo);
-  return { geo: geo.clone(), frame: f };
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
 }
 
 // Everything else from the model, in the colours the built-in parts use.
@@ -1947,13 +1962,13 @@ function template(spec, liv, typeKey) {
     const h = buildHeli(liv, spec);
     t = { heli: true, body: h.geo, rotor: h.rotor, tailRotor: h.tailRotor, L: h.L, span: h.span, top: h.top };
   } else {
-    const { geo: fus, frame: f } = model ? modelFuselage(model, liv) : buildFuselage(spec, liv);
+    const { geo: fus, frame: f, paint } = model ? modelFuselage(model, liv) : buildFuselage(spec, liv);
     const w = wingGeometry(spec, f, liv);
     const fin = finGeometry(spec, f);
     const stab = stabGeometry(spec, f, fin);
     const eng = engines(spec, f, w, liv);
     const body = mergeGeometries(model
-      ? [fus, ...modelSkin(model, liv), ...(model.roles.has("winglet") ? [] : w.tipParts), ...(model.roles.has("nacelle") ? [] : eng.parts), ...stab]
+      ? [...modelSkin(model, liv), ...(model.roles.has("winglet") ? [] : w.tipParts), ...(model.roles.has("nacelle") ? [] : eng.parts), ...stab]
       : [fus, ...w.parts, ...stab, ...eng.parts]);
     // lift the whole aircraft so the wheels touch y = 0
     const lowest = f.engines && spec.engPos === "wing" ? Math.min(-f.R, ...f.engines.map((e) => e.y - e.R))
@@ -1961,6 +1976,8 @@ function template(spec, liv, typeKey) {
     const lift = -lowest + Math.max(0.4, f.R * 0.35);
     body.translate(0, lift, 0);
     fin.geo.translate(0, lift, 0);
+    const paintBody = paint ? fus.clone().translate(0, lift, 0) : null;
+    const paintTex = paint ? liveryImage(liv, f, paint.y0, paint.y1) : null;
     const gear = mergeGeometries(gearGeometry(spec, f, w, lift - f.R));
     const flightControls = f.wing ? { flaps: [], slats: [], spoilers: [] } : buildFlightControls(spec, w, lift);
     // titles & windows along the body
@@ -2007,7 +2024,7 @@ function template(spec, liv, typeKey) {
     }
     const cockpit = cockpitGeometry(spec, f);
     cockpit.translate(0, lift, 0);
-    t = { body, fin: fin.geo, gear, flightControls, fanRotors: eng.fanRotors, reverserPoints: eng.reverserPoints, strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), wingTipLights: [{ x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: -w.semi - 0.08 }, { x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: w.semi + 0.08 }], beaconPoints: [{ x: -f.L * 0.12, y: lift + f.R * 0.94, z: 0 }, { x: -f.L * 0.12, y: lift - f.R * 0.94, z: 0 }], landingLightPoints: [{ x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: -(w.z0 + f.R * 0.6) }, { x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: (w.z0 + f.R * 0.6) }], L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
+    t = { body, paintBody, paintTex, fin: fin.geo, gear, flightControls, fanRotors: eng.fanRotors, reverserPoints: eng.reverserPoints, strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), wingTipLights: [{ x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: -w.semi - 0.08 }, { x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: w.semi + 0.08 }], beaconPoints: [{ x: -f.L * 0.12, y: lift + f.R * 0.94, z: 0 }, { x: -f.L * 0.12, y: lift - f.R * 0.94, z: 0 }], landingLightPoints: [{ x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: -(w.z0 + f.R * 0.6) }, { x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: (w.z0 + f.R * 0.6) }], L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
   }
   cache.set(key, t);
   return t;
@@ -2038,6 +2055,7 @@ export function buildAircraft(ac, airline) {
     return { group, rotor, tailRotor: tr, gear: null, props: [], L: t.L, span: t.span, top: t.top, heli: true };
   }
   group.add(new THREE.Mesh(t.body, bodyMat));
+  if (t.paintBody) group.add(new THREE.Mesh(t.paintBody, material("paint" + typeKey + lk, () => new THREE.MeshStandardMaterial({ map: t.paintTex, roughness: 0.72, metalness: 0.035 }))));
   const finFront = material("finFront" + lk, () => new THREE.MeshStandardMaterial({ map: drawFin(liv, false), roughness: 0.68, metalness: 0.025 }));
   const finBack = material("finBack" + lk, () => new THREE.MeshStandardMaterial({ map: drawFin(liv, true), roughness: 0.68, metalness: 0.025 }));
   const finEdge = material("finEdge" + lk, () => new THREE.MeshStandardMaterial({ color: liv.fin.c[0], roughness: 0.72, metalness: 0.02 }));

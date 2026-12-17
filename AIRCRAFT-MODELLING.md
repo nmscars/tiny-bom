@@ -180,8 +180,10 @@ AeroDataBox describes runway/time enrichment as dependent on local ADS-B coverag
 - The site reads `index.json` at start-up, preloads the commonest types, and fetches
   any other type's model the first time it appears; planes swap to it when it arrives.
   If a model fails to load, that type keeps the built-in shape.
-- Liveries are unchanged: the Blender body is cut along each livery's paint edges
-  before colouring, so stripes stay crisp.
+- Liveries: for every model-based type the fuselage paint is drawn into a
+  1024x256 image (length x height, as seen from the side) and wrapped onto the body,
+  so stripes and belly lines stay smooth whatever the model's facets. Planes using
+  the built-in fallback shape still colour their vertices.
 - Gallery comparison: `/gallery?list=B77W:UAE1,AT76:IGO1` (add `&models=0` for the old shapes).
 
 ## Bluebell shapes (most airliners)
