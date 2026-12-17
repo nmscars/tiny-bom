@@ -502,13 +502,24 @@ function boardRoute(p) {
   return { board: true, flightRecord: f, runway: f.runway || null, label: f.label, airline: { name: f.airline }, origin: f.dir === "arr" ? other : MUMBAI, destination: f.dir === "arr" ? MUMBAI : other };
 }
 
+// Type and registration learned from Flightradar24 for airframes whose transponder
+// doesn't broadcast them (new deliveries often aren't in the public databases yet).
+state.identityByHex = new Map();
+function fillIdentity(ac) {
+  if (!ac || (ac.t && ac.r)) return ac;
+  const k = state.identityByHex.get(String(ac.hex || "").toLowerCase());
+  if (!k) return ac;
+  return { ...ac, t: ac.t || k.t || undefined, r: ac.r || k.r || undefined, category: ac.t || !k.t ? ac.category : undefined };
+}
 // Flightradar24 answers for planes the board doesn't cover (via /api/fr24)
 state.fr24 = window.__fr24 = new Map(); // call-sign -> answer (or null while waiting / not found)
 let fr24Busy = false;
 const fr24Queue = [];
 function wantFr24(p) {
   const cs = p.ac?.flight;
-  if (!cs || state.fr24.has(cs) || boardRoute(p)) return;
+  // the board covers the route, but ask anyway when the transponder doesn't say
+  // what the aircraft is (the board's type can be stale after an aircraft swap)
+  if (!cs || state.fr24.has(cs) || (boardRoute(p) && p.ac?.t)) return;
   // only planes that matter here: on the ground, or low and close
   const km = kmFromBom(p), alt = altFt(p.ac || {});
   if (!(p.onGround || p.mover || (km < 30 && alt < 15000))) return;
@@ -525,7 +536,14 @@ function pumpFr24() {
     .then((d) => {
       if (!d.found) return;
       state.fr24.set(cs, d);
-      for (const p of fleet.planes.values()) if (p.ac?.flight === cs) { p.fr24 = d; p.applyLivery(p.ac); }
+      if (d.hex && (d.type || d.reg)) state.identityByHex.set(d.hex, { t: d.type || null, r: d.reg || null });
+      for (const p of fleet.planes.values()) if (p.ac?.flight === cs) {
+        p.fr24 = d;
+        const filled = fillIdentity(p.ac);
+        if (filled !== p.ac) { p.ac = filled; }
+        p.applyLivery(p.ac);
+        if (state.selected === p.hex) renderCard();
+      }
       scheduleList();
     })
     .catch(() => {})
@@ -575,7 +593,7 @@ function routeFor(p) {
   const ac = p.ac || {};
   if (p.scheduled && p.nextUnknown) return null; // leaving again, next flight not on the board
   const fromBoard = boardRoute(p);
-  if (fromBoard) return fromBoard;
+  if (fromBoard) { if (!ac.t) wantFr24(p); return fromBoard; }
   const fromFr24 = fr24Route(p);
   if (fromFr24) return fromFr24;
   wantFr24(p);
@@ -907,6 +925,7 @@ async function poll() {
     state.lastData = d;
     state.lastOk = Date.now();
     const receivedAt = Date.now();
+    if (d.ac) d.ac = d.ac.map(fillIdentity);
     for (const ac of d.ac || []) aircraftRegistry.observe(ac, receivedAt);
     fleet.update(d.ac, receivedAt, (ac) => state.gone.has(goneKey(ac)));
     pruneDepartures();
