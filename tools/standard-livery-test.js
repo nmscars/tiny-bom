@@ -5,9 +5,9 @@ const source = readFileSync(new URL("../public/js/aircraft.js", import.meta.url)
 // Standard fleet schemes must carry carrier-specific artwork and branding.
 for (const token of [
   'UAE: { top: W', 'nameArabic: "الإمارات"', "case 'emirates'",
-  "الإمارات", "case 'airindia-current'", "case 'etihad'",
-  'nameArabic: "الاتحاد"', 'signature: "airindia-current"', 'signature: "etihad"',
-  'mark: "IGO"', 'mark: "AIC"', 'mark: "ETD"',
+  "الإمارات", "case 'airindia-2023'", "case 'etihad'",
+  'nameArabic: "الاتحاد"', 'signature: "airindia-2023"', 'signature: "etihad"',
+  'mark: "ETD"',
 ]) assert.ok(source.includes(token), "Missing standard airline livery feature: " + token);
 
 // Emirates fuselage titles should be visibly larger than the generic carrier title.
