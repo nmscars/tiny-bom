@@ -321,6 +321,23 @@ const BOARD_TYPES = [
   [/Embraer 19|E19/i, "E190"], [/ATR 72|ATR72/i, "AT76"], [/Q400|Dash 8/i, "DH8D"],
 ];
 const boardType = (model) => (BOARD_TYPES.find(([re]) => re.test(model || "")) || [])[1];
+// A plane placed from the airport board is only a stand-in. As soon as the real
+// aircraft is heard (same tail, transponder or flight number), the stand-in goes,
+// so the same flight never shows twice.
+function dropScheduledTwins() {
+  const live = [...fleet.planes.values()].filter((p) => !p.scheduled);
+  if (!live.length) return;
+  for (const [hex, p] of [...fleet.planes]) {
+    if (!p.scheduled) continue;
+    const recs = [p.board, p.arrival].filter(Boolean);
+    const twin = live.some((q) => recs.some((f) => flightRecordMatchesAircraft(f, q.ac, q.hex)) ||
+      (p.ac?.r && q.ac?.r && String(p.ac.r).replace(/[^A-Z0-9]/gi, "").toUpperCase() === String(q.ac.r).replace(/[^A-Z0-9]/gi, "").toUpperCase()));
+    if (!twin) continue;
+    fleet.airport?.release(hex); fleet.remove(hex);
+    if (state.selected === hex) closeCard();
+  }
+}
+
 function syncScheduled() {
   const ap = fleet.airport;
   if (!ap) return;
@@ -928,6 +945,7 @@ async function poll() {
     if (d.ac) d.ac = d.ac.map(fillIdentity);
     for (const ac of d.ac || []) aircraftRegistry.observe(ac, receivedAt);
     fleet.update(d.ac, receivedAt, (ac) => state.gone.has(goneKey(ac)));
+    dropScheduledTwins();
     pruneDepartures();
     applyRange();
     const airborne = visiblePlanes().filter((p) => !p.onGround).length;
