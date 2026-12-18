@@ -12,7 +12,7 @@ const B737 = { ...NB, L: 39.5, D: 3.76, span: 35.8, sweep: 28, cr: 0.19, engR: 0
 const WB = { L: 58.8, D: 5.64, span: 60.3, sweep: 31, cr: 0.17, taper: 0.22, eng: 2, engPos: "wing", engR: 1.55, engL: 6.5, engZ: 0.33, wing: "low", tail: "conv", tip: "sharklet", finH: 0.17, nose: 1.25, windowPitch: 1.08, doors: [0.045, 0.27, 0.73, 0.955] };
 const B78 = { ...WB, L: 56.7, D: 5.77, span: 60.1, sweep: 32, engR: 1.48, engL: 7.0, tip: "raked", nose: 1.15 };
 const B77 = { ...WB, L: 73.9, D: 6.2, span: 64.8, sweep: 31.6, engR: 1.78, engL: 7.6, engZ: 0.31, tip: "raked", finH: 0.19, nose: 1.2 };
-const A35 = { ...WB, L: 66.8, D: 5.96, span: 64.75, sweep: 31.9, engR: 1.7, engL: 7.2, tip: "curved", nose: 1.15 };
+const A35 = { ...WB, L: 66.8, D: 5.96, span: 64.75, sweep: 31.9, engR: 1.7, engL: 7.2, tip: "curved", nose: 1.5, noseTop: 0.8, noseTip: -0.28, noseShift: 0.25, mask: true };
 const QUAD = { ...WB, L: 70.7, D: 6.5, span: 64.4, sweep: 37.5, eng: 4, engR: 1.3, engL: 5.6, engZ: 0.36, engZ2: 0.64, tip: "winglet", hump: 0.38, upperDeck: 0.42, nose: 1.15, finH: 0.14, windowPitch: 0.9 };
 const A380 = { ...QUAD, L: 72.7, D: 7.1, span: 79.75, sweep: 33.5, cr: 0.16, taper: 0.22, engR: 1.55, engL: 6.4, engZ: 0.3, engZ2: 0.55, tip: "fence", hump: 1, upperDeck: 0.72, nose: 1.05, finH: 0.19, windowPitch: 0.92 };
 const TPROP = { L: 27.2, D: 2.8, span: 27.05, sweep: 3, cr: 0.13, taper: 0.55, eng: 2, engPos: "prop", engR: 0.6, engL: 3.5, engZ: 0.3, wing: "high", tail: "conv", tip: "none", finH: 0.2, nose: 1.1, prop: 1.97, propBlades: 6, windowPitch: 0.72, doors: [0.07, 0.93] };
@@ -127,7 +127,7 @@ export const LIVERIES = {
   FLG: { top: W, belly: "#21a0a0", bellyLine: -0.55, fin: { style: "diag", c: ["#21a0a0", "#f2c14e", "#ffffff"] }, engine: "#21a0a0", name: "fly91", nameColor: "#21a0a0", font: "700" },
   BDA: { top: W, belly: "#1b4da0", bellyLine: -0.4, fin: { style: "diag", c: ["#1b4da0", "#e2231a", "#ffffff"] }, engine: W, name: "BLUE DART", nameColor: "#1b4da0", font: "800" },
   UAE: { top: W, belly: "#f1f0ec", bellyLine: -0.58, cheat: [{ c: "#d4202a", y0: -0.25, y1: -0.18, t0: 0.18, t1: 0.96 }], fin: { style: "emirates", signature: "emirates", c: ["#f7f7f4", "#d4202a", "#00843d", "#111111"], mark: "UAE", markColor: "#d4202a" }, engine: "#e9e9e6", winglet: "#d4202a", name: "Emirates", nameArabic: "الإمارات", nameColor: "#9a7b3f", font: "700" },
-  ETD: { top: W, belly: "#f0eee8", bellyLine: -0.56, rearFacets: ["#bd8b3c", "#d9b779", "#8c6a3e", "#efe1c2", "#c5b9a7"], rearFacetEnd: 0.24, fin: { style: "solid", signature: "etihad", c: ["#bd8b3c", "#d9b779", "#8c6a3e", "#efe1c2", "#c5b9a7"], mark: "ETD", markColor: "#8c6a3e" }, engine: "#e2d6bd", winglet: "#bd8b3c", name: "ETIHAD", nameArabic: "الاتحاد", nameColor: "#8c6a3e", font: "600" },
+  ETD: { top: "#ddd1b9", belly: "#ddd1b9", bellyLine: -0.56, rearFacets: ["#bd8b3c", "#d9b779", "#8c6a3e", "#efe1c2", "#c5b9a7"], rearFacetEnd: 0.24, fin: { style: "solid", signature: "etihad", c: ["#bd8b3c", "#d9b779", "#8c6a3e", "#efe1c2", "#c5b9a7"], mark: "ETD", markColor: "#8c6a3e" }, engine: "#e2d6bd", winglet: "#bd8b3c", name: "ETIHAD", nameArabic: "الاتحاد", nameColor: "#8c6a3e", font: "600" },
   QTR: { top: "#f8f8f6", belly: "#d8d9db", bellyLine: -0.54, cheat: [{ c: "#5c0632", y0: -0.25, y1: -0.17, t0: 0.16, t1: 0.97 }], fin: { style: "qatar", signature: "qatar", c: ["#5c0632", "#c9c6c5"], mark: "QTR", markColor: "#e6e3e1" }, engine: "#d8d9db", winglet: "#5c0632", name: "QATAR", nameColor: "#5c0632", font: "700" },
   FDB: { top: W, belly: "#1f4f9e", bellyLine: -1.3, sweep: [0.34, 1.9], bellyEdge: { c: "#f26a21", w: 0.08 }, fin: { style: "flydubai", c: ["#7cc6ec", "#2e78c2", "#f26a21"] }, engine: W, winglet: "#f26a21", name: "flydubai", nameColor: "#1f4f9e", font: "700" },
   ABY: { top: W, belly: "#e6e7e8", bellyLine: -0.6, fin: { style: "airarabia", c: ["#d71920", "#ffffff", "#9aa0a6"] }, engine: W, winglet: "#d71920", name: "airarabia.com", nameColor: "#d71920", font: "700" },
@@ -482,8 +482,16 @@ function glassField(d, h, zr, s, ang, model) {
   // ang = angle round the body from the top (degrees)
   const cl = (v) => Math.max(0, Math.min(1, v));
   if (s.flatEngine) d /= 1.12; // 737 family: longer nose
+  if (s.noseShift) d -= s.noseShift; // longer, pointed radome (A350) puts the windscreen further back
   let sill = 0.25 + 0.1 * cl((d - 0.35) / 0.45);                 // bottom edge of the band
   let top = 0.55 + 0.07 * cl((d - 0.45) / 0.4);                  // top edge of the band
+  if (s.mask) {
+    // A350: the windows sit in one black "mask" that wraps round the nose and
+    // ends in a point behind the side windows.
+    const lo = sill - 0.05 - (model ? 0.03 : 0);
+    const hi = lo + (top + 0.07 - lo) * (1 - cl((d - 0.38) / 0.42)); // top edge slopes down to a point
+    return Math.min(h - lo, hi - h, d - 0.1, (74 - ang) / 40);
+  }
   if (model) {
     // Blender noses are rounder on top: keep the lower edge of the windscreen level
     // across the front, the band a little shallower, and the frames between panes bolder.

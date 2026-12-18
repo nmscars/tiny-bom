@@ -38,7 +38,8 @@ def frame(s):
     noseLen = s["D"] * s["nose"]
     tailLen = L * (0.3 if s.get("engPos") == "rear" else 0.27)
     xNose, xTail = L / 2 - noseLen, -L / 2 + tailLen
-    tipY = -0.17 * R
+    tipY = s.get("noseTip", -0.17) * R
+    noseTop = s.get("noseTop", 0.56)
     hump = s.get("hump")
 
     def H(x):  # top of the fuselage: raised where there is an upper deck (747 hump, A380)
@@ -61,7 +62,7 @@ def frame(s):
             return dict(cy=(top + bot) / 2, rTop=(top - bot) / 2, rBot=(top - bot) / 2, rz=rz, top=top, bot=bot)
         if x > xNose:  # radome and cockpit: full on top, gently rising chin
             u = min(1.0, (x - xNose) / noseLen)
-            top = tipY + (H(x) - tipY) * (max(0.0, 1 - u ** 2.5)) ** 0.56
+            top = tipY + (H(x) - tipY) * (max(0.0, 1 - u ** 2.5)) ** noseTop
             bot = tipY - (R + tipY) * (max(0.0, 1 - u ** 1.9)) ** 0.5
             rz = R * (max(0.0, 1 - u ** 2.15)) ** 0.5
             return dict(cy=(top + bot) / 2, rTop=max(0.004, (top - bot) / 2), rBot=max(0.004, (top - bot) / 2), rz=max(0.004, rz), top=top, bot=bot)

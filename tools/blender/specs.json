@@ -642,7 +642,7 @@
   "tail": "conv",
   "tip": "curved",
   "finH": 0.17,
-  "nose": 1.15,
+  "nose": 1.5,
   "windowPitch": 1.08,
   "doors": [
    0.04,
@@ -650,7 +650,11 @@
    0.69,
    0.96
   ],
-  "gearAxles": 3
+  "gearAxles": 3,
+  "noseTop": 0.8,
+  "noseTip": -0.28,
+  "noseShift": 0.25,
+  "mask": true
  },
  "A35K": {
   "L": 73.8,
@@ -668,7 +672,7 @@
   "tail": "conv",
   "tip": "curved",
   "finH": 0.17,
-  "nose": 1.15,
+  "nose": 1.5,
   "windowPitch": 1.08,
   "doors": [
    0.04,
@@ -676,7 +680,11 @@
    0.69,
    0.96
   ],
-  "gearAxles": 3
+  "gearAxles": 3,
+  "noseTop": 0.8,
+  "noseTip": -0.28,
+  "noseShift": 0.25,
+  "mask": true
  },
  "B788": {
   "L": 56.7,
