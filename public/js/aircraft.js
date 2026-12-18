@@ -116,11 +116,11 @@ export function specFor(ac) {
 // --------------------------------------------------------------------------
 const W = "#fdfdfb";
 export const LIVERIES = {
-  IGO: { top: W, belly: "#1d2b80", bellyLine: -0.42, sweep: [0.3, 0.9], fin: { style: "indigo", c: ["#1d2b80", "#ffffff", "#12a5c7"], mark: "IGO", markColor: "#ffffff" }, engine: "#1d2b80", winglet: "#1d2b80", name: "IndiGo", nameColor: "#1d2b80", font: "600" },
-  AIC: { top: W, belly: "#52213e", bellyLine: -0.68, cheat: [{ c: "#c9a14a", y0: -0.47, y1: -0.405 }], fin: { style: "solid", signature: "airindia-current", c: ["#52213e", "#b8173c", "#d5ad55"], mark: "AIC", markColor: "#d5ad55" }, engine: "#8b1838", winglet: "#8b1838", name: "AIR INDIA", nameColor: "#b8173c", font: "700" },
-  AXB: { top: W, belly: "#e85d24", bellyLine: -0.5, sweep: [0.25, 0.8], fin: { style: "airindiaexpress", c: ["#e85d24", "#14a3a5", "#52213e", "#d7b56d"] }, engine: "#14a3a5", winglet: "#e85d24", name: "Air India Express", nameColor: "#e85d24", font: "700" },
-  AKJ: { top: W, belly: W, fin: { style: "akasa", c: ["#f36b35", "#552064", "#ffffff"] }, engine: "#f36b35", winglet: "#552064", name: "akasa air", nameColor: "#552064", font: "600" },
-  SEJ: { top: W, belly: "#d71920", bellyLine: -0.4, sweep: [0.28, 1.2], fin: { style: "diag", c: ["#d71920", "#f7a823", "#d71920"] }, engine: "#d71920", winglet: "#d71920", name: "SpiceJet", nameColor: "#d71920", font: "700 italic" },
+  IGO: { top: W, belly: "#1d2b80", bellyLine: -0.42, sweep: [0.34, 1.15], bellyEdge: { c: "#22a7e0", w: 0.07 }, fin: { style: "indigo", c: ["#ffffff", "#1d2b80", "#22a7e0"] }, engine: "#1d2b80", winglet: "#1d2b80", name: "IndiGo", nameColor: "#1d2b80", font: "600" },
+  AIC: { top: W, belly: "#d4202f", bellyLine: -0.86, sweep: [0.26, 1.45], cheat: [{ c: "#c9a14a", y0: -0.64, y1: -0.58, t0: 0.3, t1: 0.78 }], wedges: [{ c: "#5b2a86", t0: 0, t1: 0.26, y0: 0.72, y1: -0.73, width: 0.12 }, { c: "#c9a14a", t0: 0, t1: 0.26, y0: 0.92, y1: -0.53, width: 0.07 }], fin: { style: "solid", signature: "airindia-2023", c: ["#d4202f", "#5b2a86", "#c9a14a", "#ffffff"] }, engine: "#d4202f", winglet: "#c9a14a", name: "AIR INDIA", nameColor: "#d4202f", font: "800" },
+  AXB: { top: W, belly: "#ff6b1a", bellyLine: -0.52, wedges: [{ c: "#14a3a5", t0: 0, t1: 0.16, y0: 0.1, y1: -0.6, width: 0.12 }, { c: "#e8303a", t0: 0, t1: 0.16, y0: 0.26, y1: -0.44, width: 0.08 }], fin: { style: "airindiaexpress", c: ["#f3f2ef", "#ff6b1a", "#14a3a5", "#c4c6c8"] }, engine: "#ff6b1a", winglet: "#ff6b1a", name: "express", nameColor: "#ff6b1a", font: "800 italic" },
+  AKJ: { top: W, belly: "#ff6a13", bellyLine: -1.3, sweep: [0.5, 2.3], bellyEdge: { c: "#5b2a86", w: 0.09 }, fin: { style: "akasa", c: ["#ff6a13", "#5b2a86", "#ff6a13"] }, engine: "#ff6a13", winglet: "#ff6a13", name: "Akasa Air", nameColor: "#5b2a86", font: "600" },
+  SEJ: { top: W, belly: "#d71920", bellyLine: -0.8, sweep: [0.5, 1.45], fin: { style: "spicejet", c: ["#d71920", "#ffc20e", "#f7941d"] }, engine: "#d71920", winglet: "#d71920", name: "SpiceJet", nameColor: "#d71920", font: "800 italic" },
   VTI: { top: W, belly: "#5b2c6f", bellyLine: -0.5, cheat: [{ c: "#b8975a", y0: -0.52, y1: -0.47 }], fin: { style: "bands", c: ["#5b2c6f", "#5b2c6f", "#b8975a", "#5b2c6f"] }, engine: "#5b2c6f", winglet: "#5b2c6f", name: "VISTARA", nameColor: "#5b2c6f", font: "500" },
   LLR: { top: W, belly: W, cheat: [{ c: "#e8792b", y0: -0.25, y1: -0.15 }], fin: { style: "diag", c: ["#2d5fa8", "#e8792b", "#ffffff"] }, engine: W, name: "Alliance Air", nameColor: "#2d5fa8", font: "700" },
   SDG: { top: W, belly: "#2d4e9a", bellyLine: -0.55, fin: { style: "bands", c: ["#2d4e9a", "#f2b632", "#2d4e9a"] }, engine: "#2d4e9a", name: "STAR AIR", nameColor: "#2d4e9a", font: "700" },
@@ -268,8 +268,8 @@ export const LIVERIES = {
 export const LIVERY_VARIANTS = {
   "AIC:heritage": {
     variantLabel: "Maharaja heritage",
-    fin: { style: "airindia", c: ["#b8173c", "#d5ad55", "#52213e"] },
-    belly: "#8b1838", bellyLine: -0.66,
+    fin: { style: "airindia", signature: null, c: ["#b8173c", "#d5ad55", "#52213e"] },
+    belly: "#8b1838", bellyLine: -0.66, sweep: null, wedges: null,
     cheat: [{ c: "#c9a14a", y0: -0.46, y1: -0.4 }],
     engine: "#bd1738", winglet: "#8b1838",
     name: "AIR INDIA", nameColor: "#b8173c",
@@ -435,6 +435,7 @@ function paintFuselage(liv, t, yr, cosA, frame, x) {
   let line = liv.bellyLine ?? -2;
   if (liv.sweep && t < liv.sweep[0]) line += ((liv.sweep[0] - t) / liv.sweep[0]) * liv.sweep[1];
   if (yr < line) c = liv.belly;
+  else if (liv.bellyEdge && yr < line + liv.bellyEdge.w) c = liv.bellyEdge.c;
   if (liv.rear) {
     // Legacy patchwork rear-fuselage treatment for liveries that use it.
     const edge = liv.rear.t + (liv.rear.slant || 0) * yr;
@@ -1188,15 +1189,29 @@ function drawFin(liv, mirror = false) {
   switch (liv.fin.style) {
     case "solid": { break; }
     case "indigo": {
-      // IndiGo's tail is a dark-blue field with a dense, pale dotted motif.
-      // The dots follow a rising diagonal wave rather than a generic checker.
-      for (let y = 12; y < S; y += 15) for (let x = 10; x < S; x += 15) {
-        const wave = Math.sin((x / S) * Math.PI * 1.6 + (y / S) * Math.PI * 0.7);
-        const density = Math.max(0, Math.min(1, 0.58 + wave * 0.34 - y / S * 0.18));
-        if (r() > density) continue;
-        const rad = 1.2 + 2.5 * density;
-        g.fillStyle = (x + y) % 4 === 0 ? c[2] : c[1];
-        g.beginPath(); g.arc(x + (y % 30 ? 5 : 0), y, rad, 0, Math.PI * 2); g.fill();
+      // White fin with IndiGo's wordmark along the leading edge; an indigo
+      // field fills the rear, edged by a light-blue stripe.
+      const edgeX = (y, off) => S * (-0.06 + off) + (S * 0.52) * (y / S);
+      g.fillStyle = c[2]; g.beginPath(); g.moveTo(0, 0); g.lineTo(edgeX(0, 0.05), 0); g.lineTo(edgeX(S, 0.05), S); g.lineTo(0, S); g.fill();
+      g.fillStyle = c[1]; g.beginPath(); g.moveTo(0, 0); g.lineTo(edgeX(0, 0), 0); g.lineTo(edgeX(S, 0), S); g.lineTo(0, S); g.fill();
+      g.save(); g.translate(S * 0.5, S * 0.36); g.rotate(Math.atan2(1, 0.7));
+      g.fillStyle = c[1]; g.font = "600 40px Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText("IndiGo", 0, 0, S * 0.62); g.restore();
+      break;
+    }
+    case "spicejet": {
+      // Red fin with SpiceJet's sunburst: rows of yellow-to-orange dots that
+      // grow toward the leading edge.
+      const cx = S * 0.28, cy = S * 1.02;
+      for (let ring = 1; ring <= 5; ring++) {
+        const rad = ring * S * 0.15;
+        const n = 2 + ring;
+        for (let k = 0; k < n; k++) {
+          const a = -Math.PI * (0.12 + 0.36 * (k + 0.5) / n);
+          const x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad;
+          g.fillStyle = ring <= 2 ? c[1] : c[2];
+          g.beginPath(); g.arc(x, y, 4 + ring * 3.2, 0, Math.PI * 2); g.fill();
+        }
       }
       break;
     }
@@ -1268,8 +1283,9 @@ function drawFin(liv, mirror = false) {
       // Each aircraft receives one of four illustrative Indian folk-art
       // pattern families, reflecting the carrier's Tales of India concept.
       const variant = liv.fin.variant || 0;
-      const bg = c[0], accent = c[1], dark = c[2], gold = c[3];
+      const bg = c[0], accent = c[3], dark = c[3], gold = c[3];
       g.fillStyle = bg; g.fillRect(0, 0, S, S);
+      g.globalAlpha = 0.75;
       if (variant === 0) { // Bandhani-inspired dotted medallions
         for (let y = 18; y < S; y += 28) for (let x = 18; x < S; x += 28) {
           g.strokeStyle = gold; g.lineWidth = 2;
@@ -1305,10 +1321,10 @@ function drawFin(liv, mirror = false) {
           }
         }
       }
-      // A narrow contrasting leading-edge sweep ties the individual motifs
-      // back to the orange/turquoise airline palette.
-      g.fillStyle = dark;
-      g.beginPath(); g.moveTo(S * 0.82, 0); g.lineTo(S, 0); g.lineTo(S, S); g.lineTo(S * 0.94, S); g.closePath(); g.fill();
+      // Orange, red and turquoise bands sweep across the root of the fin.
+      g.globalAlpha = 1;
+      const band = (x0, w, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(x0, S * 1.02); g.lineTo(x0 + w, S * 1.02); g.lineTo(x0 + w - S * 0.42, S * 0.5); g.lineTo(x0 - S * 0.42, S * 0.5); g.closePath(); g.fill(); };
+      band(S * 0.18, S * 0.34, c[1]); band(S * 0.52, S * 0.07, "#e8303a"); band(S * 0.59, S * 0.12, c[2]); band(S * 0.71, S * 0.5, c[1]);
       break;
     }
     case "airindia": {
@@ -1481,6 +1497,26 @@ function drawSignatureFin(g, style, c, S) {
       g.fillStyle = color(1, '#c8102e');
       g.fillRect(0, S*.445, S, S*.11);
       g.fillRect(S*.445, 0, S*.11, S);
+      break;
+    }
+    case 'airindia-2023': {
+      // Air India's 2023 identity: a white leading edge, then purple, red and
+      // gold bands that follow the fin's sweep, with a faint rosette pattern
+      // in the red field.
+      g.fillStyle = color(3, '#ffffff'); g.fillRect(0, 0, S, S);
+      const le = (y) => S * 0.3 + 0.7 * y;
+      const behind = (off, fill) => { g.fillStyle = fill; g.beginPath(); g.moveTo(0, S * 0.08); g.lineTo(le(S * 0.08) - S * off, S * 0.08); g.lineTo(le(S) - S * off, S); g.lineTo(0, S); g.closePath(); g.fill(); };
+      behind(0.15, color(1, '#5b2a86'));
+      behind(0.25, color(0, '#d4202f'));
+      behind(0.38, color(2, '#c9a14a'));
+      behind(0.44, color(0, '#d4202f'));
+      g.save(); g.strokeStyle = 'rgba(150,10,25,0.55)'; g.lineWidth = 2;
+      for (const [x, y] of [[0.22, 0.62], [0.36, 0.86], [0.1, 0.4], [0.5, 0.7]]) {
+        for (let k = 0; k < 8; k++) { g.beginPath(); g.ellipse(S * x, S * y, S * 0.06, S * 0.022, k * Math.PI / 8, 0, Math.PI * 2); g.stroke(); }
+      }
+      g.restore();
+      // Rounded top of the coloured field, like a window arch.
+      g.fillStyle = color(3, '#ffffff'); g.beginPath(); g.moveTo(0, 0); g.lineTo(S * 0.3, 0); g.quadraticCurveTo(0, 0, 0, S * 0.3); g.closePath(); g.fill();
       break;
     }
     case 'airindia-current': {
