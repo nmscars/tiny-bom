@@ -1,4 +1,4 @@
-import { createTurnaround, advanceTurnaround, turnaroundSnapshot } from "./turnaround.js";
+import { createTurnaround, scheduledTurnaround } from "./turnaround.js";
 import { resolveTaxiwayReservations, taxiwayEdgeKey, taxiwayNodeKey } from "./taxiway-control.js";
 import { aircraftConflict, aircraftFootprintsOverlap } from "./ground-conflict.js";
 import { classifyWakeCategory, hasWakeSeparation, shouldHoldArrival } from "./runway-sequencing.js";
@@ -227,8 +227,12 @@ class Plane {
     const parkedAtStand = !!(this.onGround && this.mover?.done && this.plan?.gate && !this.departing);
     if (parkedAtStand) {
       if (!this.turnaroundState) this.turnaroundState = createTurnaround(this.hex, now, { span: this.span });
-      advanceTurnaround(this.turnaroundState, dt * (window.__timeScale || 1), { parked: true, departing: false });
-      this.turnaround = turnaroundSnapshot(this.turnaroundState);
+      if (!this.parkedWallAt) this.parkedWallAt = Date.now();
+      const ms = (v) => (typeof v === "number" ? v : v ? Date.parse(v) || null : null);
+      const arrivedAt = ms(this.board?.time) || this.parkedWallAt;
+      const dep = this.nextDep;
+      const departsAt = dep ? ms(dep.pushbackAt) || ms(dep.time) : null;
+      this.turnaround = scheduledTurnaround({ arrivedAt, departsAt, span: this.span });
     } else if (this.departing && this.turnaroundState) {
       this.turnaroundState.completed = true;
       this.turnaround = { id: "departing", label: "Departing", service: null, progress: 1, ready: false };

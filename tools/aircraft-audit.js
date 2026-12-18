@@ -238,7 +238,7 @@ assert.ok(appSource.includes("rankGateCandidates(free, centre)[0]") || read("pub
 // Airport environment, ground operations and camera tests.
 assert.ok(turnaroundSource.includes("export function advanceTurnaround"), "Turnaround stage controller is missing");
 assert.ok(turnaroundSource.includes("export function turnaroundSnapshot"), "Turnaround stage snapshot is missing");
-assert.ok(planesSource.includes("advanceTurnaround(this.turnaroundState"), "Parked aircraft must advance their turnaround workflow");
+assert.ok(planesSource.includes("scheduledTurnaround({ arrivedAt, departsAt"), "Parked aircraft must take their ground-handling stage from the real arrival and departure times");
 assert.ok(appSource.includes("airportTick(now, dt, fleet.planes)"), "Scene service vehicles must receive live aircraft states");
 assert.ok(sceneSource.includes("plane.turnaround.service === item.kind"), "Service vehicles must be dispatched by matching turnaround task");
 assert.ok(sceneSource.includes("item.group.position.addScaledVector(delta"), "Dispatched service vehicles must move toward aircraft stands");

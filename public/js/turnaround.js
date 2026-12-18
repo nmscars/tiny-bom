@@ -33,3 +33,27 @@ export function turnaroundSnapshot(state) {
     progress: Number.isFinite(duration) ? Math.min(1, state.elapsed / duration) : 1,
     ready: stage.id === "ready" };
 }
+
+// Ground handling worked out from the real clock: unloading right after
+// arrival, then refuelling, catering and boarding counted back from the next
+// departure, so a plane leaving in ten minutes is boarding, not unloading.
+// Times are wall-clock milliseconds; either may be missing.
+const MIN = 60000;
+export function scheduledTurnaround({ arrivedAt, departsAt, now = Date.now(), span = 36 } = {}) {
+  const f = span >= 60 ? 1.35 : span >= 40 ? 1.15 : span < 25 ? 0.75 : 1;
+  const snap = (id, label, service, from, to) => ({ id, label, service, ready: id === "ready",
+    progress: to > from ? Math.max(0, Math.min(1, (now - from) / (to - from))) : 1 });
+  if (departsAt) {
+    const ready = departsAt - 5 * MIN;
+    const boarding = ready - 30 * f * MIN;
+    const catering = boarding - 20 * f * MIN;
+    const fuel = catering - 25 * f * MIN;
+    if (now >= ready) return snap("ready", "Ready for departure", null, ready, departsAt);
+    if (now >= boarding) return snap("boarding", "Boarding", "bus", boarding, ready);
+    if (now >= catering) return snap("catering", "Catering", "catering", catering, boarding);
+    if (now >= fuel) return snap("fuel", "Refuelling", "fuel", fuel, catering);
+  }
+  const unloadEnd = arrivedAt ? arrivedAt + 30 * f * MIN : null;
+  if (arrivedAt && now < unloadEnd) return snap("baggage", "Unloading baggage", "baggage", arrivedAt, unloadEnd);
+  return { id: "idle", label: departsAt ? "Parked, waiting for its next flight" : "Parked", service: null, progress: 1, ready: false };
+}

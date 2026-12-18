@@ -23,3 +23,18 @@ assert.equal(turnaroundSnapshot(wide).id, "baggage", "Wide-body service stage sh
 advanceTurnaround(wide, 1000, { parked: true, departing: true });
 assert.equal(turnaroundSnapshot(wide).id, "baggage", "Departure must stop the turnaround clock");
 console.log("Turnaround audit passed: staged progression, pause, ready state and aircraft-size scaling.");
+
+// Clock-driven stages: what a parked plane shows depends on its real arrival and next departure.
+{
+  const { scheduledTurnaround } = await import("../public/js/turnaround.js");
+  const M = 60000, now = 10 * 3600 * M;
+  const wide = (arr, dep) => scheduledTurnaround({ arrivedAt: arr, departsAt: dep, now, span: 60 }).id;
+  assert.equal(wide(now - 76 * M, now + 12 * M), "boarding", "A widebody leaving in 12 minutes should be boarding, not unloading");
+  assert.equal(wide(now - 76 * M, now + 3 * M), "ready");
+  assert.equal(scheduledTurnaround({ arrivedAt: now - 76 * M, departsAt: now + 3 * M, now }).ready, true);
+  assert.equal(wide(now - 10 * M, now + 300 * M), "baggage", "Just landed: unloading");
+  assert.equal(wide(now - 90 * M, now + 600 * M), "idle", "Long wait: parked, no service");
+  assert.equal(wide(now - 10 * M, null), "baggage");
+  assert.equal(wide(now - 120 * M, null), "idle");
+  console.log("Turnaround audit passed: stages follow the real arrival and departure times.");
+}
