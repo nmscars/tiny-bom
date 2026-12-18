@@ -106,3 +106,18 @@ export class AircraftRegistry {
     } catch {}
   }
 }
+
+// Airlines usually number a return leg one away from the inbound one
+// (LH 766 in, LH 767 out; BA 139 in, BA 138 out). When the board gives no
+// registration for a departure, that pairing is the best link between legs.
+const splitFlightNumber = (v) => {
+  const m = String(v || "").toUpperCase().replace(/\s+/g, "").match(/^([A-Z0-9]{2,3}?)(\d{1,4})[A-Z]?$/);
+  return m ? { airline: m[1], n: Number(m[2]) } : null;
+};
+export function pairedReturnLeg(arr, dep) {
+  if (!arr || !dep || arr.dir !== "arr" || dep.dir !== "dep") return false;
+  const a = splitFlightNumber(arr.num || arr.cs), d = splitFlightNumber(dep.num || dep.cs);
+  if (!a || !d || a.airline !== d.airline || Math.abs(a.n - d.n) !== 1) return false;
+  const gap = (dep.time || 0) - (arr.time || 0);
+  return gap > 20 * 60e3 && gap < 8 * 3600e3;
+}

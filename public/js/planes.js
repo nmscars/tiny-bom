@@ -221,7 +221,7 @@ class Plane {
       if (ph === "parked" && !this.parkedAt) this.parkedAt = now;
     } else {
       const p = this.extrapolate(now);
-      this.offset.multiplyScalar(Math.exp(-dt * 1.6));
+      this.offset.multiplyScalar(Math.exp(-dt * (this.handoffUntil > Date.now() ? 0.7 : 1.6)));
       this.pos.copy(p).add(this.offset);
     }
     const parkedAtStand = !!(this.onGround && this.mover?.done && this.plan?.gate && !this.departing);

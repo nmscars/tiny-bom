@@ -5,7 +5,7 @@ import { Fleet, toWorld } from "./planes.js";
 import { Airport, Mover } from "./ground.js";
 import { evaluatePushbackClearance, sortPushbackQueue } from "./departure-control.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
-import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, normalizeAircraftIdentifier, sameAircraftIdentity } from "./flight-identity.js";
+import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, normalizeAircraftIdentifier, pairedReturnLeg, sameAircraftIdentity } from "./flight-identity.js";
 import { loadAircraftModels, onAircraftModel, setAircraftEnvironment, setAircraftNight } from "./aircraft.js";
 
 const $ = (s) => document.querySelector(s);
@@ -329,13 +329,26 @@ function dropScheduledTwins() {
   if (!live.length) return;
   for (const [hex, p] of [...fleet.planes]) {
     if (!p.scheduled) continue;
-    const recs = [p.board, p.arrival].filter(Boolean);
-    const twin = live.some((q) => recs.some((f) => flightRecordMatchesAircraft(f, q.ac, q.hex)) ||
+    const recs = [p.board, p.arrival, p.nextDep].filter(Boolean);
+    const twin = live.find((q) => recs.some((f) => flightRecordMatchesAircraft(f, q.ac, q.hex)) ||
       (p.ac?.r && q.ac?.r && String(p.ac.r).replace(/[^A-Z0-9]/gi, "").toUpperCase() === String(q.ac.r).replace(/[^A-Z0-9]/gi, "").toUpperCase()));
     if (!twin) continue;
+    handOver(p, twin);
     fleet.airport?.release(hex); fleet.remove(hex);
-    if (state.selected === hex) closeCard();
+    if (state.selected === hex) { if (twin) select(twin.hex); else closeCard(); }
+    if (state.follow === hex && twin) state.follow = twin.hex;
   }
+}
+
+// The real aircraft has switched its transponder on. If it is on the ground
+// close to where we drew the stand-in, glide it over from there instead of
+// letting one plane vanish and another pop up.
+function handOver(standIn, live) {
+  if (!live?.onGround || !standIn.pos || !live.pos) return;
+  const dx = standIn.pos.x - live.pos.x, dz = standIn.pos.z - live.pos.z;
+  if (Math.hypot(dx, dz) > 900) return;
+  live.offset.x += dx; live.offset.z += dz;
+  live.handoffUntil = Date.now() + 6000;
 }
 
 function syncScheduled() {
@@ -349,11 +362,19 @@ function syncScheduled() {
   const heard = (f) => f && live.some((p) => flightRecordMatchesAircraft(f, p.ac, p.hex));
   const want = new Map(); // aircraft that should remain parked at the gate
   const leave = new Map(); // aircraft whose listed pushback window has opened
+  const claimed = new Set(); // departures already linked to an arrival
   for (const f of list) {
     if (f.dir !== "arr" || !f.time) continue;
     const age = now - f.time;
     if (age < 5 * 60e3 || age > 4 * 3600e3) continue; // landed 5 min to 4 h ago
-    const d = (f.reg || f.hex) && deps.find((x) => sameAircraftIdentity(f, x));
+    // Same tail first; failing that, the return leg numbered one away (LH 766 -> LH 767)
+    // when the board doesn't say which aircraft flies that departure.
+    let d = (f.reg || f.hex) && deps.find((x) => sameAircraftIdentity(f, x) && !claimed.has(x));
+    if (!d) {
+      d = deps.filter((x) => !claimed.has(x) && !(x.reg || x.hex) && pairedReturnLeg(f, x)).sort((a, b) => a.time - b.time)[0];
+      if (d) d = { ...d, reg: d.reg || f.reg, hex: d.hex || f.hex, pairedGuess: true, _src: d };
+    }
+    if (d) claimed.add(d._src || d);
     const key = "sched-" + (f.reg || f.hex || f.label || f.cs || f.num);
     if (heard(f) || heard(d)) continue; // a receiver can hear it: the live plane wins
 
@@ -389,7 +410,12 @@ function syncScheduled() {
     if (!p.scheduled) continue;
     if (p.departing) {
       // the real aircraft switched its transponder on: hand over to it
-      if (heard(p.board) || heard(p.arrival)) { fleet.remove(hex); if (state.selected === hex) closeCard(); }
+      const real = live.find((q) => [p.board, p.arrival].some((f) => f && flightRecordMatchesAircraft(f, q.ac, q.hex)));
+      if (real) {
+        handOver(p, real); fleet.remove(hex);
+        if (state.selected === hex) select(real.hex);
+        if (state.follow === hex) state.follow = real.hex;
+      }
       continue;
     }
     if (want.has(hex)) { p.nextDep = want.get(hex).d || null; continue; }
@@ -711,7 +737,7 @@ function statusLine(p, route) {
     const hm = (ms) => new Date(ms).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
     const nd = p.nextDep;
     const next = nd && nd.time
-      ? ` Next out: ${nd.label || "its next flight"} to ${nd.ap?.name || "?"} at ${hm(nd.time)}.`
+      ? ` Next out${nd.pairedGuess ? " (probably, going by the flight number)" : ""}: ${nd.label || "its next flight"} to ${nd.ap?.name || "?"} at ${hm(nd.time)}.`
       : p.ac?.r ? " Its next flight isn't on the board for the next few hours, so it's staying put." : "";
     const service = p.turnaround ? ` Ground handling: ${p.turnaround.label.toLowerCase()} (${Math.round(p.turnaround.progress * 100)}% complete).` : "";
     return `At the gate. The airport's board says it landed${t ? ` at ${t}` : ""}.${next} Its transponder is off, so the gate is our guess.${service}`;
