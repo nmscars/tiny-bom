@@ -139,8 +139,8 @@ export const LIVERIES = {
   IAD: { top: W, belly: "#c8102e", bellyLine: -0.48, fin: { style: "stripes", c: ["#c8102e", "#ffffff", "#c8102e"] }, engine: W, winglet: "#c8102e", name: "AirAsia India", nameColor: "#c8102e", font: "700" },
   SIA: { top: W, belly: W, cheat: [{ c: "#1b2a5e", y0: 0.13, y1: 0.42, t0: 0.06, t1: 0.9 }, { c: "#f08a1c", y0: 0.085, y1: 0.13, t0: 0.06, t1: 0.9 }, { c: "#cdb37a", y0: -0.16, y1: 0.085, t0: 0.06, t1: 0.9 }], wedges: [{ c: "#cdb37a", t0: 0.0, t1: 0.06, y0: 0.4, y1: -0.04, width: 0.3 }], fin: { style: "singapore", signature: "singapore", c: ["#f8f8f5", "#1b2a5e", "#d6b46a"] }, engine: W, winglet: "#1b2a5e", name: "SINGAPORE AIRLINES", nameColor: "#1b2a5e", font: "500" },
   THA: { top: W, belly: W, wedges: [{ c: "#5a2a82", t0: 0, t1: 0.3, y0: 0.7, y1: -0.7, width: 0.3 }, { c: "#c2185b", t0: 0, t1: 0.3, y0: 0.35, y1: -1.0, width: 0.12 }, { c: "#d4a017", t0: 0, t1: 0.3, y0: 0.24, y1: -1.1, width: 0.06 }], fin: { style: "thai", c: ["#5a2a82", "#c2185b", "#d4a017"] }, engine: W, winglet: "#5a2a82", name: "THAI", nameColor: "#5a2a82", font: "700" },
-  MAS: { top: W, belly: W, cheat: [{ c: "#c8102e", y0: -0.3, y1: -0.22 }, { c: "#00338d", y0: -0.4, y1: -0.3 }], fin: { style: "diag", c: ["#00338d", "#c8102e", "#ffffff"] }, engine: W, name: "malaysia", nameColor: "#00338d", font: "600" },
-  CPA: { top: W, belly: "#d9ddda", bellyLine: -0.56, cheat: [{ c: "#006b62", y0: -0.24, y1: -0.17, t0: 0.22, t1: 0.96 }], fin: { style: "cathay", signature: "cathay", c: ["#f8f9f6", "#006b62"], mark: "CPA", markColor: "#006b62" }, engine: W, winglet: "#006b62", name: "CATHAY PACIFIC", nameColor: "#006b62", font: "600" },
+  MAS: { top: W, belly: W, wedges: [{ c: "#1d2f8c", t0: 0, t1: 0.34, y0: 0.05, y1: -0.3, width0: 1.9, width1: 0.25 }, { c: "#d4202f", t0: 0.04, t1: 0.58, y0: -0.8, y1: -0.45, width0: 0.16, width1: 0.05 }, { c: "#d4202f", t0: 0.04, t1: 0.5, y0: -0.6, y1: -0.3, width0: 0.08, width1: 0.02 }], fin: { style: "solid", signature: "malaysia", c: ["#ffffff", "#d4202f", "#1d2f8c"] }, engine: W, winglet: "#1d2f8c", name: "malaysia airlines", nameColor: "#1d2f8c", font: "700" },
+  CPA: { top: W, belly: "#cfd6d8", bellyLine: -0.2, fin: { style: "solid", signature: "cathay", c: ["#00646b", "#ffffff"] }, engine: "#d9dfe1", winglet: "#00646b", name: "CATHAY PACIFIC", nameColor: "#00646b", font: "600", fontFamily: "Georgia, 'Times New Roman', serif" },
   BAW: { top: W, belly: "#1f2d6e", bellyLine: -0.6, fin: { style: "british", signature: "british", c: ["#1f2d6e", "#d01c2b", "#ffffff", "#3d63a2"] }, engine: "#26409a", winglet: "#1f2d6e", name: "BRITISH AIRWAYS", nameColor: "#1f2d6e", font: "600" },
   VIR: { top: W, belly: "#d0d3d6", bellyLine: -0.7, sweep: [0.2, 0.9], fin: { style: "virgin", c: ["#c8102e", "#ffffff"] }, engine: "#c8102e", winglet: "#c8102e", name: "virgin atlantic", nameColor: "#4b2a52", font: "italic 600" },
   DLH: { top: W, belly: "#0a1d4d", bellyLine: -1.3, sweep: [0.27, 2.6], fin: { style: "lufthansa", signature: "lufthansa", c: ["#0a1d4d", "#ffffff"] }, engine: "#e3e6ea", winglet: "#0a1d4d", name: "Lufthansa", nameColor: "#0a1d4d", font: "700" },
@@ -151,7 +151,7 @@ export const LIVERIES = {
   AAL: { top: "#c9ced3", belly: "#c9ced3", fin: { style: "stripes", c: ["#9fb3c8", "#c8102e", "#0b3d91"] }, engine: "#c9ced3", name: "American", nameColor: "#0b3d91", font: "700" },
   DAL: { top: W, belly: "#0b3366", bellyLine: -0.4, cheat: [{ c: "#0b3366", y0: -0.28, y1: -0.18, t0: 0.18, t1: 0.96 }], fin: { style: "delta", signature: "delta", c: ["#003366", "#c8102e", "#ffffff"], mark: "DAL", markColor: "#ffffff" }, engine: "#0b3366", name: "DELTA", nameColor: "#0b3366", font: "800" },
   THY: { top: W, belly: W, fin: { style: "turkish", signature: "turkish", c: ["#c8102e", "#ffffff"] }, engine: W, winglet: "#c8102e", name: "TURKISH AIRLINES", nameColor: "#1f3a8a", font: "700" },
-  ALK: { top: W, belly: W, cheat: [{ c: "#1f3d7a", y0: -0.3, y1: -0.2 }, { c: "#e86a1d", y0: -0.37, y1: -0.3 }], fin: { style: "diag", c: ["#1f3d7a", "#e86a1d", "#ffffff"] }, engine: W, name: "SriLankan", nameColor: "#1f3d7a", font: "600" },
+  ALK: { top: W, belly: W, fin: { style: "solid", signature: "srilankan", c: ["#ffffff", "#e0242f", "#1aa34a", "#f08a1c"] }, engine: W, winglet: "#e0242f", name: "SriLankan", nameColor: "#2a6f8f", font: "500", fontFamily: "Georgia, 'Times New Roman', serif" },
   ETH: { top: W, belly: W, fin: { style: "bands", c: ["#007a3d", "#ffd100", "#d4202a", "#007a3d"] }, engine: W, winglet: "#007a3d", name: "Ethiopian", nameColor: "#007a3d", font: "700" },
   KQA: { top: W, belly: W, cheat: [{ c: "#b5121b", y0: -0.3, y1: -0.15 }], fin: { style: "solid", c: ["#b5121b"] }, engine: W, name: "Kenya Airways", nameColor: "#b5121b", font: "700" },
   MSR: { top: W, belly: W, fin: { style: "solid", c: ["#00265d"] }, engine: W, name: "EGYPTAIR", nameColor: "#00265d", font: "700" },
@@ -1566,8 +1566,45 @@ function drawSignatureFin(g, style, c, S) {
       break;
     }
     case 'cathay': {
-      g.fillStyle = '#f8f9f6'; g.fillRect(0,0,S,S); g.strokeStyle = color(1,'#006b62'); g.lineCap = 'round';
-      for(let j=0;j<5;j++){ g.lineWidth=S*(.052-j*.006); g.beginPath(); g.moveTo(S*(.22+j*.025),S*(.78-j*.015)); g.bezierCurveTo(S*.36,S*.26,S*.69,S*(.2+j*.035),S*(.84-j*.018),S*(.32+j*.065)); g.stroke(); } break;
+      // Cathay Pacific: teal fin with the white brushwing, a "<" opening towards the rear.
+      g.fillStyle = color(0, '#00646b'); g.fillRect(0, 0, S, S);
+      g.fillStyle = color(1, '#fff');
+      g.beginPath();
+      g.moveTo(S * 0.72, S * 0.72);
+      g.quadraticCurveTo(S * 0.42, S * 0.42, S * 0.2, S * 0.1);
+      g.quadraticCurveTo(S * 0.4, S * 0.5, S * 0.58, S * 0.68);
+      g.quadraticCurveTo(S * 0.35, S * 0.74, S * 0.12, S * 0.76);
+      g.quadraticCurveTo(S * 0.45, S * 0.82, S * 0.72, S * 0.72);
+      g.closePath(); g.fill();
+      g.strokeStyle = color(0, '#00646b'); g.lineWidth = 1.5;          // brush streaks
+      for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(S * (0.66 - k * 0.02), S * (0.68 - k * 0.02)); g.quadraticCurveTo(S * (0.42 + k * 0.02), S * 0.42, S * (0.22 + k * 0.03), S * 0.12); g.stroke(); }
+      break;
+    }
+    case 'malaysia': {
+      // Malaysia Airlines: white fin with the wau kite, red over blue.
+      g.fillStyle = color(0, '#fff'); g.fillRect(0, 0, S, S);
+      g.fillStyle = color(1, '#d4202f');
+      g.beginPath(); g.moveTo(S * 0.82, S * 0.5); g.quadraticCurveTo(S * 0.6, S * 0.3, S * 0.3, S * 0.38);
+      g.lineTo(S * 0.42, S * 0.5); g.lineTo(S * 0.56, S * 0.46); g.lineTo(S * 0.62, S * 0.56); g.closePath(); g.fill();
+      g.fillStyle = color(2, '#1d2f8c');
+      g.beginPath(); g.moveTo(S * 0.66, S * 0.6); g.lineTo(S * 0.5, S * 0.56); g.lineTo(S * 0.4, S * 0.66);
+      g.lineTo(S * 0.48, S * 0.8); g.lineTo(S * 0.3, S * 0.84); g.quadraticCurveTo(S * 0.6, S * 0.9, S * 0.66, S * 0.6); g.closePath(); g.fill();
+      break;
+    }
+    case 'srilankan': {
+      // SriLankan: white fin with the peacock, green and orange plumes beside a red body.
+      g.fillStyle = color(0, '#fff'); g.fillRect(0, 0, S, S);
+      const plume = (col, x0, y0, cx1, cy1, x1, y1, w) => {
+        g.fillStyle = col; g.beginPath(); g.moveTo(S * x0, S * y0);
+        g.quadraticCurveTo(S * cx1, S * cy1, S * x1, S * y1);
+        g.quadraticCurveTo(S * (cx1 - w), S * (cy1 + w * 0.6), S * (x0 - w * 1.2), S * y0); g.closePath(); g.fill();
+      };
+      plume(color(2, '#1aa34a'), 1.0, 0.98, 0.7, 0.75, 0.5, 0.45, 0.12);
+      plume(color(1, '#e0242f'), 0.92, 1.02, 0.45, 0.75, 0.22, 0.12, 0.15);
+      plume(color(3, '#f08a1c'), 0.48, 1.0, 0.4, 0.75, 0.36, 0.5, 0.1);
+      g.fillStyle = color(1, '#e0242f');                               // head and crest
+      g.beginPath(); g.arc(S * 0.2, S * 0.13, S * 0.035, 0, Math.PI * 2); g.fill();
+      break;
     }
     case 'qantas': {
       g.fillStyle = color(0,'#d71920'); g.fillRect(0,0,S,S); g.fillStyle = color(1,'#fff'); g.beginPath(); g.moveTo(S*.18,S*.65); g.lineTo(S*.37,S*.51); g.lineTo(S*.43,S*.28); g.lineTo(S*.51,S*.4); g.lineTo(S*.62,S*.24); g.lineTo(S*.63,S*.49); g.lineTo(S*.83,S*.61); g.lineTo(S*.72,S*.73); g.lineTo(S*.57,S*.64); g.lineTo(S*.47,S*.82); g.lineTo(S*.39,S*.67); g.closePath(); g.fill(); break;
