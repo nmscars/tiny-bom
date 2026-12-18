@@ -400,7 +400,9 @@ function syncScheduled() {
     ap.release(hex); fleet.remove(hex); if (state.selected === hex) closeCard();
   }
   let n = [...fleet.planes.values()].filter((p) => p.scheduled).length;
-  for (const [key, { f, d }] of want) {
+  // Planes whose pushback window has opened are drawn too, so a page opened
+  // just before departure still shows them at the gate and pushing back.
+  for (const [key, { f, d }] of [...want, ...leave]) {
     if (fleet.planes.has(key) || n >= 60) continue;
     const t = boardType(f.model);
     const ac = { hex: key, flight: f.cs || f.num || undefined, r: f.reg || undefined, t, category: t ? undefined : "A3", alt_baro: "ground", gs: 0, intl: isForeign(f.ap?.icao) };
@@ -471,7 +473,8 @@ function startDeparture(p, d) {
   }
   const selectedRunway = ap.chooseDepartureRunway(d.runway, state.boardList || []);
   const plan = gate && selectedRunway && ap.planTaxiOut(gate, selectedRunway.name, selectedRunway.source);
-  if (!plan) { ap.release(p.hex); fleet.remove(p.hex); return; }
+  // No taxi route from this stand: keep it parked rather than making it vanish.
+  if (!plan) { p.pushbackWaitReason = "no taxi route"; return false; }
   lastPushbackStartedAt = Date.now();
   p.pushbackWaitReason = null;
   p.departing = true; // only a listed departure with a clear pushback lane can start
