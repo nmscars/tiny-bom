@@ -391,7 +391,10 @@ function syncScheduled() {
       // The board is only re-read every few hours. If our copy is older than half
       // an hour before this pushback, a delay may not be in it, so the plane waits
       // at the gate until its real transponder shows it moving (then we hand over).
-      const boardOld = pushbackAt - (state.boardFetchedAt || 0) > 30 * 60e3;
+      // Only a board that says boarding / gate closed confirms the plane is about to go;
+      // "check-in" or "expected" at departure time usually means a delay not yet posted.
+      const confirmed = /boarding|gate.?closed/i.test(d.status || "");
+      const boardOld = !confirmed || pushbackAt - (state.boardFetchedAt || 0) > 30 * 60e3;
       if (now < pushbackAt) {
         if (age <= 3 * 3600e3) want.set(key, { f, d });
       } else if (boardOld) {
@@ -748,7 +751,7 @@ function statusLine(p, route) {
       : p.ac?.r ? " Its next flight isn't on the board for the next few hours, so it's staying put." : "";
     const service = p.turnaround ? ` Ground handling: ${p.turnaround.label.toLowerCase()} (${Math.round(p.turnaround.progress * 100)}% complete).` : "";
     const hold = p.holdForLive && state.boardFetchedAt
-      ? ` That time has passed, but we last read the airport board at ${hm(state.boardFetchedAt)}, so it may be delayed. It stays here until its transponder shows it moving.`
+      ? ` That time has passed, but the board (last read at ${hm(state.boardFetchedAt)}) doesn't say it's boarding yet, so it may be delayed. It stays here until its transponder shows it moving.`
       : "";
     return `At the gate. The airport's board says it landed${t ? ` at ${t}` : ""}.${next}${hold} Its transponder is off, so the gate is our guess.${service}`;
   }
