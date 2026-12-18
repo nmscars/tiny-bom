@@ -269,7 +269,13 @@ def stretch(parts, dL, x_front, x_back):
         if x > x_front: x += dL / 2
         elif x < x_back: x -= dL / 2
         return (x,) + tuple(p[1:])
+    # The wing and everything hung under it (engines, pylons, winglets) stay in
+    # one piece: a swept wing reaches behind x_back, and moving only that part
+    # tore the outer wing off. Body pieces (fuselage, tailplane, fin) move.
+    rigid = {"wing", "nacelle", "pylon", "winglet"}
     for role in parts:
+        if role in rigid:
+            continue
         parts[role] = [tuple(mv(p) for p in t) for t in parts[role]]
 
 def resize_engines(parts, engines, spec):
