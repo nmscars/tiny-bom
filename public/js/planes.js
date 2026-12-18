@@ -411,7 +411,7 @@ export class Fleet {
     const al = airlineFor(ac.flight);
     const term = ap.terminalFor(al ? al.code : null, ac.intl, isPrivate(ac, al));
     const span = specFor(ac).span;
-    const free = ap.standPool(term, span, !isPrivate(ac, al) && specFor(ac).engPos === "prop");
+    const free = ap.standPool(term, span, !isPrivate(ac, al) && specFor(ac).engPos === "prop", !isPrivate(ac, al) && ap.t2Yields(al ? al.code : null));
     if (!free.length) return false; // terminal full: leave it off rather than park it at the wrong one
     // Board-only aircraft have no precise stand position; choose the stable
     // central stand in their assigned terminal rather than a random gate.

@@ -371,7 +371,12 @@ export class Airport {
 
   // Free stands for a plane: turboprops go to remote (stairs) stands; jets take a
   // jet-bridge gate and fall back to a remote stand when every bridge is taken.
-  standPool(term, span, prop) {
+  // At Terminal 2, international carriers come first: IndiGo and Akasa planes
+  // there (their international flights) only get a jet bridge while enough
+  // bridges stay free for other airlines; otherwise they park at a remote stand.
+  t2Yields(airlineCode) { return T1_AIRLINES.has(airlineCode); }
+
+  standPool(term, span, prop, yields = false) {
     const free = (f) => this.gates.filter((g) => !g.busy && f(g) && this.fits(g, span));
     if (term === "GA") return free((g) => g.term === "GA");
     const remoteHere = () => free((g) => g.remote && g.term === term);
@@ -384,6 +389,11 @@ export class Airport {
     }
     let pool = free((g) => !g.remote && g.term === term);
     if (!pool.length && term === "T2") pool = free((g) => !g.remote && g.term !== "T1" && g.term !== "GA");
+    if (yields && term === "T2") {
+      const T2_BRIDGES_KEPT_FOR_INTERNATIONAL = 8;
+      const freeBridges = free((g) => !g.remote && g.term === "T2").length;
+      if (freeBridges <= T2_BRIDGES_KEPT_FOR_INTERNATIONAL) pool = [];
+    }
     if (!pool.length) pool = remoteHere();
     if (!pool.length) pool = remoteAny();
     return pool;
@@ -391,9 +401,10 @@ export class Airport {
 
   pickGate(airlineCode, near, span, intl, priv, prop) {
     const term = this.terminalFor(airlineCode, intl, priv);
-    let pool = this.standPool(term, span, prop);
+    const yields = !priv && this.t2Yields(airlineCode);
+    let pool = this.standPool(term, span, prop, yields);
     // terminal full: a live plane takes the spot of one we only placed from the schedule
-    if (!pool.length && this.evict) {
+    if (!pool.length && this.evict && !(yields && term === "T2")) {
       const g = this.gates.find((x) => x.term === term && x.busy && this.evict(x.busy));
       if (g) { g.busy = null; pool = [g]; }
     }
