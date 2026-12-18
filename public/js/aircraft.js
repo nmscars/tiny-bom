@@ -133,7 +133,7 @@ export const LIVERIES = {
   ABY: { top: W, belly: "#e6e7e8", bellyLine: -0.6, fin: { style: "airarabia", c: ["#d71920", "#ffffff", "#9aa0a6"] }, engine: W, winglet: "#d71920", name: "airarabia.com", nameColor: "#d71920", font: "700" },
   OMA: { top: W, belly: W, wedges: [{ c: "#1a5fa0", t0: 0, t1: 0.55, y0: 0.55, y1: -0.85, width: 0.12 }, { c: "#2aa6c9", t0: 0, t1: 0.55, y0: 0.35, y1: -1.0, width: 0.1 }, { c: "#c8a25a", t0: 0, t1: 0.5, y0: 0.75, y1: -0.72, width: 0.04 }], fin: { style: "omanair", c: ["#1aa3c4", "#1f5ea8", "#c8a25a"] }, engine: W, winglet: "#1f5ea8", name: "OMAN AIR", nameColor: "#6b7176", font: "600" },
   GFA: { top: "#f7f3ea", belly: "#f7f3ea", wedges: [{ c: "#c8a25a", t0: 0, t1: 0.22, y0: 0.6, y1: -0.6, width: 0.07 }], fin: { style: "gulfair", c: ["#f5eedc", "#c8a25a"] }, engine: "#c8a25a", winglet: "#c8a25a", name: "GULF AIR", nameColor: "#1c2a5a", font: "700" },
-  KAC: { top: W, belly: W, cheat: [{ c: "#0d5aa7", y0: -0.3, y1: -0.15 }], fin: { style: "solid", c: ["#0d5aa7"] }, engine: W, name: "KUWAIT AIRWAYS", nameColor: "#0d5aa7", font: "600" },
+  KAC: { top: W, belly: "#1b3f9e", bellyLine: -1.3, sweep: [0.5, 2.4], bellyEdge: { c: "#29a8ef", w: 0.08 }, fin: { style: "kuwait", c: ["#1b3f9e", "#29a8ef"] }, engine: "#2350b0", winglet: "#1b3f9e", name: "KUWAIT", nameArabic: "الكويتية", nameColor: "#1f3f9a", font: "600", fontFamily: "Georgia, 'Times New Roman', serif" },
   SVA: { top: "#f3efe1", belly: "#f3efe1", cheat: [{ c: "#b8963e", y0: -0.2, y1: -0.16, t0: 0.03, t1: 0.97 }], fin: { style: "saudia", c: ["#1f2462", "#c9a45c"] }, engine: "#f3efe1", winglet: "#1f2462", name: "SAUDIA", nameArabic: "السعودية", nameColor: "#1f2462", font: "500", fontFamily: "Georgia, 'Times New Roman', serif" },
   KNE: { top: W, belly: "#0b8fb3", bellyLine: -0.4, fin: { style: "diag", c: ["#0b8fb3", "#5ec8e0", "#ffffff"] }, engine: "#0b8fb3", name: "flynas", nameColor: "#0b8fb3", font: "700" },
   IAD: { top: W, belly: "#c8102e", bellyLine: -0.48, fin: { style: "stripes", c: ["#c8102e", "#ffffff", "#c8102e"] }, engine: W, winglet: "#c8102e", name: "AirAsia India", nameColor: "#c8102e", font: "700" },
@@ -1280,6 +1280,28 @@ function drawFin(liv, mirror = false) {
         g.beginPath(); g.moveTo(cx - d * S * 0.18, cy + S * 0.06);
         g.quadraticCurveTo(cx, cy + S * 0.24, cx + d * S * 0.16, cy + S * 0.15); g.stroke();
       }
+      break;
+    }
+    case "kuwait": {
+      // White leading edge, a light-blue stripe, then a blue field that
+      // darkens toward the root, with halftone dots and a white bird.
+      g.fillStyle = "#ffffff"; g.fillRect(0, 0, S, S);
+      const edgeX = (y, off) => S * (0.04 + off) + (S * 0.56) * (y / S);
+      const poly = (off, fill) => { g.fillStyle = fill; g.beginPath(); g.moveTo(0, 0); g.lineTo(edgeX(0, off), 0); g.lineTo(edgeX(S, off), S); g.lineTo(0, S); g.closePath(); g.fill(); };
+      poly(0.12, c[1]);
+      poly(0.07, "#ffffff");
+      const gr = g.createLinearGradient(S * 0.3, 0, 0, S); gr.addColorStop(0, c[1]); gr.addColorStop(1, c[0]);
+      poly(0.05, gr);
+      g.fillStyle = "rgba(10,30,90,0.35)";
+      for (let y = S * 0.45; y < S; y += 9) for (let x = 0; x < edgeX(y, 0.05); x += 9) {
+        const r = 1 + 2.6 * ((y - S * 0.45) / (S * 0.55));
+        g.beginPath(); g.arc(x + ((y / 9) % 2 ? 4.5 : 0), y, r, 0, Math.PI * 2); g.fill();
+      }
+      g.fillStyle = "#ffffff"; g.beginPath();
+      // The bird faces forward (toward the leading edge).
+      g.moveTo(S * 0.46, S * 0.5); g.quadraticCurveTo(S * 0.28, S * 0.4, S * 0.12, S * 0.43);
+      g.quadraticCurveTo(S * 0.28, S * 0.45, S * 0.34, S * 0.5); g.quadraticCurveTo(S * 0.28, S * 0.52, S * 0.2, S * 0.56);
+      g.quadraticCurveTo(S * 0.34, S * 0.56, S * 0.46, S * 0.5); g.closePath(); g.fill();
       break;
     }
     case "spicejet": {
