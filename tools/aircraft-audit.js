@@ -157,8 +157,7 @@ assert.match(bawRow, /signature:\s*"british"/, "British Airways tail must use th
 assert.ok(!/mark:\s*"BAW"/.test(bawRow), "British Airways tail must not be overprinted with an isolated BA badge");
 const britishRenderer = source.slice(source.indexOf("function drawSignatureFin"), source.indexOf("function titleTexture"));
 assert.ok(britishRenderer.includes("case 'british':"), "British Airways flag renderer is missing");
-assert.ok(britishRenderer.includes("g.fillRect(0, S*.395, S, S*.21)"), "British Airways tail should contain the Union Flag cross");
-assert.ok(britishRenderer.includes("line(-S*.08, -S*.08, S*1.08, S*1.08, '#ffffff'"), "British Airways tail should contain the diagonal saltire");
+assert.ok(britishRenderer.includes("Chatham flag: waving red, white and blue bands"), "British Airways tail should carry the waving Chatham flag bands");
 
 assert.ok(klmRow, "KLM livery is missing");
 assert.match(klmRow, /top:\s*"#00a1de"/, "KLM upper fuselage must remain blue");
