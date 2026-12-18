@@ -388,8 +388,14 @@ function syncScheduled() {
       // The board's scheduled/revised departure time drives pushback. A runwayTime
       // is actual take-off data and must never be replayed as a new departure.
       const pushbackAt = d.pushbackAt;
+      // The board is only re-read every few hours. If our copy is older than half
+      // an hour before this pushback, a delay may not be in it, so the plane waits
+      // at the gate until its real transponder shows it moving (then we hand over).
+      const boardOld = pushbackAt - (state.boardFetchedAt || 0) > 30 * 60e3;
       if (now < pushbackAt) {
         if (age <= 3 * 3600e3) want.set(key, { f, d });
+      } else if (boardOld) {
+        if (now - pushbackAt < 3 * 3600e3) want.set(key, { f, d, holding: true });
       } else if (now - pushbackAt < 18 * 60e3) {
         leave.set(key, { f, d });
       }
@@ -418,7 +424,7 @@ function syncScheduled() {
       }
       continue;
     }
-    if (want.has(hex)) { p.nextDep = want.get(hex).d || null; continue; }
+    if (want.has(hex)) { p.nextDep = want.get(hex).d || null; p.holdForLive = !!want.get(hex).holding; continue; }
     if (leave.has(hex)) {
       if (!p.pushbackWaitReason) p.pushbackWaitReason = "pushback queue";
       continue;
@@ -437,6 +443,7 @@ function syncScheduled() {
       p.board = f;
       p.arrival = f;
       p.nextDep = d || null;
+      p.holdForLive = !!want.get(key)?.holding;
       p.setShown?.(true);
       checkRegType(p);
       n++;
@@ -740,7 +747,10 @@ function statusLine(p, route) {
       ? ` Next out${nd.pairedGuess ? " (probably, going by the flight number)" : ""}: ${nd.label || "its next flight"} to ${nd.ap?.name || "?"} at ${hm(nd.time)}.`
       : p.ac?.r ? " Its next flight isn't on the board for the next few hours, so it's staying put." : "";
     const service = p.turnaround ? ` Ground handling: ${p.turnaround.label.toLowerCase()} (${Math.round(p.turnaround.progress * 100)}% complete).` : "";
-    return `At the gate. The airport's board says it landed${t ? ` at ${t}` : ""}.${next} Its transponder is off, so the gate is our guess.${service}`;
+    const hold = p.holdForLive && state.boardFetchedAt
+      ? ` That time has passed, but we last read the airport board at ${hm(state.boardFetchedAt)}, so it may be delayed. It stays here until its transponder shows it moving.`
+      : "";
+    return `At the gate. The airport's board says it landed${t ? ` at ${t}` : ""}.${next}${hold} Its transponder is off, so the gate is our guess.${service}`;
   }
   if (p.mover) {
     const rw = p.plan?.runway ? `runway ${p.plan.runway}` : "the runway";
