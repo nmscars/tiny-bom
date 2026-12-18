@@ -97,7 +97,7 @@ assert.match(klmRow, /belly:\s*"#f5f7f7"/, "KLM lower fuselage must be white");
 assert.match(klmRow, /bellyLine:\s*-0\.08/, "KLM blue/white separation must sit around the fuselage midline");
 assert.match(klmRow, /sweep:\s*\[0\.3,\s*-1\.15\]/, "KLM nose sweep should carry blue down over the nose");
 assert.match(klmRow, /signature:\s*"klmwhite"/, "KLM tail must use the white-fin signature");
-assert.match(klmRow, /markColor:\s*"#003b7a"/, "KLM crown and wordmark must be blue");
+assert.match(klmRow, /markColor:\s*"#00a1de"/, "KLM crown and wordmark must be KLM light blue");
 const signatureRenderer = source.slice(source.indexOf("function drawSignatureFin"), source.indexOf("function titleTexture"));
 assert.ok(signatureRenderer.includes("case 'klmwhite':"), "KLM white tail signature renderer is missing");
 const klmVariant = variantMatch[1].match(/"KLM:classic":\s*\{([\s\S]*?)\n  \}/);

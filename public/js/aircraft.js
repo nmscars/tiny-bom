@@ -143,14 +143,14 @@ export const LIVERIES = {
   CPA: { top: W, belly: "#d9ddda", bellyLine: -0.56, cheat: [{ c: "#006b62", y0: -0.24, y1: -0.17, t0: 0.22, t1: 0.96 }], fin: { style: "cathay", signature: "cathay", c: ["#f8f9f6", "#006b62"], mark: "CPA", markColor: "#006b62" }, engine: W, winglet: "#006b62", name: "CATHAY PACIFIC", nameColor: "#006b62", font: "600" },
   BAW: { top: W, belly: "#1f2d6e", bellyLine: -0.6, fin: { style: "british", signature: "british", c: ["#1f2d6e", "#d01c2b", "#ffffff", "#3d63a2"] }, engine: "#26409a", winglet: "#1f2d6e", name: "BRITISH AIRWAYS", nameColor: "#1f2d6e", font: "600" },
   VIR: { top: W, belly: "#d0d3d6", bellyLine: -0.7, sweep: [0.2, 0.9], fin: { style: "virgin", c: ["#c8102e", "#ffffff"] }, engine: "#c8102e", winglet: "#c8102e", name: "virgin atlantic", nameColor: "#4b2a52", font: "italic 600" },
-  DLH: { top: W, belly: "#dfe1e1", bellyLine: -0.56, cheat: [{ c: "#0a1d3d", y0: -0.25, y1: -0.18, t0: 0.18, t1: 0.96 }], fin: { style: "lufthansa", signature: "lufthansa", c: ["#071b49", "#ffcc00"] }, engine: "#e5e7e8", winglet: "#0a1d3d", name: "Lufthansa", nameColor: "#0a1d3d", font: "700" },
-  AFR: { top: W, belly: "#dfe2e4", bellyLine: -0.57, cheat: [{ c: "#0b2f6b", y0: -0.24, y1: -0.17, t0: 0.18, t1: 0.96 }, { c: "#d4202a", y0: -0.32, y1: -0.27, t0: 0.18, t1: 0.92 }], fin: { style: "airfrance", signature: "airfrance", c: ["#ffffff", "#0b2f6b", "#d4202a"], mark: "AFR", markColor: "#0b2f6b" }, engine: W, name: "AIRFRANCE", nameColor: "#0b2f6b", font: "700" },
-  KLM: { top: "#00a1de", belly: "#f5f7f7", bellyLine: -0.08, sweep: [0.3, -1.15], cheat: [{ c: "#003b7a", y0: -0.2, y1: -0.145, t0: 0.22, t1: 0.96 }], fin: { style: "solid", signature: "klmwhite", c: ["#f8faf8", "#003b7a"], mark: "KLM", markColor: "#003b7a" }, engine: "#e5e8ec", winglet: "#00a1de", name: "KLM", tagline: "ROYAL DUTCH AIRLINES", nameColor: "#003b7a", font: "800" },
-  SWR: { top: W, belly: W, fin: { style: "solid", c: ["#d52b1e"] }, engine: W, name: "SWISS", nameColor: "#111111", font: "800" },
+  DLH: { top: W, belly: "#0a1d4d", bellyLine: -1.3, sweep: [0.27, 2.6], fin: { style: "lufthansa", signature: "lufthansa", c: ["#0a1d4d", "#ffffff"] }, engine: "#e3e6ea", winglet: "#0a1d4d", name: "Lufthansa", nameColor: "#0a1d4d", font: "700" },
+  AFR: { top: W, belly: W, fin: { style: "airfrance", signature: "airfrance", c: ["#ffffff", "#0b2f6b", "#d4202a"] }, engine: W, winglet: "#0b2f6b", name: "AIRFRANCE", nameColor: "#0b2f6b", font: "800" },
+  KLM: { top: "#00a1de", belly: "#f5f7f7", bellyLine: -0.08, sweep: [0.3, -1.15], cheat: [{ c: "#003b7a", y0: -0.2, y1: -0.145, t0: 0.22, t1: 0.96 }], fin: { style: "solid", signature: "klmwhite", c: ["#f8faf8", "#00a1de"], mark: "KLM", markColor: "#00a1de" }, engine: "#e5e8ec", winglet: "#00a1de", name: "KLM", tagline: "ROYAL DUTCH AIRLINES", nameColor: "#003b7a", font: "800" },
+  SWR: { top: W, belly: W, fin: { style: "solid", signature: "swiss", c: ["#e2101b"] }, engine: W, name: "SWISS", nameColor: "#e2101b", font: "800" },
   UAL: { top: W, belly: "#0b2c5d", bellyLine: -0.28, cheat: [{ c: "#0b2c5d", y0: -0.29, y1: -0.18, t0: 0.18, t1: 0.97 }], fin: { style: "united", signature: "united", c: ["#0b2f62", "#59a2d8", "#ffffff"], mark: "UAL", markColor: "#ffffff" }, engine: "#0b2c5d", winglet: "#0b2c5d", name: "UNITED", nameColor: "#0b2c5d", font: "800" },
   AAL: { top: "#c9ced3", belly: "#c9ced3", fin: { style: "stripes", c: ["#9fb3c8", "#c8102e", "#0b3d91"] }, engine: "#c9ced3", name: "American", nameColor: "#0b3d91", font: "700" },
   DAL: { top: W, belly: "#0b3366", bellyLine: -0.4, cheat: [{ c: "#0b3366", y0: -0.28, y1: -0.18, t0: 0.18, t1: 0.96 }], fin: { style: "delta", signature: "delta", c: ["#003366", "#c8102e", "#ffffff"], mark: "DAL", markColor: "#ffffff" }, engine: "#0b3366", name: "DELTA", nameColor: "#0b3366", font: "800" },
-  THY: { top: W, belly: "#e3e4e3", bellyLine: -0.56, cheat: [{ c: "#c8102e", y0: -0.24, y1: -0.16, t0: 0.18, t1: 0.96 }], fin: { style: "turkish", signature: "turkish", c: ["#c8102e", "#ffffff"], mark: "THY", markColor: "#ffffff" }, engine: W, winglet: "#c8102e", name: "TURKISH AIRLINES", nameColor: "#c8102e", font: "700" },
+  THY: { top: W, belly: W, fin: { style: "turkish", signature: "turkish", c: ["#c8102e", "#ffffff"] }, engine: W, winglet: "#c8102e", name: "TURKISH AIRLINES", nameColor: "#1f3a8a", font: "700" },
   ALK: { top: W, belly: W, cheat: [{ c: "#1f3d7a", y0: -0.3, y1: -0.2 }, { c: "#e86a1d", y0: -0.37, y1: -0.3 }], fin: { style: "diag", c: ["#1f3d7a", "#e86a1d", "#ffffff"] }, engine: W, name: "SriLankan", nameColor: "#1f3d7a", font: "600" },
   ETH: { top: W, belly: W, fin: { style: "bands", c: ["#007a3d", "#ffd100", "#d4202a", "#007a3d"] }, engine: W, winglet: "#007a3d", name: "Ethiopian", nameColor: "#007a3d", font: "700" },
   KQA: { top: W, belly: W, cheat: [{ c: "#b5121b", y0: -0.3, y1: -0.15 }], fin: { style: "solid", c: ["#b5121b"] }, engine: W, name: "Kenya Airways", nameColor: "#b5121b", font: "700" },
@@ -311,9 +311,9 @@ export const LIVERY_VARIANTS = {
     engine: "#0b2c5d", winglet: "#0b2c5d",
   },
   "DLH:retro": {
-    variantLabel: "Classic white crane",
-    fin: { style: "solid", signature: "lufthansa-classic", c: ["#071b49", "#f8f9f6"] },
-    belly: "#dfe1e1", bellyLine: -0.56,
+    variantLabel: "Classic yellow roundel",
+    fin: { style: "solid", signature: "lufthansa-classic", c: ["#071b49", "#ffcc00"] },
+    belly: "#dfe1e1", bellyLine: -0.56, sweep: null,
     cheat: [{ c: "#0a1d3d", y0: -0.25, y1: -0.18, t0: 0.18, t1: 0.96 }],
     engine: "#e5e7e8", winglet: "#0a1d3d",
   },
@@ -1516,8 +1516,8 @@ function drawSignatureFin(g, style, c, S) {
       g.fillStyle = '#f8f8f6'; g.fillRect(0,0,S,S); g.fillStyle = color(1,'#c8102e'); g.beginPath(); g.arc(S*.55,S*.46,S*.29,0,Math.PI*2); g.fill();
       g.fillStyle = '#fff'; g.beginPath(); g.moveTo(S*.16,S*.66); g.quadraticCurveTo(S*.42,S*.43,S*.78,S*.25); g.quadraticCurveTo(S*.61,S*.49,S*.38,S*.72); g.closePath(); g.fill(); break;
     }
-    case 'lufthansa': {
-      // Current Lufthansa tail: navy fin with a gold roundel and navy crane.
+    case 'lufthansa-classic': {
+      // Pre-2018 Lufthansa tail: navy fin with a gold roundel and navy crane.
       const navy = color(0, '#071b49'), gold = color(1, '#ffcc00');
       const cx = S * 0.52, cy = S * 0.48, r = S * 0.33;
       g.fillStyle = navy; g.fillRect(0, 0, S, S);
@@ -1545,8 +1545,8 @@ function drawSignatureFin(g, style, c, S) {
       g.lineTo(S*.48,S*.49); g.closePath(); g.fill();
       break;
     }
-    case 'lufthansa-classic': {
-      // Classic scheme: white crane in a white outlined circle on navy.
+    case 'lufthansa': {
+      // Current (2018) Lufthansa tail: white crane in a white outlined circle on navy.
       const navy = color(0, '#071b49'), white = color(1, '#f8f9f6');
       const cx = S * 0.52, cy = S * 0.48, r = S * 0.32;
       g.fillStyle = navy; g.fillRect(0, 0, S, S);
@@ -1702,23 +1702,63 @@ function drawSignatureFin(g, style, c, S) {
       break;
     }
     case 'airfrance': {
-      g.fillStyle='#fafaf8'; g.fillRect(0,0,S,S); g.fillStyle=color(1,'#0b2f6b'); g.beginPath(); g.moveTo(S*.12,S); g.lineTo(S*.43,0); g.lineTo(S*.59,0); g.lineTo(S*.28,S); g.closePath(); g.fill(); g.fillStyle=color(2,'#d4202a'); g.beginPath(); g.moveTo(S*.42,S); g.lineTo(S*.73,0); g.lineTo(S*.85,0); g.lineTo(S*.54,S); g.closePath(); g.fill(); break;
+      // Air France: white fin with navy bands and pinstripes running parallel
+      // to the leading edge, and a red band low on the trailing side.
+      const img = g.getImageData(0, 0, S, S), px = img.data;
+      const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+      const N = hex(color(1, '#0b2f6b')), Rd = hex(color(2, '#d4202a')), Wt = hex('#fafaf8');
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const le = S * 0.3 + 0.7 * y, te = 0.22 * y, u = (le - x) / Math.max(1, le - te), v = y / S;
+        let c = Wt;
+        if (u > 0.07 && u < 0.27) c = N;
+        else if (u > 0.31 && u < 0.35) c = N;
+        else if (u > 0.39 && u < 0.42) c = N;
+        else if (u > 0.47 && u < 0.66 && v > 0.42 + (u - 0.47) * 0.6) c = Rd;
+        const i = (y * S + x) * 4; px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; px[i + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+      break;
     }
     case 'klmwhite': {
-      // Current KLM tail: white fin with the blue crown and KLM wordmark.
-      const blue = color(1, '#003b7a');
+      // Current KLM tail: white fin with the light-blue crown above the KLM wordmark.
+      const blue = color(1, '#00a1de');
       g.fillStyle = color(0, '#f8faf8'); g.fillRect(0, 0, S, S);
       g.fillStyle = blue;
-      g.beginPath();
-      g.moveTo(S*.22,S*.36); g.lineTo(S*.31,S*.17); g.lineTo(S*.4,S*.32);
-      g.lineTo(S*.5,S*.12); g.lineTo(S*.6,S*.32); g.lineTo(S*.69,S*.17);
-      g.lineTo(S*.78,S*.36); g.lineTo(S*.72,S*.43); g.lineTo(S*.28,S*.43);
-      g.closePath(); g.fill();
-      g.fillRect(S*.29,S*.47,S*.42,S*.035);
+      const cx = S * 0.52, by = S * 0.46;               // crown base centre
+      g.fillRect(cx - S * 0.15, by, S * 0.3, S * 0.05);  // band
+      for (const [dx, h] of [[-0.11, 0.1], [0, 0.14], [0.11, 0.1]]) {
+        g.beginPath(); g.arc(cx + S * dx, by - S * h * 0.45, S * 0.05, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(cx + S * dx, by - S * (h + 0.02), S * 0.022, 0, Math.PI * 2); g.fill();
+      }
+      g.fillRect(cx - S * 0.008, by - S * 0.25, S * 0.016, S * 0.08);   // cross on top
+      g.fillRect(cx - S * 0.03, by - S * 0.225, S * 0.06, S * 0.016);
+      break;
+    }
+    case 'swiss': {
+      // SWISS: red band across the fin (white tip and root) with the white cross.
+      g.fillStyle = '#f8f8f6'; g.fillRect(0, 0, S, S);
+      g.fillStyle = color(0, '#e2101b'); g.fillRect(0, S * 0.06, S, S * 0.72);
+      g.fillStyle = '#ffffff';
+      const cx = S * 0.56, cy = S * 0.42, a = S * 0.07, l = S * 0.2;
+      g.fillRect(cx - a, cy - l, a * 2, l * 2); g.fillRect(cx - l, cy - a, l * 2, a * 2);
       break;
     }
     case 'turkish': {
-      g.fillStyle=color(0,'#c8102e'); g.fillRect(0,0,S,S); g.fillStyle=color(1,'#fff'); g.beginPath(); g.arc(S*.48,S*.48,S*.25,0,Math.PI*2); g.fill(); g.fillStyle=color(0,'#c8102e'); g.beginPath(); g.arc(S*.58,S*.42,S*.2,0,Math.PI*2); g.fill(); g.fillStyle=color(1,'#fff'); g.beginPath(); g.arc(S*.76,S*.28,S*.055,0,Math.PI*2); g.fill(); break;
+      // Turkish Airlines: red fin with a white ring holding the white wild goose.
+      g.fillStyle = color(0, '#c8102e'); g.fillRect(0, 0, S, S);
+      const cx = S * 0.56, cy = S * 0.58, r = S * 0.27;
+      g.strokeStyle = color(1, '#fff'); g.lineWidth = S * 0.04;
+      g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = color(1, '#fff');
+      g.beginPath();                                   // swept wing
+      g.moveTo(cx - r * 0.8, cy + r * 0.05);
+      g.quadraticCurveTo(cx - r * 0.1, cy - r * 0.15, cx + r * 0.75, cy - r * 0.55);
+      g.quadraticCurveTo(cx + r * 0.2, cy + r * 0.05, cx - r * 0.8, cy + r * 0.05); g.fill();
+      g.beginPath();                                   // body curving below
+      g.moveTo(cx - r * 0.75, cy + r * 0.12);
+      g.quadraticCurveTo(cx, cy + r * 0.75, cx + r * 0.55, cy + r * 0.1);
+      g.quadraticCurveTo(cx + r * 0.05, cy + r * 0.45, cx - r * 0.75, cy + r * 0.12); g.fill();
+      break;
     }
     case 'korean': {
       g.fillStyle='#fafaf8'; g.fillRect(0,0,S,S); g.fillStyle=color(1,'#173b74'); g.beginPath(); g.arc(S*.5,S*.45,S*.25,Math.PI*.5,Math.PI*1.5); g.fill(); g.fillStyle=color(2,'#e04c55'); g.beginPath(); g.arc(S*.5,S*.45,S*.25,-Math.PI*.5,Math.PI*.5); g.fill(); g.fillStyle=color(2,'#e04c55'); g.beginPath(); g.arc(S*.5,S*.325,S*.125,0,Math.PI*2); g.fill(); g.fillStyle=color(1,'#173b74'); g.beginPath(); g.arc(S*.5,S*.575,S*.125,0,Math.PI*2); g.fill(); break;
