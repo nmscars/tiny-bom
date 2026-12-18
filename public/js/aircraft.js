@@ -155,7 +155,7 @@ export const LIVERIES = {
   ETH: { top: W, belly: W, fin: { style: "solid", signature: "ethiopian", c: ["#ffffff", "#3a9a35", "#f7d417", "#e5262a"] }, engine: W, winglet: "#3a9a35", name: "Ethiopian", nameColor: "#e5262a", font: "600", fontFamily: "Georgia, 'Times New Roman', serif" },
   KQA: { top: W, belly: "#d9dcdc", bellyLine: -0.55, wedges: [{ c: "#d8232a", t0: 0.1, t1: 0.34, y0: 0.75, y1: -1.0, width: 0.5 }, { c: "#0a8a4a", t0: 0.02, t1: 0.26, y0: 0.55, y1: -1.25, width: 0.48 }], fin: { style: "solid", signature: "kenya", c: ["#d8232a", "#0a8a4a", "#ffffff"] }, engine: "#d8232a", winglet: "#d8232a", name: "Kenya Airways", tagline: "The Pride of Africa", nameColor: "#d8232a", font: "700" },
   MSR: { top: W, belly: W, fin: { style: "solid", c: ["#00265d"] }, engine: W, name: "EGYPTAIR", nameColor: "#00265d", font: "700" },
-  RJA: { top: W, belly: "#2b2b2b", bellyLine: -0.55, fin: { style: "solid", c: ["#2b2b2b"] }, engine: "#2b2b2b", name: "ROYAL JORDANIAN", nameColor: "#2b2b2b", font: "500" },
+  RJA: { top: "#2c3936", belly: "#ece4d2", bellyLine: -0.5, cheat: [{ c: "#c9a24a", y0: -0.53, y1: -0.47, t0: 0.02, t1: 0.97 }], wedges: [{ c: "#d4202f", t0: 0.72, t1: 0.92, y0: -0.62, y1: -0.85, width0: 0.04, width1: 0.18 }, { c: "#2f8a4a", t0: 0.7, t1: 0.88, y0: -0.72, y1: -0.95, width0: 0.02, width1: 0.05 }], fin: { style: "solid", signature: "jordanian", c: ["#2c3936", "#c9a24a", "#d4202f"] }, engine: "#2c3936", winglet: "#d4202f", name: "ROYAL JORDANIAN", nameArabic: "الملكية الأردنية", nameColor: "#c9a24a", font: "500", fontFamily: "Georgia, 'Times New Roman', serif" },
   JZR: { top: W, belly: W, rear: { t: 0.24, slant: 0.05, c: ["#1aa7e0", "#47bfee", "#0d6fc4", "#1c4fa8", "#7fd3f5"] }, fin: { style: "mosaic", c: ["#1aa7e0", "#47bfee", "#0d6fc4", "#1c4fa8", "#7fd3f5"] }, engine: "#1a8fd6", winglet: "#47bfee", name: "Jazeera", nameColor: "#1a8fd6", font: "700" },
   UBG: { top: W, belly: "#1f5aa6", bellyLine: -0.5, fin: { style: "diag", c: ["#1f5aa6", "#e2231a", "#ffffff"] }, engine: W, name: "US-BANGLA", nameColor: "#1f5aa6", font: "700" },
   BBC: { top: W, belly: W, wedges: [{ c: "#d4202a", t0: 0.08, t1: 0.92, y0: -0.3, y1: -0.85, width: 0.1 }, { c: "#00704a", t0: 0.02, t1: 0.85, y0: -0.08, y1: -0.68, width: 0.12 }], fin: { style: "solid", signature: "biman", c: ["#ffffff", "#d4202a", "#00704a"] }, engine: W, winglet: "#d4202a", name: "BANGLADESH AIRLINES", nameColor: "#00704a", font: "700" },
@@ -1664,6 +1664,24 @@ function drawSignatureFin(g, style, c, S) {
       g.fillStyle = color(4, '#fff'); g.beginPath();
       g.moveTo(S * 0.15, S * 0.5); g.quadraticCurveTo(S * 0.45, S * 0.36, S * 0.72, S * 0.48);
       g.quadraticCurveTo(S * 0.45, S * 0.46, S * 0.3, S * 0.6); g.quadraticCurveTo(S * 0.25, S * 0.52, S * 0.15, S * 0.5); g.fill();
+      break;
+    }
+    case 'jordanian': {
+      // Royal Jordanian: dark charcoal-green fin, red tip, gold crown and two thin gold lines at the root.
+      g.fillStyle = color(0, '#2c3936'); g.fillRect(0, 0, S, S);
+      g.fillStyle = color(2, '#d4202f'); g.fillRect(0, 0, S, S * 0.05);
+      g.strokeStyle = color(1, '#c9a24a'); g.lineWidth = 2;
+      for (const y of [0.84, 0.9]) { g.beginPath(); g.moveTo(0, S * (y + 0.05)); g.quadraticCurveTo(S * 0.5, S * y, S, S * (y - 0.06)); g.stroke(); }
+      const cx = S * 0.48, cy = S * 0.42, w = S * 0.3;
+      g.fillStyle = color(1, '#c9a24a');
+      g.fillRect(cx - w / 2, cy + w * 0.18, w, w * 0.14);              // crown band
+      g.beginPath(); g.moveTo(cx - w / 2, cy + w * 0.18);
+      g.quadraticCurveTo(cx - w * 0.55, cy - w * 0.2, cx - w * 0.25, cy - w * 0.12);
+      g.quadraticCurveTo(cx, cy - w * 0.45, cx + w * 0.25, cy - w * 0.12);
+      g.quadraticCurveTo(cx + w * 0.55, cy - w * 0.2, cx + w / 2, cy + w * 0.18); g.closePath(); g.fill();
+      g.fillStyle = color(0, '#2c3936');
+      for (const dx of [-0.25, 0, 0.25]) { g.beginPath(); g.arc(cx + w * dx, cy + w * 0.02, w * 0.07, 0, Math.PI * 2); g.fill(); }
+      g.fillStyle = color(1, '#c9a24a'); g.beginPath(); g.arc(cx, cy - w * 0.48, w * 0.06, 0, Math.PI * 2); g.fill();
       break;
     }
     case 'qantas': {
