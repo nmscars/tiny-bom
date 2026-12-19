@@ -165,6 +165,9 @@ export const LIVERIES = {
   FDX: { top: W, belly: "#c2c4c6", bellyLine: -0.55, fin: { style: "fedex", signature: "fedex", c: ["#4d148c", "#ffffff", "#ff6200"] }, engine: "#4d148c", winglet: "#4d148c", name: "FedEx", nameParts: [{ t: "Fed", c: "#4d148c" }, { t: "Ex", c: "#ff6200" }], nameColor: "#4d148c", font: "800" },
   UPS: { top: "#4a2c16", belly: "#4a2c16", fin: { style: "bands", c: ["#4a2c16", "#4a2c16", "#ffb500", "#4a2c16"] }, engine: "#4a2c16", name: "UPS", nameColor: "#ffb500", font: "800" },
   DHK: { top: "#ffcc00", belly: "#ffcc00", cheat: [{ c: "#d40511", y0: -0.22, y1: -0.1 }], fin: { style: "dhl", signature: "dhl", c: ["#ffcc00", "#d40511"] }, engine: "#ffcc00", winglet: "#d40511", name: "DHL", nameColor: "#d40511", font: "italic 900" },
+  BCS: { top: "#ffcc00", belly: "#ffcc00", cheat: [{ c: "#d40511", y0: -0.22, y1: -0.1 }], fin: { style: "dhl", signature: "dhl", c: ["#ffcc00", "#d40511"] }, engine: "#ffcc00", winglet: "#d40511", name: "DHL", nameColor: "#d40511", font: "italic 900" },
+  BOX: { top: "#ffcc00", belly: "#ffcc00", cheat: [{ c: "#d40511", y0: -0.22, y1: -0.1 }], fin: { style: "dhl", signature: "dhl", c: ["#ffcc00", "#d40511"] }, engine: "#ffcc00", winglet: "#d40511", name: "DHL", nameColor: "#d40511", font: "italic 900" },
+  DHX: { top: "#ffcc00", belly: "#ffcc00", cheat: [{ c: "#d40511", y0: -0.22, y1: -0.1 }], fin: { style: "dhl", signature: "dhl", c: ["#ffcc00", "#d40511"] }, engine: "#ffcc00", winglet: "#d40511", name: "DHL", nameColor: "#d40511", font: "italic 900" },
   CLX: { top: W, belly: "#e8e8e8", fin: { style: "solid", c: ["#c8102e"] }, engine: W, name: "CARGOLUX", nameColor: "#2b2b2b", font: "700" },
   ANA: { top: W, belly: "#d8dde1", bellyLine: -0.55, cheat: [{ c: "#173d78", y0: -0.24, y1: -0.16, t0: 0.2, t1: 0.96 }, { c: "#36a9d6", y0: -0.32, y1: -0.26, t0: 0.2, t1: 0.96 }], wedges: [{ c: "#173d78", t0: 0.06, t1: 0.38, y0: -0.05, y1: 0.28, width0: 0.16, width1: 0.43 }, { c: "#36a9d6", t0: 0.08, t1: 0.4, y0: -0.22, y1: 0.13, width0: 0.07, width1: 0.16 }], fin: { style: "bands", signature: "ana", c: ["#102f69", "#173d78", "#36a9d6"], mark: "ANA", markColor: "#ffffff" }, engine: "#e5e8ec", winglet: "#173d78", name: "ANA", tagline: "INSPIRATION OF JAPAN", nameColor: "#173d78", font: "800" },
   JAL: { top: W, belly: "#ececea", bellyLine: -0.55, cheat: [{ c: "#c8102e", y0: -0.25, y1: -0.17, t0: 0.18, t1: 0.98 }], fin: { style: "jal", signature: "jal", c: ["#ffffff", "#c8102e"], mark: "JAL", markColor: "#ffffff" }, engine: W, winglet: "#c8102e", name: "JAPAN AIRLINES", nameColor: "#222222", font: "700" },
@@ -265,11 +268,8 @@ export const LIVERIES = {
   TUI: { top: W, belly: W, fin: { style: "solid", c: ["#c8102e"] }, engine: W, winglet: "#c8102e", name: "TUI", nameColor: "#c8102e", font: "800" },
 };
 
-// Other DHL operators wear the same yellow and red.
-for (const code of ["BCS", "BOX", "DHX"]) LIVERIES[code] ||= LIVERIES.DHK;
-
 export const LIVERY_VARIANTS = {
-  "QTR:cargo": { name: "QATAR CARGO", nameArabic: null, variantLabel: "Qatar Cargo" },
+  "QTR:cargo": { name: "QATAR CARGO", nameArabic: null, variantLabel: "Qatar Cargo", freighter: true },
   "AIC:heritage": {
     variantLabel: "Maharaja heritage",
     fin: { style: "airindia", signature: null, c: ["#b8173c", "#d5ad55", "#52213e"] },
@@ -343,9 +343,12 @@ function privateLivery(reg) {
   return { top: W, belly: "#f1f1ef", cheat: [{ c, y0: -0.2, y1: -0.175 }, { c: "#c9ccd0", y0: -0.235, y1: -0.215 }], fin: { style: "solid", c: [W] }, engine: "#eceded", name: reg || "", nameColor: "#5c6268", font: "600", reg: true };
 }
 
+// All-cargo airlines: their jets have no passenger windows.
+const CARGO_AIRLINES = new Set(["FDX", "UPS", "DHK", "BCS", "BOX", "DHX", "BDA", "CLX", "ABW", "CKS", "GTI", "MPH", "SQC", "CKK"]);
+
 export function liveryFor(airline, reg, variant = null) {
   if (airline && LIVERIES[airline.code]) {
-    const base = LIVERIES[airline.code];
+    const base = CARGO_AIRLINES.has(airline.code) ? { ...LIVERIES[airline.code], freighter: true } : LIVERIES[airline.code];
     const special = variant ? LIVERY_VARIANTS[`${airline.code}:${variant}`] : null;
     if (special) return { ...base, ...special, fin: { ...base.fin, ...(special.fin || {}) }, specialScheme: `${airline.code}:${variant}` };
     // Air India Express applies a different Indian-art tail treatment to each
@@ -2548,8 +2551,9 @@ function template(spec, liv, typeKey) {
     // image, so they sit flush with the skin instead of floating on separate strips.
     let paintTex = null;
     if (paint) {
-      const rows = [{ x0: cabinStart, x1: cabinEnd, a0: 1.2, a1: 1.38, pitch: spec.windowPitch || 0.86 }];
-      if (spec.upperDeck) rows.push({ x0: Math.max(cabinStart, f.L / 2 - f.L * spec.upperDeck), x1: cabinEnd, a0: 0.5, a1: 0.72, pitch: spec.windowPitch || 0.9 });
+      const freighter = liv.freighter || /^(A21F|B77F|B763F|B744F|B748F)$/.test(typeKey);
+      const rows = freighter ? [] : [{ x0: cabinStart, x1: cabinEnd, a0: 1.2, a1: 1.38, pitch: spec.windowPitch || 0.86 }];
+      if (spec.upperDeck && !freighter) rows.push({ x0: Math.max(cabinStart, f.L / 2 - f.L * spec.upperDeck), x1: cabinEnd, a0: 0.5, a1: 0.72, pitch: spec.windowPitch || 0.9 });
       paintTex = liveryImage(liv, f, paint.y0, paint.y1, { rows, doors: { x0: cabinStart, x1: cabinEnd, a0: 0.72, a1: 1.5, at: spec.doors || [0.06, 0.94], exits: spec.exits || [] } });
       winStrips.length = 0;
       doorStrips.length = 0;
@@ -2574,11 +2578,12 @@ function material(key, make) {
 
 export function buildAircraft(ac, airline) {
   const typeCode = String(ac.t || "").trim().toUpperCase();
-  const aircraft = typeCode === ac.t ? ac : { ...ac, t: typeCode };
+  let aircraft = typeCode === ac.t ? ac : { ...ac, t: typeCode };
   const spec = specFor(aircraft);
   // Qatar's freighters fly as QR 8xxx and carry "Qatar Cargo" titles
   const cargoQatar = airline?.code === "QTR" && /^QTR8\d{3}/.test(String(aircraft.flight || "").trim());
-  const liv = liveryFor(airline, aircraft.r, aircraft.liveryVariant || (cargoQatar ? "cargo" : null));
+  if (cargoQatar && !aircraft.liveryVariant) aircraft = { ...aircraft, liveryVariant: "cargo" };
+  const liv = liveryFor(airline, aircraft.r, aircraft.liveryVariant || null);
   const typeKey = spec.heli ? `HELI:${typeCode || aircraft.category || "unknown"}` : (TYPE_SPECS[typeCode] ? typeCode : "cat" + (aircraft.category || "A3"));
   const t = template(spec, liv, typeKey);
   const group = new THREE.Group();
