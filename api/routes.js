@@ -71,8 +71,21 @@ function slim(list, dir) {
   }).filter((f) => f.ap && (f.hex || f.cs || f.num));
 }
 
+// A saved copy of the board in Vercel's Runtime Cache survives new deployments,
+// so publishing an update doesn't spend another read of the monthly allowance.
+async function savedBoard() {
+  try { const { getCache } = await import("@vercel/functions"); return getCache({ namespace: "tinybom" }); }
+  catch { return null; }
+}
+
 export async function getRoutes() {
   if (memo && Date.now() - memo.t < BOARD_REFRESH_SECONDS * 1000) return memo.body;
+  const cache = await savedBoard();
+  const saved = await cache?.get("board-v1").catch(() => null);
+  if (saved?.flights?.length && Date.now() - saved.t < BOARD_REFRESH_SECONDS * 1000) {
+    memo = { t: saved.t, body: saved };
+    return saved;
+  }
   if (!KEY) return { flights: [], note: "no key" };
   const qs = "offsetMinutes=-180&durationMinutes=720&withLeg=true&direction=Both&withCancelled=false&withCodeshared=false&withCargo=true&withPrivate=false&withLocation=false";
   try {
@@ -82,9 +95,11 @@ export async function getRoutes() {
     const body = { t: Date.now(), source: "AeroDataBox", flights: [...slim(d.arrivals, "arr"), ...slim(d.departures, "dep")] };
     if (!body.flights.length) throw new Error("empty board");
     memo = { t: Date.now(), body };
+    await cache?.set("board-v1", body, { ttl: 2 * BOARD_REFRESH_SECONDS, name: "airport-board" }).catch(() => {});
     return body;
   } catch (error) {
     // A provider hiccup must not erase a previously valid board.
+    if (!memo && saved?.flights?.length) memo = { t: saved.t, body: saved };
     if (memo?.body?.flights?.length) return { ...memo.body, stale: true, staleAt: Date.now(), note: String(error.message || error) };
     throw error;
   }

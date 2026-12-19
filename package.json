@@ -14,5 +14,8 @@
     "test:turnaround": "node tools/turnaround-test.js",
     "test:service-routing": "node tools/service-routing-test.js",
     "test:departure-control": "node tools/departure-control-test.js"
+  },
+  "dependencies": {
+    "@vercel/functions": "^4.0.5"
   }
 }
