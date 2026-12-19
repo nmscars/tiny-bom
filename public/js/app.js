@@ -402,7 +402,9 @@ function withFlightAware(d) {
   }
   return out;
 }
+let faOff = false; // set once the server says no key is configured
 function askFlightAware(deps) {
+  if (faOff) return;
   const now = Date.now();
   const due = deps
     .filter((d) => d.pushbackAt && now >= d.pushbackAt - 45 * 60e3 && now <= d.pushbackAt + 3 * 3600e3)
@@ -414,7 +416,7 @@ function askFlightAware(deps) {
     faAskedAt.set(id, now);
     fetch(`/api/flightaware?ident=${encodeURIComponent(id)}`)
       .then((r) => r.json())
-      .then((a) => { if (a?.found) faInfo.set(id, a); })
+      .then((a) => { if (a?.note === "no key") faOff = true; else if (a?.found) faInfo.set(id, a); })
       .catch(() => {});
   }
 }
