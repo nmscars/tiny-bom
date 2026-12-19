@@ -3,7 +3,7 @@
 // roll out, turn off at a real exit, and taxi along real taxiways to a gate.
 // World coordinates: x = east, z = south (-north), y = up (metres).
 import * as THREE from "three";
-import { buildHoldingCircuit, resolveRunwayDesignation } from "./flight-planning.js";
+import { buildHoldingCircuit, resolveRunwayDesignation, runwayForWind } from "./flight-planning.js";
 import { arrivalHoldAlong } from "./runway-sequencing.js";
 import { rankGateCandidates } from "./gate-allocation.js";
 export { rankGateCandidates } from "./gate-allocation.js";
@@ -62,6 +62,7 @@ export class Airport {
     for (const e of this.ends) e.hdg = (Math.atan2(e.dir.x, -e.dir.y) * 180) / Math.PI; // track in degrees
     this.lastLanding = null;
     this.lastLandingAt = 0;
+    this.windRunway = null; // from Mumbai's weather report, when we have one
 
     // ---- taxiway graph (OSM ways share nodes at junctions, so equal coordinates join up)
     this.nodes = []; // Vector2
@@ -279,6 +280,16 @@ export class Airport {
     g.span = span || 36;
   }
 
+  setWind(wind) { this.windRunway = runwayForWind(wind, this.ends); }
+
+  // Best guess at the runway in use when no flight says: a landing seen in the
+  // last half hour, then the wind, then the last landing seen, then 27.
+  defaultEnd() {
+    const by = (n) => n && this.ends.find((e) => e.name === n);
+    if (this.lastLanding && Date.now() - this.lastLandingAt < 30 * 60e3) return by(this.lastLanding);
+    return by(this.windRunway) || by(this.lastLanding) || by("27") || this.ends[0];
+  }
+
   resolveRunway(value, preferred = null) {
     const name = resolveRunwayDesignation(value, this.ends.map((e) => e.name), preferred);
     return name ? this.ends.find((e) => e.name === name) || null : null;
@@ -303,7 +314,8 @@ export class Airport {
     if (this.lastLanding && now - this.lastLandingAt < 30 * 60e3) {
       return { name: this.lastLanding, source: "recent observed landing" };
     }
-    const fallback = this.ends.find((e) => e.name === "27") || this.ends[0];
+    if (this.windRunway) return { name: this.windRunway, source: "wind report" };
+    const fallback = this.defaultEnd();
     return fallback ? { name: fallback.name, source: "estimated default" } : null;
   }
 
@@ -587,7 +599,7 @@ export class Airport {
     const p2 = new THREE.Vector2(pos.x, pos.z);
     const start = this.nearestNode(p2);
     if (start < 0 || this.nodes[start].distanceTo(p2) > 400) return null;
-    const e = this.resolveRunway(runwayName) || this.ends.find((x) => x.name === this.lastLanding) || this.ends.find((x) => x.name === "27") || this.ends[0];
+    const e = this.resolveRunway(runwayName) || this.defaultEnd();
     const entry = e && [...e.exits].sort((a, b) => a.along - b.along)[0];
     if (!entry) return null;
     const r = this.route(start, entry.node);
@@ -599,7 +611,7 @@ export class Airport {
 
   // Departure from a gate: push back, taxi to the runway in use, take off and climb out.
   planTaxiOut(gate, runwayName, runwaySource = "estimated default") {
-    const e = this.resolveRunway(runwayName) || this.ends.find((x) => x.name === this.lastLanding) || this.ends.find((x) => x.name === "27") || this.ends[0];
+    const e = this.resolveRunway(runwayName) || this.defaultEnd();
     const entry = [...e.exits].sort((a, b) => a.along - b.along)[0];
     if (!e || !entry) return null;
     const r = this.route(gate.access, entry.node);

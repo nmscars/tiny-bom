@@ -392,8 +392,15 @@ export function buildScene(data, renderer) {
   add(ribbons(data.stands.map((p) => ({ p, w: 0.8 })), 0.75), COLORS.yellow);
 
   // City buildings: facades with windows, rooftop water tanks
-  const city = buildCity(data.buildings);
-  group.add(city.group);
+  // The 12,900 city buildings are built a moment after the airport is on screen,
+  // so the first view appears sooner (see info.buildCity, called by app.js).
+  let city = null;
+  info.buildCity = () => {
+    if (city) return;
+    city = buildCity(data.buildings);
+    group.add(city.group);
+    city.setNight(nightNow);
+  };
 
   // Hangars
   const hangars = new THREE.Mesh(
@@ -639,7 +646,7 @@ export function buildScene(data, renderer) {
   group.add(crowns, trunks);
 
   info.places.center = new THREE.Vector3(0, 0, 0);
-  info.setNight = (night) => { nightLights.visible = !!night; nightNow = !!night; city.setNight(nightNow); for (const m of detailed) m.setNight(nightNow); };
+  info.setNight = (night) => { nightLights.visible = !!night; nightNow = !!night; city?.setNight(nightNow); for (const m of detailed) m.setNight(nightNow); };
   info.modelsReady = Promise.all(waits);
   const tick = (now, dt, planes = new Map()) => {
     // Assign only compatible vehicles to active tasks and require a safe stand approach.

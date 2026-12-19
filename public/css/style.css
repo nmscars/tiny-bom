@@ -69,6 +69,7 @@ body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
 .brand h1 { font-family: var(--display); font-weight: 700; font-size: 24px; letter-spacing: -0.02em; margin: 0 0 4px; }
 .brand p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .brand #status { margin-top: 10px; }
+.brand .wx { margin-top: 8px; font-size: 12px; color: var(--muted); }
 .brand .credit { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--faint); }
 .brand .credit a { color: var(--muted); text-decoration: none; }
 .brand .credit a:hover { color: var(--ink); text-decoration: underline; }
@@ -111,6 +112,15 @@ body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
 #list .f { font-weight: 600; font-variant-numeric: tabular-nums; }
 #list .w { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #list .a { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+/* the airport's board: time · direction · flight · city · status */
+#list button.brow { grid-template-columns: 44px 14px auto 1fr auto; gap: 8px; }
+#list button.brow.off .f, #list button.brow.off .bt { color: var(--muted); }
+#list .bt { font-variant-numeric: tabular-nums; font-weight: 600; display: flex; flex-direction: column; line-height: 1.15; }
+#list .bt s { font-weight: 400; font-size: 11px; color: var(--faint); }
+#list .bd { color: var(--faint); font-size: 12px; }
+#list .bn { font-size: 11.5px; color: var(--faint); white-space: nowrap; }
+#list .bn.bad { color: #b4532a; }
+#list .bn.ok { color: var(--ok); }
 
 /* ---------- plane card ---------- */
 #card { left: 16px; bottom: 72px; width: 330px; padding: 16px 16px 12px; }
@@ -192,6 +202,7 @@ body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
   .brand > div > p { display: none; }
   .brand { padding: 8px 12px; }
   .brand #status { grid-column: 2; grid-row: 1; margin-top: 2px; }
+  .brand .wx { grid-column: 1 / -1; margin-top: 2px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .brand .credit { grid-column: 1 / -1; margin-top: 4px; padding-top: 4px; font-size: 10px; }
   .tools { top: auto; bottom: 66px; right: 10px; }
   #panel { top: auto; bottom: 66px; left: 10px; right: auto; width: auto; max-height: none; }

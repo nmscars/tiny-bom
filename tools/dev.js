@@ -6,6 +6,7 @@ import { getFlights } from "../api/flights.js";
 import { getRoutes } from "../api/routes.js";
 import { lookupFr24 } from "../api/fr24.js";
 import { checkDeparture } from "../api/flightaware.js";
+import weatherHandler from "../api/weather.js";
 import { getGateMap } from "../api/_gatemap.js";
 const root = path.resolve("public");
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json" };
@@ -30,6 +31,10 @@ http.createServer(async (req, res) => {
     try { const d = await checkDeparture((url.searchParams.get("ident") || "").toUpperCase()); res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(d)); }
     catch (e) { res.writeHead(200); res.end('{"found":false}'); }
     return;
+  }
+  if (url.pathname === "/api/weather") {
+    const fake = { setHeader() {}, status() { return fake; }, json(d) { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(d)); } };
+    return weatherHandler(req, fake);
   }
   if (url.pathname === "/api/gates") {
     try { const gates = await getGateMap(); res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ gates })); }

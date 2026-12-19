@@ -1,0 +1,123 @@
+// Real Mumbai weather on the model: haze, cloud and rain from the airport's
+// latest weather report (see api/weather.js). Pure description helpers are
+// exported separately so they can be tested in Node.
+import * as THREE from "three";
+
+const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+
+export function weatherKind(wx) {
+  const s = (wx?.wx || "").toUpperCase();
+  if (/TS/.test(s)) return "storm";
+  if (/RA|DZ|SH/.test(s)) return "rain";
+  if (/FG/.test(s)) return "fog";
+  if (/BR/.test(s)) return "mist";
+  if (/FU/.test(s)) return "smoke";
+  if (/HZ|DU|SA/.test(s)) return "haze";
+  return "clear";
+}
+
+const KIND_WORDS = { storm: "thunderstorm", rain: "rain", fog: "fog", mist: "mist", smoke: "smoky haze", haze: "haze" };
+const COVER_WORDS = ["clear skies", "a few clouds", "scattered clouds", "mostly cloudy", "overcast"];
+
+// "28° · smoky haze · light wind from the east-north-east"
+export function describeWeather(wx) {
+  if (!wx) return null;
+  const parts = [];
+  if (wx.temp != null) parts.push(`${Math.round(wx.temp)}°C`);
+  const kind = weatherKind(wx);
+  parts.push(kind !== "clear" ? KIND_WORDS[kind] : COVER_WORDS[wx.cover || 0]);
+  if (!wx.wspd || wx.wspd < 3) parts.push("calm");
+  else {
+    const strength = wx.wspd < 8 ? "light wind" : wx.wspd < 16 ? "breezy" : "windy";
+    parts.push(wx.wdir == null ? `${strength}, shifting` : `${strength} from the ${COMPASS[Math.round(wx.wdir / 45) % 8]}`);
+  }
+  return parts.join(" · ");
+}
+
+function cloudTexture() {
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  const g = c.getContext("2d");
+  for (let i = 0; i < 7; i++) {
+    const x = 34 + Math.random() * 60, y = 50 + Math.random() * 28, r = 22 + Math.random() * 18;
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, "rgba(255,255,255,0.9)"); grad.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grad; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+export function createWeather(scene, { mobile = false } = {}) {
+  const group = new THREE.Group(); group.name = "weather"; scene.add(group);
+
+  // clouds sit in a ring around the airport so they frame the view without hiding it
+  const cloudMat = new THREE.SpriteMaterial({ map: cloudTexture(), transparent: true, opacity: 0.55, depthWrite: false, fog: true });
+  const clouds = [];
+  for (let i = 0; i < 40; i++) {
+    const s = new THREE.Sprite(cloudMat);
+    const a = Math.random() * Math.PI * 2, r = 7000 + Math.random() * 20000;
+    const w = 2500 + Math.random() * 3500;
+    s.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+    s.scale.set(w, w * 0.45, 1);
+    s.visible = false;
+    group.add(s); clouds.push(s);
+  }
+
+  // rain: short streaks in a box that follows the camera's focus
+  const N = mobile ? 1200 : 2600;
+  const pos = new Float32Array(N * 6);
+  const seeds = new Float32Array(N * 3).map(() => Math.random());
+  const rainGeo = new THREE.BufferGeometry();
+  rainGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  const rainMat = new THREE.LineBasicMaterial({ color: 0xc8d2dc, transparent: true, opacity: 0.45, depthWrite: false });
+  const rain = new THREE.LineSegments(rainGeo, rainMat);
+  rain.frustumCulled = false; rain.visible = false; group.add(rain);
+  let fall = 0;
+
+  let current = null;
+  const state = { fogNear: 14000, fogFar: 60000, sunScale: 1, kind: "clear" };
+
+  function apply(wx, night) {
+    current = wx || current;
+    const w = current;
+    const kind = weatherKind(w);
+    state.kind = kind;
+    const vis = w?.visKm ?? 10;
+    // haze: pull the fog in as visibility drops, but never so far that the airport is lost
+    state.fogFar = vis >= 8 ? 60000 : Math.max(16000, vis * 8000);
+    state.fogNear = Math.max(2500, state.fogFar * 0.2);
+    const dayTint = { smoke: 0xd9d1c1, haze: 0xdcd6c8, mist: 0xd5d9dc, fog: 0xd0d4d7, rain: 0xbcc3c8, storm: 0xa9b0b6 }[kind] ?? 0xe7e3da;
+    const nightTint = { rain: 0x0e1622, storm: 0x0b111b, smoke: 0x161c28, haze: 0x161c28 }[kind] ?? 0x111b2b;
+    const tint = night ? nightTint : dayTint;
+    scene.background = new THREE.Color(tint);
+    scene.fog.color.setHex(tint);
+    scene.fog.near = state.fogNear; scene.fog.far = state.fogFar;
+    const cover = w?.cover || 0;
+    state.sunScale = (1 - 0.13 * cover) * (kind === "rain" ? 0.6 : kind === "storm" ? 0.45 : 1);
+    const count = [0, 6, 14, 26, 40][cover] + (kind === "rain" || kind === "storm" ? 10 : 0);
+    const height = Math.min(2600, Math.max(900, (w?.base || 3000) * 0.3048));
+    clouds.forEach((c, i) => { c.visible = i < Math.min(40, count); c.position.y = height + (i % 5) * 120; });
+    cloudMat.color.setHex(night ? 0x2a3344 : kind === "rain" || kind === "storm" ? 0xaab2ba : 0xffffff);
+    cloudMat.opacity = cover >= 3 ? 0.7 : 0.55;
+    rain.visible = kind === "rain" || kind === "storm";
+    rainMat.color.setHex(night ? 0x6f7f95 : 0xc8d2dc);
+    return state;
+  }
+
+  function tick(dt, target, camDist) {
+    if (!rain.visible) return;
+    const size = Math.min(6000, Math.max(260, camDist * 1.1));
+    const h = size * 0.6, len = size * 0.025;
+    fall = (fall + dt * size * 0.9) % h;
+    for (let i = 0; i < N; i++) {
+      const x = target.x + (seeds[i * 3] - 0.5) * size;
+      const z = target.z + (seeds[i * 3 + 2] - 0.5) * size;
+      const y = target.y + ((seeds[i * 3 + 1] * h - fall + h) % h);
+      const o = i * 6;
+      pos[o] = x; pos[o + 1] = y; pos[o + 2] = z;
+      pos[o + 3] = x + len * 0.08; pos[o + 4] = y - len; pos[o + 5] = z;
+    }
+    rainGeo.attributes.position.needsUpdate = true;
+  }
+
+  return { apply, tick, get weather() { return current; }, state };
+}

@@ -12,6 +12,18 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css" />
+  <link rel="modulepreload" href="/vendor/three/three.module.js" />
+  <link rel="modulepreload" href="/vendor/three/three.core.js" />
+  <link rel="modulepreload" href="/vendor/three/addons/OrbitControls.js" />
+  <link rel="modulepreload" href="/js/app.js" />
+  <link rel="modulepreload" href="/js/scene.js" />
+  <link rel="modulepreload" href="/js/planes.js" />
+  <link rel="modulepreload" href="/js/ground.js" />
+  <link rel="modulepreload" href="/js/aircraft.js" />
+  <link rel="modulepreload" href="/js/buildings.js" />
+  <link rel="modulepreload" href="/js/info.js" />
+  <link rel="modulepreload" href="/js/weather.js" />
+  <link rel="preload" href="/data/bom.json" as="fetch" crossorigin />
   <script type="importmap">
     { "imports": { "three": "/vendor/three/three.module.js", "three/addons/": "/vendor/three/addons/" } }
   </script>
@@ -27,6 +39,7 @@
       <p>A small live model of Mumbai airport. The planes are real. Tap one to see where it's off to.</p>
     </div>
     <span id="status" class="warn"><i></i>Connecting…</span>
+    <p id="wx" class="wx" hidden></p>
     <p class="credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · flight data <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> · <a href="#about" id="btn-about">more</a></p>
   </header>
 
@@ -44,6 +57,7 @@
       <button data-tab="arr" class="on" role="tab" aria-selected="true">Arrivals <span id="count-arr">0</span></button>
       <button data-tab="dep" role="tab" aria-selected="false">Departures <span id="count-dep">0</span></button>
       <button data-tab="ground" role="tab" aria-selected="false">On ground <span id="count-ground">0</span></button>
+      <button data-tab="board" role="tab" aria-selected="false">Board</button>
     </div>
     <ul id="list"><li class="empty">Looking for planes…</li></ul>
   </aside>

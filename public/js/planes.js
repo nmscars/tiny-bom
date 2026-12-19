@@ -471,7 +471,7 @@ export class Fleet {
       const leaving = !p.landedHere && this.isDepartingGround && this.isDepartingGround(p);
       if ((ac.gs ?? 0) < 4) plan = ap.planIntoStand(p.pos.clone(), p);
       if (!plan && leaving) {
-        plan = ap.planTaxiOutFrom(p.pos.clone(), ap.lastLanding || "27");
+        plan = ap.planTaxiOutFrom(p.pos.clone(), ap.defaultEnd()?.name || "27");
         if (plan) p.departing = true;
       }
       if (!plan && !leaving) plan = ap.planTaxiIn(p.pos.clone(), p);

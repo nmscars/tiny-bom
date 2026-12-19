@@ -6,6 +6,7 @@ import { Airport, Mover } from "./ground.js";
 import { evaluatePushbackClearance, sortPushbackQueue } from "./departure-control.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
 import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, normalizeAircraftIdentifier, pairedReturnLeg, sameAircraftIdentity } from "./flight-identity.js";
+import { createWeather, describeWeather } from "./weather.js";
 import { loadAircraftModels, onAircraftModel, setAircraftEnvironment, setAircraftNight } from "./aircraft.js";
 
 const $ = (s) => document.querySelector(s);
@@ -13,6 +14,9 @@ const POLL_MS = 5000;
 const GROUND_POSITION_STALE_MS = 12000;
 window.__timeScale = +new URLSearchParams(location.search).get("timescale") || 1; // testing aid: fast-forward estimated movement
 const BOM = toWorld(19.0887, 72.8679);
+
+// Ask for the first plane positions straight away, while the model is still being built.
+let firstFlights = fetch("/api/flights", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 
 // ---------------- renderer, scene, camera ----------------
 const canvasWrap = $("#stage");
@@ -43,19 +47,20 @@ sc.left = -6500; sc.right = 6500; sc.top = 6500; sc.bottom = -6500; sc.near = 10
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 1.5;
 scene.add(sun, sun.target);
+const weather = createWeather(scene, { mobile: isMobileDevice });
 let nightMode = false;
 let airportInfo = null;
 let airportTick = () => {};
 function setNightMode(enabled) {
   nightMode = !!enabled;
-  scene.background = new THREE.Color(nightMode ? 0x111b2b : 0xe7e3da);
-  scene.fog.color.setHex(nightMode ? 0x111b2b : 0xe7e3da);
+  const wxState = weather.apply(null, nightMode); // sky colour, haze, cloud and rain
   hemi.color.setHex(nightMode ? 0x7f95c8 : 0xfdfbf6);
   hemi.groundColor.setHex(nightMode ? 0x172235 : 0xc9c2b2);
   hemi.intensity = nightMode ? 0.48 : 1.7;
   ambient.intensity = nightMode ? 0.2 : 0.55;
   sun.color.setHex(nightMode ? 0x8fa7d5 : 0xfff4e6);
-  sun.intensity = nightMode ? 0.12 : 1.9;
+  sun.intensity = (nightMode ? 0.12 : 1.9) * wxState.sunScale;
+  hemi.intensity *= 0.75 + 0.25 * wxState.sunScale;
   setAircraftNight(nightMode);
   if (airportInfo?.setNight) airportInfo.setNight(nightMode);
   const button = $("#btn-night");
@@ -926,8 +931,72 @@ function scheduleList() {
   if (listTimer) return;
   listTimer = setTimeout(() => { listTimer = null; renderList(); }, 400);
 }
+// ---- the airport's own board: next flights in and out, with delays ----
+const hmIST = (ms) => new Date(ms).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" });
+function boardRows(now = Date.now()) {
+  return (state.boardList || [])
+    .filter((f) => f.scheduledTime || f.time)
+    .map((f) => ({ f, at: f.time || f.scheduledTime }))
+    .filter((x) => x.at >= now - 15 * 60e3 && x.at <= now + 6 * 3600e3)
+    .sort((a, b) => a.at - b.at)
+    .slice(0, 14);
+}
+function boardNote(f, now = Date.now(), plane = null) {
+  const st = String(f.status || "");
+  if (plane && f.dir === "arr" && plane.onGround && !/cancel/i.test(st)) return { text: "Landed", cls: "" };
+  if (plane && f.dir === "dep" && plane.departing && !plane.onGround) return { text: "Departed", cls: "" };
+  if (/cancel/i.test(st)) return { text: "Cancelled", cls: "bad" };
+  const late = f.scheduledTime && f.revisedTime ? Math.round((f.revisedTime - f.scheduledTime) / 60e3) : 0;
+  if (f.dir === "arr" && (f.runwayTime || /arrived|landed/i.test(st))) return { text: "Landed", cls: "" };
+  if (f.dir === "dep" && (f.runwayTime || /departed/i.test(st))) return { text: "Departed", cls: "" };
+  if (/boarding/i.test(st)) return { text: "Boarding", cls: "ok" };
+  if (/gate.?closed/i.test(st)) return { text: "Gate closed", cls: "ok" };
+  if (late >= 10) return { text: `${late >= 90 ? `${Math.floor(late / 60)} h ${late % 60} min` : `${late} min`} late`, cls: "bad" };
+  if (/delay/i.test(st)) return { text: "Delayed", cls: "bad" };
+  if (f.dir === "arr" && f.time > now && f.time - now < 30 * 60e3) return { text: "Landing soon", cls: "ok" };
+  if (f.dir === "arr" && f.time <= now) return { text: "Due now", cls: "" };
+  return { text: "On time", cls: "" };
+}
+function planeForBoard(f) {
+  for (const p of fleet.planes.values()) {
+    if (p.boardFlight === f || p.nextDep === f || p.board?.flightRecord === f) return p;
+  }
+  for (const p of fleet.planes.values()) if (flightRecordMatchesAircraft(f, p.ac || {}, p.hex)) return p;
+  return null;
+}
+// Only touch the list when its contents change, so a tap isn't lost to a redraw.
+function setListHTML(ul, html) {
+  if (ul._html === html) return;
+  ul._html = html;
+  ul.innerHTML = html;
+}
+function renderBoard(ul) {
+  const now = Date.now();
+  const rows = boardRows(now);
+  if (!rows.length) {
+    setListHTML(ul, `<li class="empty">${state.boardList ? "Nothing on the board for the next few hours." : "Reading the airport's board…"}</li>`);
+    return;
+  }
+  const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  setListHTML(ul, rows.map(({ f, at }, i) => {
+    const plane = planeForBoard(f);
+    const note = boardNote(f, now, plane);
+    const moved = f.scheduledTime && Math.abs(at - f.scheduledTime) >= 10 * 60e3;
+    const city = f.ap?.municipalityName || f.ap?.name || f.ap?.iata || "";
+    const onMap = !!plane;
+    return `<li><button data-board="${i}" class="brow${onMap ? "" : " off"}" title="${onMap ? "Show this plane" : "Not on the map yet"}">
+      <span class="bt">${moved ? `<s>${hmIST(f.scheduledTime)}</s>` : ""}${hmIST(at)}</span>
+      <span class="bd" aria-label="${f.dir === "arr" ? "Arriving" : "Departing"}">${f.dir === "arr" ? "↘" : "↗"}</span>
+      <span class="f">${esc(f.label || f.num || f.cs)}</span>
+      <span class="w">${f.dir === "arr" ? "from" : "to"} ${esc(city)}</span>
+      <span class="bn ${note.cls}">${note.text}</span></button></li>`;
+  }).join(""));
+  state.boardShown = rows.map((r) => r.f);
+}
+
 function renderList() {
   const ul = $("#list");
+  if (state.tab === "board") { placeTabInd(); renderBoard(ul); return; }
   const items = [];
   for (const p of visiblePlanes()) {
     const k = classify(p);
@@ -941,10 +1010,10 @@ function renderList() {
   placeTabInd();
   if (!items.length) {
     const msg = { arr: "Nobody within 10 km of landing right now. The sky is having a quiet moment.", dep: "No departures climbing out right now. We wave them off at 5,000 ft.", ground: "Nothing on the ground is broadcasting right now." }[state.tab];
-    ul.innerHTML = `<li class="empty">${state.lastOk ? msg : "Looking for planes…"}</li>`;
+    setListHTML(ul, `<li class="empty">${state.lastOk ? msg : "Looking for planes…"}</li>`);
     return;
   }
-  ul.innerHTML = items.map((p) => {
+  setListHTML(ul, items.map((p) => {
     const ac = p.ac || {};
     const remembered = aircraftRegistry.get(ac.hex);
     const registration = ac.r || remembered?.registration || null;
@@ -959,11 +1028,21 @@ function renderList() {
       <span class="f">${ac.flight ? flightLabel(p) : registration || ac.hex}</span>
       <span class="w">${where}</span>
       <span class="a">${p.onGround ? altText(p) : `${kmFromBom(p).toFixed(0)} km`}</span></button></li>`;
-  }).join("");
+  }).join(""));
   // kick off route lookups for visible planes
   for (const p of fleet.planes.values()) lookupRoute(p.ac?.flight);
 }
 $("#list").addEventListener("click", (e) => {
+  const bb = e.target.closest("button[data-board]");
+  if (bb) {
+    const f = state.boardShown?.[+bb.dataset.board];
+    const p = f && planeForBoard(f);
+    if (p) { select(p.hex, true); if (window.innerWidth < 760) $("#panel").classList.remove("open"); }
+    else if (f) toast(f.dir === "arr"
+      ? `${f.label || "That flight"} isn't on the map yet. It'll appear about 10 km out, shortly before ${hmIST(f.time || f.scheduledTime)}.`
+      : `${f.label || "That flight"} isn't on the map yet: its plane hasn't reached a gate here. It's due out at ${hmIST(f.time || f.scheduledTime)}.`);
+    return;
+  }
   const b = e.target.closest("button[data-hex]");
   if (b) { select(b.dataset.hex, true); if (window.innerWidth < 760) $("#panel").classList.remove("open"); }
 });
@@ -1055,9 +1134,13 @@ const pill = $("#status");
 async function poll() {
   if (document.hidden) return;
   try {
-    const r = await fetch("/api/flights", { cache: "no-store" });
-    if (!r.ok) throw new Error(r.status);
-    const d = await r.json();
+    let d = firstFlights && (await firstFlights);
+    firstFlights = null;
+    if (!d) {
+      const r = await fetch("/api/flights", { cache: "no-store" });
+      if (!r.ok) throw new Error(r.status);
+      d = await r.json();
+    }
     state.lastData = d;
     state.lastOk = Date.now();
     const receivedAt = Date.now();
@@ -1206,6 +1289,7 @@ function frame(now) {
   if (real > 1) fleet.fastForward(real - dt);
   fleet.tick(dt, camera, state.labels);
   airportTick(now, dt, fleet.planes);
+  weather.tick(dt, controls.target, camera.position.distanceTo(controls.target));
 
   // follow mode: carry the camera along with the plane, but let the user orbit
   const fp = state.follow && fleet.planes.get(state.follow);
@@ -1245,8 +1329,36 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// ---------------- weather ----------------
+// Mumbai's latest airport weather report: haze, cloud, rain on the model, and the
+// wind decides which way the runway is used when no flight tells us.
+async function loadWeather() {
+  try {
+    const d = await fetch("/api/weather").then((r) => r.json());
+    if (!d?.wx) return;
+    const force = new URLSearchParams(location.search).get("wx"); // testing aid: ?wx=RA or ?wx=BKN
+    if (force) Object.assign(d.wx, /^(FEW|SCT|BKN|OVC)$/.test(force) ? { cover: ["", "FEW", "SCT", "BKN", "OVC"].indexOf(force) } : { wx: force, cover: 3, visKm: 4 });
+    state.weather = d.wx;
+    weather.apply(d.wx, nightMode);
+    setNightMode(nightMode); // re-light for the new sky
+    fleet.airport?.setWind(d.wx);
+    renderWeather();
+  } catch (e) { /* keep the last sky */ }
+}
+function renderWeather() {
+  const el = $("#wx");
+  const wx = state.weather;
+  if (!el || !wx) return;
+  const rw = fleet.airport?.defaultEnd()?.name;
+  const text = describeWeather(wx);
+  el.hidden = false;
+  el.textContent = rw ? `${text} · runway ${rw} in use` : text;
+  el.title = wx.raw ? `Airport weather report: ${wx.raw}` : "";
+}
+setInterval(renderWeather, 60 * 1000);
+
 // ---------------- boot ----------------
-const LOAD_STEPS = ["Unrolling the runways…", "Folding the paper planes…", "Building 12,900 little buildings…", "Raising the terminals and the tower…", "Tuning in to the planes…"];
+const LOAD_STEPS = ["Unrolling the runways…", "Folding the paper planes…", "Raising the terminals and the tower…", "Tuning in to the planes…"];
 function loadStep(i) {
   const el = $("#loading");
   if (!el) return;
@@ -1262,7 +1374,7 @@ async function boot() {
   await loadStep(0);
   controls.target.set(0, 0, 0);
   // Blender-built aircraft models: wait briefly, never block the airport for them
-  const models = Promise.race([loadAircraftModels(), new Promise((r) => setTimeout(r, 4000))]);
+  const models = Promise.race([loadAircraftModels(), new Promise((r) => setTimeout(r, 2500))]);
   const data = await fetch("/data/bom.json").then((r) => r.json());
   await loadStep(1);
   await models;
@@ -1304,14 +1416,16 @@ async function boot() {
   setupViews(info);
   requestAnimationFrame(frame);
   VIEWS.overview();
+  loadWeather();
   await loadStep(3);
-  await within(info.modelsReady || Promise.resolve(), 20000);
-  await loadStep(4);
-  await within(poll(), 8000);
+  await within(poll(), 6000);
   $("#loading .load-bar i").style.width = "100%";
-  await new Promise((r) => setTimeout(r, 250));
+  await new Promise((r) => setTimeout(r, 150));
   document.body.classList.add("ready");
+  // The detailed terminals keep loading on their own; the city fills in next.
+  setTimeout(() => info.buildCity?.(), 120);
   loadGateMap().finally(loadBoard);
+  setInterval(loadWeather, 30 * 60 * 1000);
   setInterval(loadBoard, 30 * 60 * 1000);
   setInterval(loadGateMap, 30 * 60 * 1000);
 }

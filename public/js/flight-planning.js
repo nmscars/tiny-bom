@@ -83,3 +83,17 @@ export function scheduledPushbackAt(direction, revisedTime, scheduledTime, runwa
   const planned = Number(revisedTime || scheduledTime);
   return Number.isFinite(planned) && planned > 0 ? planned - 10 * 60 * 1000 : null;
 }
+
+// Which way the main runway is being used, going by the reported wind.
+// Mumbai prefers runway 27; it turns round to 09 when the wind would push
+// planes from behind on 27 by more than 5 knots. Light or variable wind
+// keeps the preferred direction. ends: [{ name, hdg }] (hdg = compass degrees).
+export function runwayForWind(wind, ends, preferred = "27", maxTailwind = 5) {
+  const pref = ends.find((e) => e.name === preferred);
+  if (!pref) return null;
+  if (!wind || wind.wdir == null || !(wind.wspd >= 3)) return pref.name;
+  const opposite = ends.find((e) => e !== pref && Math.abs(((e.hdg - pref.hdg + 540) % 360) - 180) > 170);
+  const speed = Math.max(wind.wspd, wind.gust ? (wind.wspd + wind.gust) / 2 : 0);
+  const headwind = speed * Math.cos(((wind.wdir - pref.hdg) * Math.PI) / 180);
+  return -headwind > maxTailwind && opposite ? opposite.name : pref.name;
+}

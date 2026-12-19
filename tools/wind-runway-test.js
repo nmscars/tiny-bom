@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import { runwayForWind } from "../public/js/flight-planning.js";
+const ends = [{ name: "09", hdg: 89 }, { name: "27", hdg: 269 }, { name: "14", hdg: 136 }, { name: "32", hdg: 316 }];
+assert.equal(runwayForWind(null, ends), "27");
+assert.equal(runwayForWind({ wdir: null, wspd: 6 }, ends), "27", "variable wind keeps 27");
+assert.equal(runwayForWind({ wdir: 270, wspd: 12 }, ends), "27", "westerly sea breeze");
+assert.equal(runwayForWind({ wdir: 90, wspd: 8 }, ends), "09", "easterly wind turns round");
+assert.equal(runwayForWind({ wdir: 60, wspd: 5 }, ends), "27", "ENE 5 kt (4.4 kt tailwind) stays on 27, as seen live");
+assert.equal(runwayForWind({ wdir: 60, wspd: 2 }, ends), "27", "calm");
+assert.equal(runwayForWind({ wdir: 0, wspd: 15 }, ends), "27", "pure crosswind");
+console.log("wind runway ok");
