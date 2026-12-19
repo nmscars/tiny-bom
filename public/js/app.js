@@ -351,6 +351,44 @@ function handOver(standIn, live) {
   live.handoffUntil = Date.now() + 6000;
 }
 
+// ---- FlightAware check on departures that are about to go ----
+// The board is only re-read every few hours and can miss late delays, so for a
+// parked plane whose departure is near we ask FlightAware (via /api/flightaware)
+// for the latest estimated pushback. Answers are kept here by flight number.
+const faInfo = new Map(); // ident -> answer
+const faAskedAt = new Map(); // ident -> when we last asked
+const faIdent = (d) => normalizeAircraftIdentifier(d?.cs || d?.num);
+function withFlightAware(d) {
+  const fa = d && faInfo.get(faIdent(d));
+  if (!fa?.found) return d;
+  const out = { ...d, faCheckedAt: fa.checkedAt, faStatus: fa.status };
+  if (fa.cancelled) out.status = "Cancelled";
+  else if (fa.actualOff) out.runwayTime = fa.actualOff;
+  else if (fa.actualOut) { out.pushbackAt = fa.actualOut; out.faConfirmed = true; }
+  else if (fa.estimatedOut) {
+    out.pushbackAt = fa.estimatedOut;
+    out.time = fa.estimatedOff || out.time;
+    out.faConfirmed = Date.now() - fa.checkedAt < 20 * 60e3;
+  }
+  return out;
+}
+function askFlightAware(deps) {
+  const now = Date.now();
+  const due = deps
+    .filter((d) => d.pushbackAt && now >= d.pushbackAt - 45 * 60e3 && now <= d.pushbackAt + 3 * 3600e3)
+    .filter((d) => { const id = faIdent(d); return id && !(now - (faAskedAt.get(id) || 0) < 15 * 60e3); })
+    .sort((a, b) => a.pushbackAt - b.pushbackAt)
+    .slice(0, 3);
+  for (const d of due) {
+    const id = faIdent(d);
+    faAskedAt.set(id, now);
+    fetch(`/api/flightaware?ident=${encodeURIComponent(id)}`)
+      .then((r) => r.json())
+      .then((a) => { if (a?.found) faInfo.set(id, a); })
+      .catch(() => {});
+  }
+}
+
 function syncScheduled() {
   const ap = fleet.airport;
   if (!ap) return;
@@ -363,6 +401,7 @@ function syncScheduled() {
   const want = new Map(); // aircraft that should remain parked at the gate
   const leave = new Map(); // aircraft whose listed pushback window has opened
   const claimed = new Set(); // departures already linked to an arrival
+  const linkedDeps = []; // departures of planes we have parked, for the FlightAware check
   for (const f of list) {
     if (f.dir !== "arr" || !f.time) continue;
     const age = now - f.time;
@@ -375,6 +414,7 @@ function syncScheduled() {
       if (d) d = { ...d, reg: d.reg || f.reg, hex: d.hex || f.hex, pairedGuess: true, _src: d };
     }
     if (d) claimed.add(d._src || d);
+    if (d) { linkedDeps.push(d); d = withFlightAware(d); }
     const key = "sched-" + (f.reg || f.hex || f.label || f.cs || f.num);
     if (heard(f) || heard(d)) continue; // a receiver can hear it: the live plane wins
 
@@ -393,8 +433,9 @@ function syncScheduled() {
       // at the gate until its real transponder shows it moving (then we hand over).
       // Only a board that says boarding / gate closed confirms the plane is about to go;
       // "check-in" or "expected" at departure time usually means a delay not yet posted.
-      const confirmed = /boarding|gate.?closed/i.test(d.status || "");
-      const boardOld = !confirmed || pushbackAt - (state.boardFetchedAt || 0) > 30 * 60e3;
+      const confirmed = /boarding|gate.?closed/i.test(d.status || "") || d.faConfirmed;
+      const lastRead = Math.max(state.boardFetchedAt || 0, d.faCheckedAt || 0);
+      const boardOld = !confirmed || pushbackAt - lastRead > 30 * 60e3;
       if (now < pushbackAt) {
         if (age <= 3 * 3600e3) want.set(key, { f, d });
       } else if (boardOld) {
@@ -409,6 +450,7 @@ function syncScheduled() {
     // can remain parked (night stop/maintenance); unidentifiable arrivals fade out.
     if (!d && known && age <= 3 * 3600e3) want.set(key, { f, d: null });
   }
+  askFlightAware(linkedDeps);
   const pushbackQueue = sortPushbackQueue([...leave.entries()].map(([hex, { d }]) => ({ hex, pushbackAt: d.pushbackAt, d })));
   for (const item of pushbackQueue) {
     const plane = fleet.planes.get(item.hex);
@@ -750,10 +792,13 @@ function statusLine(p, route) {
       ? ` Next out${nd.pairedGuess ? " (probably, going by the flight number)" : ""}: ${nd.label || "its next flight"} to ${nd.ap?.name || "?"} at ${hm(nd.time)}.`
       : p.ac?.r ? " Its next flight isn't on the board for the next few hours, so it's staying put." : "";
     const service = p.turnaround ? ` Ground handling: ${p.turnaround.label.toLowerCase()} (${Math.round(p.turnaround.progress * 100)}% complete).` : "";
+    const fa = nd?.faCheckedAt
+      ? ` FlightAware (checked ${hm(nd.faCheckedAt)}) expects it to push back at ${hm(nd.pushbackAt)}.`
+      : "";
     const hold = p.holdForLive && state.boardFetchedAt
       ? ` That time has passed, but the board (last read at ${hm(state.boardFetchedAt)}) doesn't say it's boarding yet, so it may be delayed. It stays here until its transponder shows it moving.`
       : "";
-    return `At the gate. The airport's board says it landed${t ? ` at ${t}` : ""}.${next}${hold} Its transponder is off, so the gate is our guess.${service}`;
+    return `At the gate. The airport's board says it landed${t ? ` at ${t}` : ""}.${next}${fa}${hold} Its transponder is off, so the gate is our guess.${service}`;
   }
   if (p.mover) {
     const rw = p.plan?.runway ? `runway ${p.plan.runway}` : "the runway";

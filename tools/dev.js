@@ -5,6 +5,7 @@ import path from "node:path";
 import { getFlights } from "../api/flights.js";
 import { getRoutes } from "../api/routes.js";
 import { lookupFr24 } from "../api/fr24.js";
+import { checkDeparture } from "../api/flightaware.js";
 const root = path.resolve("public");
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json" };
 http.createServer(async (req, res) => {
@@ -21,6 +22,11 @@ http.createServer(async (req, res) => {
   }
   if (url.pathname === "/api/fr24") {
     try { const d = await lookupFr24((url.searchParams.get("cs") || "").toUpperCase()); res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(d)); }
+    catch (e) { res.writeHead(200); res.end('{"found":false}'); }
+    return;
+  }
+  if (url.pathname === "/api/flightaware") {
+    try { const d = await checkDeparture((url.searchParams.get("ident") || "").toUpperCase()); res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(d)); }
     catch (e) { res.writeHead(200); res.end('{"found":false}'); }
     return;
   }
