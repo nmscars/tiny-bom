@@ -116,11 +116,11 @@ export function specFor(ac) {
 // --------------------------------------------------------------------------
 const W = "#fdfdfb";
 export const LIVERIES = {
-  IGO: { top: W, belly: "#1d2b80", bellyLine: -0.42, sweep: [0.34, 1.15], bellyEdge: { c: "#22a7e0", w: 0.07 }, fin: { style: "indigo", c: ["#ffffff", "#1d2b80", "#22a7e0"] }, engine: "#1d2b80", winglet: "#1d2b80", name: "IndiGo", nameColor: "#1d2b80", font: "600" },
-  AIC: { top: W, belly: "#d4202f", bellyLine: -0.86, sweep: [0.26, 1.45], cheat: [{ c: "#c9a14a", y0: -0.64, y1: -0.58, t0: 0.3, t1: 0.78 }], wedges: [{ c: "#5b2a86", t0: 0, t1: 0.26, y0: 0.72, y1: -0.73, width: 0.12 }, { c: "#c9a14a", t0: 0, t1: 0.26, y0: 0.92, y1: -0.53, width: 0.07 }], fin: { style: "solid", signature: "airindia-2023", c: ["#d4202f", "#5b2a86", "#c9a14a", "#ffffff"] }, engine: "#d4202f", winglet: "#c9a14a", name: "AIR INDIA", nameColor: "#d4202f", font: "800" },
-  AXB: { top: W, belly: "#ff6b1a", bellyLine: -0.52, wedges: [{ c: "#14a3a5", t0: 0, t1: 0.16, y0: 0.1, y1: -0.6, width: 0.12 }, { c: "#e8303a", t0: 0, t1: 0.16, y0: 0.26, y1: -0.44, width: 0.08 }], fin: { style: "airindiaexpress", c: ["#f3f2ef", "#ff6b1a", "#14a3a5", "#c4c6c8"] }, engine: "#ff6b1a", winglet: "#ff6b1a", name: "express", nameColor: "#ff6b1a", font: "800 italic" },
-  AKJ: { top: W, belly: "#ff6a13", bellyLine: -1.3, sweep: [0.5, 2.3], bellyEdge: { c: "#5b2a86", w: 0.09 }, fin: { style: "akasa", c: ["#ff6a13", "#5b2a86", "#ff6a13"] }, engine: "#ff6a13", winglet: "#ff6a13", name: "Akasa Air", nameColor: "#5b2a86", font: "600" },
-  SEJ: { top: W, belly: "#d71920", bellyLine: -0.8, sweep: [0.5, 1.45], fin: { style: "spicejet", c: ["#d71920", "#ffc20e", "#f7941d"] }, engine: "#d71920", winglet: "#d71920", name: "SpiceJet", nameColor: "#d71920", font: "800 italic" },
+  IGO: { top: W, belly: W, fin: { style: "indigo", c: ["#ffffff", "#1d2b80", "#22a7e0"] }, engine: "#1d2b80", winglet: "#1d2b80", name: "IndiGo", nameColor: "#1d2b80", font: "600", title: { fromNose: 0.1, len: 0.27, a0: 0.15, a1: 1.3, h: 300, size: 250 } },
+  AIC: { top: W, belly: "#9b1a2e", bellyLine: -0.86, sweep: [0.26, 1.45], cheat: [{ c: "#c9a14a", y0: -0.64, y1: -0.6, t0: 0.3, t1: 0.78 }], wedges: [{ c: "#5b2a86", t0: 0, t1: 0.26, y0: 0.72, y1: -0.73, width: 0.12 }, { c: "#c9a14a", t0: 0, t1: 0.26, y0: 0.92, y1: -0.53, width: 0.07 }], fin: { style: "solid", signature: "airindia-2023", c: ["#e2401f", "#5b2a86", "#c9a14a", "#ffffff"] }, engine: "#e2401f", winglet: "#5b2a86", name: "AIR INDIA", nameColor: "#e2401f", font: "800", title: { fromNose: 0.11, len: 0.33, a0: 0.6, a1: 1.75, h: 260, size: 230 } },
+  AXB: { top: W, belly: "#f26b21", bellyLine: -0.8, wedges: [{ c: "#14a3a5", t0: 0, t1: 0.16, y0: 0.1, y1: -0.6, width: 0.12 }, { c: "#e8303a", t0: 0, t1: 0.16, y0: 0.26, y1: -0.44, width: 0.08 }], fin: { style: "airindiaexpress", c: ["#f3f2ef", "#f26b21", "#14a3a5", "#c4c6c8"] }, engine: "#f26b21", winglet: "#f26b21", name: "express", nameColor: "#f26b21", font: "700", nameAbove: { t: "AIR INDIA", c: "#e3264e", size: 96, font: "800" }, title: { fromNose: 0.12, len: 0.3, a0: 0.3, a1: 1.6, h: 300, size: 190 } },
+  AKJ: { top: W, belly: "#ff6a13", bellyLine: -1.3, sweep: [0.5, 2.3], bellyEdge: { c: "#5b2a86", w: 0.09 }, fin: { style: "akasa", c: ["#ff6a13", "#5b2a86", "#ff6a13"] }, engine: "#ff6a13", winglet: "#ff6a13", name: "Akasa Air", nameColor: "#5b2a86", font: "600", title: { fromNose: 0.09, len: 0.31, a0: 0.3, a1: 1.5, h: 300, size: 200 } },
+  SEJ: { top: W, belly: "#d71920", bellyLine: -0.8, sweep: [0.5, 1.45], fin: { style: "spicejet", c: ["#d71920", "#ffc20e", "#f7941d"] }, engine: "#d71920", winglet: "#d71920", name: "SpiceJet", nameColor: "#e0161e", font: "italic 800", title: { fromNose: 0.1, len: 0.32, a0: 0.45, a1: 1.75, h: 300, size: 240 } },
   VTI: { top: W, belly: "#5b2c6f", bellyLine: -0.5, cheat: [{ c: "#b8975a", y0: -0.52, y1: -0.47 }], fin: { style: "bands", c: ["#5b2c6f", "#5b2c6f", "#b8975a", "#5b2c6f"] }, engine: "#5b2c6f", winglet: "#5b2c6f", name: "VISTARA", nameColor: "#5b2c6f", font: "500" },
   LLR: { top: W, belly: W, cheat: [{ c: "#e8792b", y0: -0.25, y1: -0.15 }], fin: { style: "diag", c: ["#2d5fa8", "#e8792b", "#ffffff"] }, engine: W, name: "Alliance Air", nameColor: "#2d5fa8", font: "700" },
   SDG: { top: W, belly: "#2d4e9a", bellyLine: -0.55, fin: { style: "bands", c: ["#2d4e9a", "#f2b632", "#2d4e9a"] }, engine: "#2d4e9a", name: "STAR AIR", nameColor: "#2d4e9a", font: "700" },
@@ -1448,8 +1448,9 @@ function drawFin(liv, mirror = false) {
       }
       // Orange, red and turquoise bands sweep across the root of the fin.
       g.globalAlpha = 1;
-      const band = (x0, w, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(x0, S * 1.02); g.lineTo(x0 + w, S * 1.02); g.lineTo(x0 + w - S * 0.42, S * 0.5); g.lineTo(x0 - S * 0.42, S * 0.5); g.closePath(); g.fill(); };
-      band(S * 0.18, S * 0.34, c[1]); band(S * 0.52, S * 0.07, "#e8303a"); band(S * 0.59, S * 0.12, c[2]); band(S * 0.71, S * 0.5, c[1]);
+      // From the front: turquoise, red, orange, grey, orange, rising towards the trailing edge.
+      const band = (x0, w, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(x0, S * 1.02); g.lineTo(x0 + w, S * 1.02); g.lineTo(x0 + w - S * 0.62, S * 0.4); g.lineTo(x0 - S * 0.62, S * 0.4); g.closePath(); g.fill(); };
+      band(S * -0.4, S * 0.72, c[1]); band(S * 0.32, S * 0.06, "#9aa0a6"); band(S * 0.38, S * 0.17, c[1]); band(S * 0.55, S * 0.07, "#e8303a"); band(S * 0.62, S * 0.1, c[2]);
       break;
     }
     case "airindia": {
@@ -1774,10 +1775,12 @@ function drawSignatureFin(g, style, c, S) {
       g.fillStyle = color(3, '#ffffff'); g.fillRect(0, 0, S, S);
       const le = (y) => S * 0.3 + 0.7 * y;
       const behind = (off, fill) => { g.fillStyle = fill; g.beginPath(); g.moveTo(0, S * 0.08); g.lineTo(le(S * 0.08) - S * off, S * 0.08); g.lineTo(le(S) - S * off, S); g.lineTo(0, S); g.closePath(); g.fill(); };
-      behind(0.15, color(1, '#5b2a86'));
-      behind(0.25, color(0, '#d4202f'));
-      behind(0.38, color(2, '#c9a14a'));
-      behind(0.44, color(0, '#d4202f'));
+      // from the front: white, purple, gold, then the big red field
+      behind(0.12, color(1, '#5b2a86'));
+      behind(0.21, color(2, '#c9a14a'));
+      behind(0.27, color(0, '#d4202f'));
+      // the gold frame turns across the top of the red field, with a red bar above
+      g.fillStyle = color(2, '#c9a14a'); g.fillRect(0, S * 0.2, le(S * 0.2) - S * 0.21, S * 0.035);
       g.save(); g.strokeStyle = 'rgba(150,10,25,0.55)'; g.lineWidth = 2;
       for (const [x, y] of [[0.22, 0.62], [0.36, 0.86], [0.1, 0.4], [0.5, 0.7]]) {
         for (let k = 0; k < 8; k++) { g.beginPath(); g.ellipse(S * x, S * y, S * 0.06, S * 0.022, k * Math.PI / 8, 0, Math.PI * 2); g.stroke(); }
@@ -2030,13 +2033,13 @@ function drawFinBrandMark(g, mark, color, S) {
 }
 
 function titleTexture(liv, mirror = false) {
-  const W2 = 1024, H = 176;
+  const W2 = 1024, H = liv.title?.h || 176;
   const cv = document.createElement("canvas");
   cv.width = W2; cv.height = H;
   const g = cv.getContext("2d");
   g.clearRect(0, 0, W2, H);
   g.fillStyle = liv.nameColor || "#222";
-  const fontSize = liv.reg ? 70 : 112;
+  const fontSize = liv.reg ? 70 : (liv.title?.size || 112);
   g.font = (liv.font || "700") + " " + fontSize + "px " + (liv.fontFamily || '"Inter", "Helvetica Neue", Arial, sans-serif');
   g.textBaseline = "middle";
   g.textAlign = "center";
@@ -2046,7 +2049,16 @@ function titleTexture(liv, mirror = false) {
   const hasArabic = !!liv.nameArabic;
   const primarySize = liv.name === "Emirates" ? 148 : (hasArabic ? 116 : fontSize);
   g.font = (liv.font || "700") + " " + primarySize + "px " + (liv.fontFamily || '"Inter", "Helvetica Neue", Arial, sans-serif');
-  const titleY = (liv.tagline || hasArabic) ? H * 0.37 : H / 2 + 4;
+  let titleY = (liv.tagline || hasArabic) ? H * 0.37 : H / 2 + 4;
+  if (liv.nameAbove) {
+    // a smaller first line, e.g. "AIR INDIA" over "express"
+    const a = liv.nameAbove;
+    const mainW = Math.min(W2 * 0.96, g.measureText(liv.name || "").width);
+    g.save(); g.fillStyle = a.c; g.font = `${a.font || "800"} ${a.size || 40}px ${liv.fontFamily || '"Inter", "Helvetica Neue", Arial, sans-serif'}`;
+    g.textAlign = "left"; g.fillText(a.t, W2 / 2 - mainW / 2 + 4, H * 0.16); // lines up with the start of the main word
+    g.restore();
+    titleY = H * 0.62;
+  }
   if (liv.nameParts) {
     // a name in more than one colour (FedEx: purple "Fed", orange "Ex")
     const widths = liv.nameParts.map((p) => g.measureText(p.t).width);
@@ -2507,13 +2519,15 @@ function template(spec, liv, typeKey) {
     const flightControls = f.wing ? { flaps: [], slats: [], spoilers: [] } : buildFlightControls(spec, w, lift);
     // titles & windows along the body
     const x0 = f.xTail + f.L * 0.02, x1 = f.xNose - f.L * 0.02;
-    const nameLen = Math.min((x1 - x0) * 0.66, f.R * 2 * (liv.name || "").length * 0.45 + 2.6);
-    let nx1 = f.xNose - f.L * 0.06;
+    // liv.title { fromNose, len, a0, a1 } places a large title (fractions of length; a0/a1 run round the body)
+    const T = liv.title || {};
+    const nameLen = T.len ? f.L * T.len : Math.min((x1 - x0) * 0.66, f.R * 2 * (liv.name || "").length * 0.45 + 2.6);
+    let nx1 = f.xNose - f.L * (T.fromNose ?? 0.06);
     if (spec.hump && spec.hump !== 1) nx1 = Math.min(nx1, f.L / 2 - f.L * spec.hump - f.L * 0.015); // keep titles off the 747 upper deck
     const nx0 = nx1 - nameLen;
     const strips = [];
     if (liv.name) for (const side of [1, -1]) {
-      const g = bodyStrip(f, nx0, nx1, 0.42, 1.12, side, 0.012);
+      const g = bodyStrip(f, nx0, nx1, T.a0 ?? 0.42, T.a1 ?? 1.12, side, 0.012);
       g.translate(0, lift, 0);
       strips.push({ geo: g, side });
     }
