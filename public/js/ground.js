@@ -118,11 +118,22 @@ export class Airport {
         if (Math.min(a, b) < Math.min(dS, dE)) { term = t; dS = a; dE = b; }
       }
       if (!term || Math.min(dS, dE) > 120) continue;
-      const door = dS < dE ? e : s;
-      const face = closestOnPoly(door, term.p); // nearest wall of the terminal
-      const out = door.clone().sub(face);
-      if (out.length() < 1) continue;
-      out.normalize();
+      // A jet bridge meets the side of the plane at a right angle, so the plane lies
+      // square to the bridge's last stretch, nose toward the terminal.
+      const line = [];
+      for (let i = 0; i < br.length; i += 2) line.push(W(br[i], br[i + 1]));
+      if (dS < dE) line.reverse(); // now runs from the terminal to the cab
+      const cab = line[line.length - 1];
+      let k = line.length - 2;
+      while (k > 0 && line[k].distanceTo(cab) < 6) k--;
+      const reach = cab.clone().sub(line[k]); // last stretch, toward the plane
+      if (reach.length() < 1) continue;
+      reach.normalize();
+      const face = closestOnPoly(cab, term.p); // nearest wall of the terminal
+      const out = new THREE.Vector2(-reach.y, reach.x);
+      if (out.dot(cab.clone().sub(face)) < 0) out.negate();
+      // the cab docks at the left door; the fuselage centreline is ~2.5 m further on
+      const door = cab.clone().addScaledVector(reach, 2.5);
       if (gates.some((g) => g.door.distanceTo(door) < 28)) continue;
       gates.push({ door, out, term: term.name, busy: null, bridge: true });
     }
