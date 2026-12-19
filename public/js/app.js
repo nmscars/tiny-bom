@@ -333,6 +333,11 @@ async function loadBoard() {
   try {
     const r = await fetch("/api/routes?v=4");
     const d = await r.json();
+    state.boardQuota = d.quota || state.boardQuota || null;
+    state.boardNote = d.note || null;
+    const boardTab = $('.tabs button[data-tab="board"]');
+    if (boardTab) boardTab.classList.toggle("warn", !!quotaWarning());
+    if (!d.flights?.length) { state.boardList ||= []; scheduleList(); return; }
     const byHex = new Map(), byReg = new Map(), byCs = new Map();
     const push = (m, k, f) => { if (!k) return; if (!m.has(k)) m.set(k, []); m.get(k).push(f); };
     for (const f of d.flights || []) {
@@ -973,11 +978,22 @@ function setListHTML(ul, html) {
   ul._html = html;
   ul.innerHTML = html;
 }
+// A note when the board's monthly allowance runs low or out (each read costs 2 units).
+function quotaWarning() {
+  const q = state.boardQuota;
+  const renews = q?.resetAt ? new Date(q.resetAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" }) : null;
+  const out = (q && q.remaining <= 1) || /allowance used up|HTTP 429/i.test(state.boardNote || "");
+  if (out) return `The airport board's free monthly allowance is used up, so arrival and departure times are our own guesses${renews ? ` until it renews on ${renews}` : " until it renews"}.`;
+  if (q && q.remaining <= 40) return `Heads-up: the airport board has about ${Math.floor(q.remaining / 2)} reads left this month (one every 4 hours)${renews ? `. It renews on ${renews}` : ""}.`;
+  return null;
+}
 function renderBoard(ul) {
   const now = Date.now();
   const rows = boardRows(now);
+  const warn = quotaWarning();
+  const warnLi = warn ? `<li class="note">${warn}</li>` : "";
   if (!rows.length) {
-    setListHTML(ul, `<li class="empty">${state.boardList ? "Nothing on the board for the next few hours." : "Reading the airport's board…"}</li>`);
+    setListHTML(ul, warnLi + `<li class="empty">${state.boardList ? "Nothing on the board for the next few hours." : "Reading the airport's board…"}</li>`);
     return;
   }
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -993,7 +1009,7 @@ function renderBoard(ul) {
       <span class="f">${esc(f.label || f.num || f.cs)}</span>
       <span class="w">${f.dir === "arr" ? "from" : "to"} ${esc(city)}</span>
       <span class="bn ${note.cls}">${note.text}</span></button></li>`;
-  }).join(""));
+  }).join("") + warnLi);
   state.boardShown = rows.map((r) => r.f);
 }
 

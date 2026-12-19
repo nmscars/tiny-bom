@@ -78,6 +78,14 @@ async function savedBoard() {
   catch { return null; }
 }
 
+// The board service reports the month's allowance with every reply.
+export function readQuota(headers) {
+  const n = (k) => { const v = headers?.get?.(k); return v == null || v === "" ? null : Number(v); };
+  const limit = n("x-ratelimit-api-units-limit"), remaining = n("x-ratelimit-api-units-remaining"), reset = n("x-ratelimit-api-units-reset");
+  if (remaining == null || !Number.isFinite(remaining)) return null;
+  return { limit, remaining, resetAt: Number.isFinite(reset) ? Date.now() + reset * 1000 : null };
+}
+
 export async function getRoutes() {
   if (memo && Date.now() - memo.t < BOARD_REFRESH_SECONDS * 1000) return memo.body;
   const cache = await savedBoard();
@@ -90,9 +98,11 @@ export async function getRoutes() {
   const qs = "offsetMinutes=-180&durationMinutes=720&withLeg=true&direction=Both&withCancelled=false&withCodeshared=false&withCargo=true&withPrivate=false&withLocation=false";
   try {
     const r = await fetch(`https://${HOST}/flights/airports/icao/VABB?${qs}`, { headers: { "X-RapidAPI-Key": KEY, "X-RapidAPI-Host": HOST } });
+    const quota = readQuota(r.headers);
+    if (r.status === 429) throw Object.assign(new Error("monthly allowance used up"), { quota: { ...(quota || {}), remaining: 0 } });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const d = await r.json();
-    const body = { t: Date.now(), source: "AeroDataBox", flights: [...slim(d.arrivals, "arr"), ...slim(d.departures, "dep")] };
+    const body = { t: Date.now(), source: "AeroDataBox", quota, flights: [...slim(d.arrivals, "arr"), ...slim(d.departures, "dep")] };
     if (!body.flights.length) throw new Error("empty board");
     memo = { t: Date.now(), body };
     await cache?.set("board-v1", body, { ttl: 2 * BOARD_REFRESH_SECONDS, name: "airport-board" }).catch(() => {});
@@ -100,7 +110,7 @@ export async function getRoutes() {
   } catch (error) {
     // A provider hiccup must not erase a previously valid board.
     if (!memo && saved?.flights?.length) memo = { t: saved.t, body: saved };
-    if (memo?.body?.flights?.length) return { ...memo.body, stale: true, staleAt: Date.now(), note: String(error.message || error) };
+    if (memo?.body?.flights?.length) return { ...memo.body, stale: true, staleAt: Date.now(), note: String(error.message || error), quota: error.quota || memo.body.quota };
     throw error;
   }
 }
@@ -115,6 +125,6 @@ export default async function handler(req, res) {
   } catch (e) {
     // out of allowance or the service is down: the page falls back to its own guesses
     res.setHeader("Cache-Control", "public, s-maxage=1800");
-    res.status(200).send(JSON.stringify({ flights: [], note: String(e.message || e) }));
+    res.status(200).send(JSON.stringify({ flights: [], note: String(e.message || e), quota: e.quota || null }));
   }
 }
