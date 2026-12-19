@@ -9,6 +9,7 @@ import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, no
 import { createWeather, describeWeather, isDarkInMumbai } from "./weather.js";
 import { loadAircraftModels, onAircraftModel, setAircraftEnvironment, setAircraftNight } from "./aircraft.js";
 
+window.__tinyBomStarted = true;
 const $ = (s) => document.querySelector(s);
 const POLL_MS = 5000;
 const GROUND_POSITION_STALE_MS = 12000;
