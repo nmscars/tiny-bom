@@ -245,13 +245,16 @@ export class Airport {
       const ab = b.clone().sub(a), len = ab.length();
       if (len < 1) continue;
       const dir = ab.clone().divideScalar(len), perp = new THREE.Vector2(-dir.y, dir.x);
-      for (let t = 20; t < len - 10; t += 40) {
+      for (let t = 30; t < len - 20; t += 46) {
         const on = a.clone().addScaledVector(dir, t);
         for (const sgn of [1, -1]) {
-          const spot = on.clone().addScaledVector(perp, 28 * sgn);
-          if (!inApron(spot) || nearRunway(spot, 220) || segDist(spot) < 20) continue;
+          // The plane (about 38 m long) parks centred here, nose away from the lane:
+          // 46 m out keeps its tail ~27 m from the lane centre, clear of a passing wing.
+          const spot = on.clone().addScaledVector(perp, 46 * sgn);
+          const tail = on.clone().addScaledVector(perp, 27 * sgn), nose = on.clone().addScaledVector(perp, 65 * sgn);
+          if (!inApron(spot) || nearRunway(spot, 220) || segDist(spot) < 40 || segDist(tail) < 25 || segDist(nose) < 25) continue;
           if (gaCentre && spot.distanceTo(gaCentre) < 450) continue;
-          if (contact.some((d) => d.distanceTo(spot) < 75) || remote.some((r) => r.spot.distanceTo(spot) < 44)) continue;
+          if (contact.some((d) => d.distanceTo(spot) < 75) || remote.some((r) => r.spot.distanceTo(spot) < 50)) continue;
           let term = null, td = Infinity;
           for (const tt of mainTerms) { const d = distToPoly(spot, tt.p); if (d < td) { td = d; term = tt.name; } }
           if (!term || td > 1200) continue;
@@ -267,17 +270,37 @@ export class Airport {
   }
 
   // Is there room at this gate for a plane of this wingspan, given who's parked next door?
-  fits(g, span) {
+  // Parked planes are rectangles (length x wingspan) centred on the stand point,
+  // pointing along the stand's direction. Two stands clash if those rectangles,
+  // grown by a 5 m safety margin, overlap - whichever way each stand faces.
+  footprint(g, span, len) {
+    const c = g.door.clone().addScaledVector(g.out, 38 * 0.32);
+    const u = g.out.clone().normalize(), v = new THREE.Vector2(-u.y, u.x);
+    return { c, u, v, hu: (len || 38) / 2 + 2.5, hv: (span || 36) / 2 + 2.5 };
+  }
+  clash(a, b) {
+    const d = b.c.clone().sub(a.c);
+    for (const ax of [a.u, a.v, b.u, b.v]) {
+      const ra = a.hu * Math.abs(a.u.dot(ax)) + a.hv * Math.abs(a.v.dot(ax));
+      const rb = b.hu * Math.abs(b.u.dot(ax)) + b.hv * Math.abs(b.v.dot(ax));
+      if (Math.abs(d.dot(ax)) > ra + rb) return false;
+    }
+    return true;
+  }
+  fits(g, span, len) {
+    const me = this.footprint(g, span, len || (span > 50 ? 66 : 40));
     for (const h of this.gates) {
       if (h === g || !h.busy) continue;
-      if (h.door.distanceTo(g.door) < ((span || 36) + (h.span || 36)) / 2 + 6) return false;
+      if (h.door.distanceTo(g.door) > 160) continue;
+      if (this.clash(me, this.footprint(h, h.span, h.len))) return false;
     }
     return true;
   }
 
-  occupy(g, hex, span) {
+  occupy(g, hex, span, len) {
     g.busy = hex;
     g.span = span || 36;
+    g.len = len || (g.span > 50 ? 66 : 40);
   }
 
   setWind(wind) { this.windRunway = runwayForWind(wind, this.ends); }
@@ -551,7 +574,7 @@ export class Airport {
       pts.push({ x: stop.x, z: stop.y, y: 0, v: 0 });
       return { pts, runway: e.name, gate: null, holding: holdArrival, runwaySource: plane?.boardRunway ? "arrival board" : "track estimate" };
     }
-    this.occupy(gate, plane.hex, plane.span);
+    this.occupy(gate, plane.hex, plane.span, plane.len);
     const exitOnRwy = e.thr.clone().addScaledVector(e.dir, exitUsed.along - 60);
     pts.push({ x: exitOnRwy.x, z: exitOnRwy.y, y: 0, v: 14 });
     this.appendTaxi(pts, taxi, gate);
@@ -567,7 +590,7 @@ export class Airport {
     if (!gate) return null;
     const r = this.route(start, gate.access);
     if (!r) return null;
-    this.occupy(gate, plane.hex, plane.span);
+    this.occupy(gate, plane.hex, plane.span, plane.len);
     const pts = [{ x: pos.x, y: 0, z: pos.z, v: 6 }];
     this.appendTaxi(pts, r, gate);
     return { pts, runway: null, gate };
@@ -582,10 +605,10 @@ export class Airport {
       if (g.busy && g.busy !== plane.hex) continue;
       const stand = g.door.clone().addScaledVector(g.out, 38 * 0.32);
       const d = stand.distanceTo(p2);
-      if (d < bd && this.fits(g, plane.span)) { bd = d; best = g; }
+      if (d < bd && this.fits(g, plane.span, plane.len)) { bd = d; best = g; }
     }
     if (!best) return null;
-    this.occupy(best, plane.hex, plane.span);
+    this.occupy(best, plane.hex, plane.span, plane.len);
     const stand = best.door.clone().addScaledVector(best.out, 38 * 0.32);
     const pts = [{ x: pos.x, y: 0, z: pos.z, v: 1 }];
     if (bd > 2) pts.push({ x: stand.x, y: 0, z: stand.y, v: 0, park: true });
