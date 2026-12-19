@@ -162,9 +162,9 @@ export const LIVERIES = {
   QFA: { top: W, belly: "#e2e3e2", bellyLine: -0.58, cheat: [{ c: "#e0001b", y0: -0.25, y1: -0.17, t0: 0.18, t1: 0.97 }], fin: { style: "qantas", signature: "qantas", c: ["#d71920", "#ffffff"], mark: "QFA", markColor: "#ffffff" }, engine: "#f4f3f0", winglet: "#d71920", name: "QANTAS", nameColor: "#d71920", font: "700" },
   ACA: { top: W, belly: "#111111", bellyLine: -0.5, fin: { style: "solid", c: ["#111111"] }, engine: "#111111", name: "AIR CANADA", nameColor: "#111111", font: "700" },
   AFL: { top: "#e8eaed", belly: "#e8eaed", cheat: [{ c: "#0b3d91", y0: -0.25, y1: -0.15 }], fin: { style: "bands", c: ["#ffffff", "#0b3d91", "#d4202a", "#ffffff"] }, engine: W, name: "AEROFLOT", nameColor: "#0b3d91", font: "700" },
-  FDX: { top: W, belly: "#b6b8ba", bellyLine: -0.55, fin: { style: "solid", c: ["#4d148c"] }, engine: "#4d148c", name: "FedEx", nameColor: "#4d148c", font: "800" },
+  FDX: { top: W, belly: "#c2c4c6", bellyLine: -0.55, fin: { style: "fedex", signature: "fedex", c: ["#4d148c", "#ffffff", "#ff6200"] }, engine: "#4d148c", winglet: "#4d148c", name: "FedEx", nameParts: [{ t: "Fed", c: "#4d148c" }, { t: "Ex", c: "#ff6200" }], nameColor: "#4d148c", font: "800" },
   UPS: { top: "#4a2c16", belly: "#4a2c16", fin: { style: "bands", c: ["#4a2c16", "#4a2c16", "#ffb500", "#4a2c16"] }, engine: "#4a2c16", name: "UPS", nameColor: "#ffb500", font: "800" },
-  DHK: { top: "#ffcc00", belly: "#ffcc00", cheat: [{ c: "#d40511", y0: -0.2, y1: -0.05 }], fin: { style: "solid", c: ["#ffcc00"] }, engine: "#ffcc00", name: "DHL", nameColor: "#d40511", font: "800 italic" },
+  DHK: { top: "#ffcc00", belly: "#ffcc00", cheat: [{ c: "#d40511", y0: -0.22, y1: -0.1 }], fin: { style: "dhl", signature: "dhl", c: ["#ffcc00", "#d40511"] }, engine: "#ffcc00", winglet: "#d40511", name: "DHL", nameColor: "#d40511", font: "italic 900" },
   CLX: { top: W, belly: "#e8e8e8", fin: { style: "solid", c: ["#c8102e"] }, engine: W, name: "CARGOLUX", nameColor: "#2b2b2b", font: "700" },
   ANA: { top: W, belly: "#d8dde1", bellyLine: -0.55, cheat: [{ c: "#173d78", y0: -0.24, y1: -0.16, t0: 0.2, t1: 0.96 }, { c: "#36a9d6", y0: -0.32, y1: -0.26, t0: 0.2, t1: 0.96 }], wedges: [{ c: "#173d78", t0: 0.06, t1: 0.38, y0: -0.05, y1: 0.28, width0: 0.16, width1: 0.43 }, { c: "#36a9d6", t0: 0.08, t1: 0.4, y0: -0.22, y1: 0.13, width0: 0.07, width1: 0.16 }], fin: { style: "bands", signature: "ana", c: ["#102f69", "#173d78", "#36a9d6"], mark: "ANA", markColor: "#ffffff" }, engine: "#e5e8ec", winglet: "#173d78", name: "ANA", tagline: "INSPIRATION OF JAPAN", nameColor: "#173d78", font: "800" },
   JAL: { top: W, belly: "#ececea", bellyLine: -0.55, cheat: [{ c: "#c8102e", y0: -0.25, y1: -0.17, t0: 0.18, t1: 0.98 }], fin: { style: "jal", signature: "jal", c: ["#ffffff", "#c8102e"], mark: "JAL", markColor: "#ffffff" }, engine: W, winglet: "#c8102e", name: "JAPAN AIRLINES", nameColor: "#222222", font: "700" },
@@ -265,7 +265,11 @@ export const LIVERIES = {
   TUI: { top: W, belly: W, fin: { style: "solid", c: ["#c8102e"] }, engine: W, winglet: "#c8102e", name: "TUI", nameColor: "#c8102e", font: "800" },
 };
 
+// Other DHL operators wear the same yellow and red.
+for (const code of ["BCS", "BOX", "DHX"]) LIVERIES[code] ||= LIVERIES.DHK;
+
 export const LIVERY_VARIANTS = {
+  "QTR:cargo": { name: "QATAR CARGO", nameArabic: null, variantLabel: "Qatar Cargo" },
   "AIC:heritage": {
     variantLabel: "Maharaja heritage",
     fin: { style: "airindia", signature: null, c: ["#b8173c", "#d5ad55", "#52213e"] },
@@ -330,8 +334,13 @@ function defaultLivery(airline) {
   const c = airline?.color || "#7d8894";
   return { top: W, belly: W, cheat: [{ c, y0: -0.22, y1: -0.12 }], fin: { style: "solid", c: [c] }, engine: "#e4e6e8", winglet: c, name: airline?.name || "", nameColor: c, font: "700" };
 }
+// Business jets: plain white with a thin pinstripe, picked from a few quiet
+// colours by registration so parked jets aren't all identical.
 function privateLivery(reg) {
-  return { top: W, belly: W, cheat: [{ c: "#3d5a80", y0: -0.2, y1: -0.13 }, { c: "#98c1d9", y0: -0.28, y1: -0.22 }], fin: { style: "bands", c: [W, "#3d5a80", "#98c1d9", W] }, engine: "#e4e6e8", name: reg || "", nameColor: "#3d5a80", font: "600", reg: true };
+  const accents = ["#8a9096", "#2f3e57", "#a88a4e", "#6e2a35", "#4a5a4f"];
+  const n = [...String(reg || "")].reduce((a, ch) => a + ch.charCodeAt(0), 0);
+  const c = accents[n % accents.length];
+  return { top: W, belly: "#f1f1ef", cheat: [{ c, y0: -0.2, y1: -0.175 }, { c: "#c9ccd0", y0: -0.235, y1: -0.215 }], fin: { style: "solid", c: [W] }, engine: "#eceded", name: reg || "", nameColor: "#5c6268", font: "600", reg: true };
 }
 
 export function liveryFor(airline, reg, variant = null) {
@@ -1666,6 +1675,25 @@ function drawSignatureFin(g, style, c, S) {
       g.quadraticCurveTo(S * 0.45, S * 0.46, S * 0.3, S * 0.6); g.quadraticCurveTo(S * 0.25, S * 0.52, S * 0.15, S * 0.5); g.fill();
       break;
     }
+    case 'fedex': {
+      // FedEx: purple fin with the white "Fed" and orange "Ex" logo across it.
+      g.fillStyle = color(0, '#4d148c'); g.fillRect(0, 0, S, S);
+      g.textBaseline = 'middle'; g.font = '900 46px Arial, sans-serif';
+      const fw = g.measureText('Fed').width, ew = g.measureText('Ex').width, x0 = S * 0.47 - (fw + ew) / 2;
+      g.textAlign = 'left';
+      g.fillStyle = color(1, '#ffffff'); g.fillText('Fed', x0, S * 0.7);
+      g.fillStyle = color(2, '#ff6200'); g.fillText('Ex', x0 + fw, S * 0.7);
+      break;
+    }
+    case 'dhl': {
+      // DHL: yellow fin, red speed lines and the red italic DHL logo.
+      g.fillStyle = color(0, '#ffcc00'); g.fillRect(0, 0, S, S);
+      g.fillStyle = color(1, '#d40511');
+      for (let i = 0; i < 3; i++) g.fillRect(S * 0.12, S * (0.64 + i * 0.05), S * 0.16, S * 0.022);
+      g.font = 'italic 900 52px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('DHL', S * 0.5, S * 0.7);
+      break;
+    }
     case 'jordanian': {
       // Royal Jordanian: dark charcoal-green fin, red tip, gold crown and two thin gold lines at the root.
       g.fillStyle = color(0, '#2c3936'); g.fillRect(0, 0, S, S);
@@ -2015,7 +2043,16 @@ function titleTexture(liv, mirror = false) {
   const hasArabic = !!liv.nameArabic;
   const primarySize = liv.name === "Emirates" ? 148 : (hasArabic ? 116 : fontSize);
   g.font = (liv.font || "700") + " " + primarySize + "px " + (liv.fontFamily || '"Inter", "Helvetica Neue", Arial, sans-serif');
-  g.fillText(liv.name || "", W2 / 2, (liv.tagline || hasArabic) ? H * 0.37 : H / 2 + 4, W2 * 0.96);
+  const titleY = (liv.tagline || hasArabic) ? H * 0.37 : H / 2 + 4;
+  if (liv.nameParts) {
+    // a name in more than one colour (FedEx: purple "Fed", orange "Ex")
+    const widths = liv.nameParts.map((p) => g.measureText(p.t).width);
+    const total = widths.reduce((a, b) => a + b, 0), k = Math.min(1, (W2 * 0.96) / total);
+    g.save(); g.translate(W2 / 2, titleY); g.scale(k, 1); g.textAlign = "left";
+    let x = -total / 2;
+    liv.nameParts.forEach((p, i) => { g.fillStyle = p.c; g.fillText(p.t, x, 0); x += widths[i]; });
+    g.restore();
+  } else g.fillText(liv.name || "", W2 / 2, titleY, W2 * 0.96);
   if (hasArabic) {
     g.globalAlpha = 0.96; g.direction = "rtl"; g.font = '600 48px Arial, sans-serif';
     g.fillText(liv.nameArabic, W2 / 2, H * 0.79, W2 * 0.94);
@@ -2539,7 +2576,9 @@ export function buildAircraft(ac, airline) {
   const typeCode = String(ac.t || "").trim().toUpperCase();
   const aircraft = typeCode === ac.t ? ac : { ...ac, t: typeCode };
   const spec = specFor(aircraft);
-  const liv = liveryFor(airline, aircraft.r, aircraft.liveryVariant || null);
+  // Qatar's freighters fly as QR 8xxx and carry "Qatar Cargo" titles
+  const cargoQatar = airline?.code === "QTR" && /^QTR8\d{3}/.test(String(aircraft.flight || "").trim());
+  const liv = liveryFor(airline, aircraft.r, aircraft.liveryVariant || (cargoQatar ? "cargo" : null));
   const typeKey = spec.heli ? `HELI:${typeCode || aircraft.category || "unknown"}` : (TYPE_SPECS[typeCode] ? typeCode : "cat" + (aircraft.category || "A3"));
   const t = template(spec, liv, typeKey);
   const group = new THREE.Group();
