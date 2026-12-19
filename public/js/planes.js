@@ -424,9 +424,10 @@ export class Fleet {
     const hint = ac.gateHint && new THREE.Vector2(ac.gateHint.x, ac.gateHint.z);
     const near = hint && rankGateCandidates(free, hint)[0];
     const gate = near && near.door.distanceTo(hint) < 150 ? near : rankGateCandidates(free, centre)[0];
-    ap.occupy(gate, ac.hex, span);
-    const stand = gate.door.clone().addScaledVector(gate.out, 38 * 0.32);
-    const lineUp = gate.door.clone().addScaledVector(gate.out, 38 * 0.32 + 45);
+    ap.occupy(gate, ac.hex, span, specFor(ac).L);
+    const sd = ap.standDist(gate);
+    const stand = gate.door.clone().addScaledVector(gate.out, sd);
+    const lineUp = gate.door.clone().addScaledVector(gate.out, sd + 45);
     const plan = { pts: [{ x: lineUp.x, y: 0, z: lineUp.y, v: 1 }, { x: stand.x, y: 0, z: stand.y, v: 0, park: true }], runway: null, gate };
     const m = new Mover(plan);
     m.s = m.total; m.done = true; m.speed = 0;

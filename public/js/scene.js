@@ -709,7 +709,8 @@ export function buildScene(data, renderer) {
       const candidates = active.filter((plane) => !assigned.has(plane.hex) && plane.turnaround.service === item.kind)
         .map((plane) => {
           const gate = plane.plan.gate;
-          const stand = new THREE.Vector3(gate.door.x + gate.out.x * 12, 0.48, gate.door.y + gate.out.y * 12);
+          const sd = gate.standDist ?? 12;
+          const stand = new THREE.Vector3(gate.door.x + gate.out.x * sd, 0.48, gate.door.y + gate.out.y * sd);
           return { plane, stand, distance: item.group.position.distanceTo(stand) };
         }).sort((a, b) => a.distance - b.distance);
       for (const candidate of candidates) {

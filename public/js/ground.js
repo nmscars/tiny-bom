@@ -118,11 +118,17 @@ export class Airport {
         if (Math.min(a, b) < Math.min(dS, dE)) { term = t; dS = a; dE = b; }
       }
       if (!term || Math.min(dS, dE) > 120) continue;
+      // An end inside the building outline is the end attached to the terminal.
+      const tpoly = []; for (let i = 0; i < term.p.length; i += 2) tpoly.push(W(term.p[i], term.p[i + 1]));
+      const within = (q) => { let c = false; for (let i = 0, j = tpoly.length - 1; i < tpoly.length; j = i++) { const a = tpoly[i], b = tpoly[j]; if ((a.y > q.y) !== (b.y > q.y) && q.x < ((b.x - a.x) * (q.y - a.y)) / (b.y - a.y) + a.x) c = !c; } return c; };
+      if (within(s)) dS = -dS;
+      if (within(e)) dE = -dE;
+      if (dS < 0 && dE < 0) continue; // wholly inside the building: not a usable bridge
       // A jet bridge meets the side of the plane at a right angle, so the plane lies
       // square to the bridge's last stretch, nose toward the terminal.
       const line = [];
       for (let i = 0; i < br.length; i += 2) line.push(W(br[i], br[i + 1]));
-      if (dS < dE) line.reverse(); // now runs from the terminal to the cab
+      if (dE < dS) line.reverse(); // now runs from the terminal to the cab
       const cab = line[line.length - 1];
       let k = line.length - 2;
       while (k > 0 && line[k].distanceTo(cab) < 6) k--;
@@ -135,7 +141,10 @@ export class Airport {
       // the cab docks at the left door; the fuselage centreline is ~2.5 m further on
       const door = cab.clone().addScaledVector(reach, 2.5);
       if (gates.some((g) => g.door.distanceTo(door) < 28)) continue;
-      gates.push({ door, out, term: term.name, busy: null, bridge: true });
+      // how much room there is in front of the door before the terminal wall
+      let room = 0;
+      while (room < 60 && !within(door.clone().addScaledVector(out, -(room + 0.5)))) room += 0.5;
+      gates.push({ door, out, term: term.name, busy: null, bridge: true, room });
     }
     // access point: the taxiway node in front of each gate
     for (const g of gates) {
@@ -284,8 +293,17 @@ export class Airport {
   // Parked planes are rectangles (length x wingspan) centred on the stand point,
   // pointing along the stand's direction. Two stands clash if those rectangles,
   // grown by a 5 m safety margin, overlap - whichever way each stand faces.
+  // How far out from the jet-bridge door the plane's middle sits. The door is near
+  // the nose, so a long-haul jet parks further out than a narrowbody; otherwise
+  // its nose would end up inside the terminal. Remote stands are fixed spots.
+  standDist(g, len) {
+    const L = len || g.len || 38;
+    // keep the nose at least 4 m clear of the wall (the roof overhangs it a little)
+    return g.bridge ? Math.max(38 * 0.32, L * 0.4, L / 2 + 4 - (g.room ?? 60)) : 38 * 0.32;
+  }
+
   footprint(g, span, len) {
-    const c = g.door.clone().addScaledVector(g.out, 38 * 0.32);
+    const c = g.door.clone().addScaledVector(g.out, this.standDist(g, len));
     const u = g.out.clone().normalize(), v = new THREE.Vector2(-u.y, u.x);
     return { c, u, v, hu: (len || 38) / 2 + 2.5, hv: (span || 36) / 2 + 2.5 };
   }
@@ -312,6 +330,7 @@ export class Airport {
     g.busy = hex;
     g.span = span || 36;
     g.len = len || (g.span > 50 ? 66 : 40);
+    g.standDist = this.standDist(g, g.len);
   }
 
   setWind(wind) { this.windRunway = runwayForWind(wind, this.ends); }
@@ -614,13 +633,13 @@ export class Airport {
     let best = null, bd = 80;
     for (const g of this.gates) {
       if (g.busy && g.busy !== plane.hex) continue;
-      const stand = g.door.clone().addScaledVector(g.out, 38 * 0.32);
+      const stand = g.door.clone().addScaledVector(g.out, this.standDist(g, plane.len));
       const d = stand.distanceTo(p2);
       if (d < bd && this.fits(g, plane.span, plane.len)) { bd = d; best = g; }
     }
     if (!best) return null;
     this.occupy(best, plane.hex, plane.span, plane.len);
-    const stand = best.door.clone().addScaledVector(best.out, 38 * 0.32);
+    const stand = best.door.clone().addScaledVector(best.out, this.standDist(best));
     const pts = [{ x: pos.x, y: 0, z: pos.z, v: 1 }];
     if (bd > 2) pts.push({ x: stand.x, y: 0, z: stand.y, v: 0, park: true });
     else pts.push({ x: stand.x - best.out.x * 0.5, y: 0, z: stand.y - best.out.y * 0.5, v: 0, park: true });
@@ -650,8 +669,9 @@ export class Airport {
     if (!e || !entry) return null;
     const r = this.route(gate.access, entry.node);
     if (!r) return null;
-    const stand = gate.door.clone().addScaledVector(gate.out, 38 * 0.32);
-    const back = gate.door.clone().addScaledVector(gate.out, 38 * 0.32 + 55);
+    const sd = this.standDist(gate);
+    const stand = gate.door.clone().addScaledVector(gate.out, sd);
+    const back = gate.door.clone().addScaledVector(gate.out, sd + 55);
     const pts = [
       { x: stand.x, y: 0, z: stand.y, v: 1.5 },
       { x: back.x, y: 0, z: back.y, v: 1, rev: true }, // pushback: moving tail-first
@@ -700,9 +720,9 @@ export class Airport {
       pts.push({ x: p.x, z: p.y, y: 0, v });
     }
     // lead-in: line up in front of the stand, then roll in nose-first and stop
-    const L = 38;
-    const stand = gate.door.clone().addScaledVector(gate.out, L * 0.32);
-    const lineUp = gate.door.clone().addScaledVector(gate.out, L * 0.32 + 45);
+    const sd = this.standDist(gate);
+    const stand = gate.door.clone().addScaledVector(gate.out, sd);
+    const lineUp = gate.door.clone().addScaledVector(gate.out, sd + 45);
     pts.push({ x: lineUp.x, z: lineUp.y, y: 0, v: 3 });
     pts.push({ x: stand.x, z: stand.y, y: 0, v: 0, park: true });
   }

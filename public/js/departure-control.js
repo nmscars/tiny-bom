@@ -8,7 +8,7 @@ function distanceToSegment(point, start, end) {
   return Math.hypot(point.x - (start.x + dx * t), point.z - (start.z + dz * t));
 }
 
-export function pushbackCorridor(gate, length = 55, standOffset = 38 * 0.32) {
+export function pushbackCorridor(gate, length = 55, standOffset = gate?.standDist ?? 38 * 0.32) {
   if (!gate?.door || !gate?.out) return null;
   const start = { x: gate.door.x + gate.out.x * standOffset, z: gate.door.y + gate.out.y * standOffset };
   const end = { x: start.x + gate.out.x * length, z: start.z + gate.out.y * length };
