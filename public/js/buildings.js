@@ -32,6 +32,19 @@ function roofTexture() {
   });
 }
 
+// The same skylights lit from inside, for night: black roof, warm glowing eyes.
+function roofGlowTexture() {
+  return canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
+    const eye = (x, y, r) => {
+      const gr = g.createRadialGradient(x, y, 1, x, y, r);
+      gr.addColorStop(0, "#ffe2a8"); gr.addColorStop(1, "#b9772c");
+      g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r * 0.95, r * 0.75, 0, 0, 7); g.fill();
+    };
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) eye(((c + 0.5 + (r % 2) * 0.5) * (w / 3)) % w, (r + 0.5) * (h / 3), 34);
+  });
+}
+
 // Curtain-wall glass: tinted panes, slim mullions every 1.5 m, transoms every 3.5 m.
 // Painted for 6 m across x 7 m up.
 function glassTexture() {
@@ -131,7 +144,7 @@ export async function loadTerminal2(group, onReady) {
   const env = environmentMap();
   const glass = glassMaterial(env);
   const mats = {
-    roof: new THREE.MeshStandardMaterial({ map: roofTexture(), roughness: 0.42, metalness: 0.25, envMap: env, envMapIntensity: 0.5 }),
+    roof: new THREE.MeshStandardMaterial({ map: roofTexture(), roughness: 0.42, metalness: 0.25, envMap: env, envMapIntensity: 0.5, emissive: 0xffffff, emissiveMap: roofGlowTexture(), emissiveIntensity: 0 }),
     soffit: new THREE.MeshStandardMaterial({ color: 0xcfc6b4, roughness: 0.8 }),
     fascia: new THREE.MeshStandardMaterial({ color: 0xf1f0ec, roughness: 0.35, metalness: 0.3, envMap: env, envMapIntensity: 0.5 }),
     glass, plinth: new THREE.MeshStandardMaterial({ map: plinthTexture(), roughness: 0.85 }),
@@ -139,7 +152,11 @@ export async function loadTerminal2(group, onReady) {
   const t2 = await loadModel("terminal2", mats, { glass: [6, 7], plinth: [8, 1.2], fascia: [4, 1] });
   group.add(t2);
   if (onReady) onReady(t2);
-  return { group: t2, setNight(night) { nightGlass(glass, night); } };
+  return { group: t2, setNight(night) {
+    nightGlass(glass, night);
+    mats.roof.emissiveIntensity = night ? 0.85 : 0;
+    mats.roof.envMapIntensity = mats.fascia.envMapIntensity = night ? 0.06 : 0.5;
+  } };
 }
 
 export async function loadTerminal1(group) {
@@ -155,7 +172,10 @@ export async function loadTerminal1(group) {
   };
   const t1 = await loadModel("terminal1", mats, { glass: [6, 7], plinth: [8, 1.4], fascia: [4, 1], plant: [4, 3.2] });
   group.add(t1);
-  return { group: t1, setNight(night) { nightGlass(glass, night); } };
+  return { group: t1, setNight(night) {
+    nightGlass(glass, night);
+    mats.roof.envMapIntensity = mats.fascia.envMapIntensity = night ? 0.06 : 0.5;
+  } };
 }
 
 export async function loadTower(group) {

@@ -517,21 +517,27 @@ export function buildScene(data, renderer) {
     serviceFleet.push({ group: vehicle, kind: serviceKinds[i % serviceKinds.length], start, phase: i * 0.37, assignedHex: null, path: null, pathIndex: 0 });
   });
 
-  // Runway edge and taxiway lights are recessed points, switched on only in night mode.
+  // Runway edge and taxiway lights, switched on only in night mode. They are drawn
+  // as soft glowing dots of a fixed on-screen size, so they read from any distance.
   const nightLights = new THREE.Group();
-  const lightGeometry = new THREE.SphereGeometry(0.42, 7, 5);
-  const runwayLightMat = new THREE.MeshBasicMaterial({ color: 0xfff6db, toneMapped: false });
-  const taxiLightMat = new THREE.MeshBasicMaterial({ color: 0x48a8ff, toneMapped: false });
-  const centreLightMat = new THREE.MeshBasicMaterial({ color: 0x40d89a, toneMapped: false });
+  const glowTex = (() => {
+    const c = document.createElement("canvas"); c.width = c.height = 64;
+    const g = c.getContext("2d"), grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, "rgba(255,255,255,1)"); grad.addColorStop(0.25, "rgba(255,255,255,0.85)"); grad.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  })();
+  const dpr = renderer?.getPixelRatio?.() || 1;
+  const glowMat = (color, px) => new THREE.PointsMaterial({ color, map: glowTex, size: px * dpr, sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const runwayLightMat = glowMat(0xfff1cc, 7);
+  const taxiLightMat = glowMat(0x3f9bff, 5);
+  const centreLightMat = glowMat(0x3fe09a, 4);
   const makeLightStrip = (points, material, max = 1800) => {
     if (!points.length) return;
-    const mesh = new THREE.InstancedMesh(lightGeometry, material, Math.min(points.length, max));
-    const matrix = new THREE.Matrix4();
-    points.slice(0, max).forEach((point, index) => {
-      matrix.makeTranslation(point.x, point.y, point.z);
-      mesh.setMatrixAt(index, matrix);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
+    const pts = points.slice(0, max);
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const mesh = new THREE.Points(geo, material);
+    mesh.renderOrder = 3;
     nightLights.add(mesh);
   };
   for (const rw of data.runways) {
@@ -562,6 +568,51 @@ export function buildScene(data, renderer) {
   }
   makeLightStrip(taxiBlue, taxiLightMat, 1600);
   makeLightStrip(taxiGreen, centreLightMat, 1000);
+  // Floodlights: warm pools of light across the aprons.
+  const poolTex = (() => {
+    const c = document.createElement("canvas"); c.width = c.height = 128;
+    const g = c.getContext("2d"), grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, "rgba(255,255,255,0.9)"); grad.addColorStop(0.5, "rgba(255,255,255,0.35)"); grad.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  })();
+  const inside = (x, y, p) => {
+    let ok = false;
+    for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+      if ((p[i + 1] > y) !== (p[j + 1] > y) && x < ((p[j] - p[i]) * (y - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) ok = !ok;
+    }
+    return ok;
+  };
+  const pools = [];
+  // one floodlight pool over each stand, out past the end of its jet bridge
+  for (const br of data.bridges || []) {
+    if (br.length < 4) continue;
+    const [x1, y1] = [br[br.length - 2], br[br.length - 1]], [x0, y0] = [br[0], br[1]];
+    const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy) || 1;
+    pools.push([x1 + (dx / len) * 25, y1 + (dy / len) * 25]);
+  }
+  for (const ap of data.aprons || []) {
+    const p = Array.isArray(ap) ? ap : ap.p;
+    if (!p?.length) continue;
+    const xs = p.filter((_, i) => i % 2 === 0), ys = p.filter((_, i) => i % 2 === 1);
+    const step = 95;
+    let found = 0;
+    for (let x = Math.min(...xs) + step / 2; x < Math.max(...xs); x += step)
+      for (let y = Math.min(...ys) + step / 2; y < Math.max(...ys); y += step)
+        if (inside(x, y, p)) { pools.push([x, y]); found++; }
+    if (!found) pools.push([xs.reduce((a, b) => a + b) / xs.length, ys.reduce((a, b) => a + b) / ys.length]);
+  }
+  if (pools.length) {
+    const poolMesh = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xffb35c, map: poolTex, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+      pools.length
+    );
+    const m = new THREE.Matrix4();
+    pools.forEach(([x, y], i) => { m.makeScale(150, 1, 150).setPosition(x, 0.7, -y); poolMesh.setMatrixAt(i, m); });
+    poolMesh.renderOrder = 2;
+    nightLights.add(poolMesh);
+  }
   nightLights.visible = false;
   group.add(nightLights);
 

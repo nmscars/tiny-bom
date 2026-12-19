@@ -6,7 +6,7 @@ import { Airport, Mover } from "./ground.js";
 import { evaluatePushbackClearance, sortPushbackQueue } from "./departure-control.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
 import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, normalizeAircraftIdentifier, pairedReturnLeg, sameAircraftIdentity } from "./flight-identity.js";
-import { createWeather, describeWeather } from "./weather.js";
+import { createWeather, describeWeather, isDarkInMumbai } from "./weather.js";
 import { loadAircraftModels, onAircraftModel, setAircraftEnvironment, setAircraftNight } from "./aircraft.js";
 
 const $ = (s) => document.querySelector(s);
@@ -48,7 +48,10 @@ sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 1.5;
 scene.add(sun, sun.target);
 const weather = createWeather(scene, { mobile: isMobileDevice });
-let nightMode = false;
+// Night follows the real sky over Mumbai until someone presses Night/Day themselves.
+let nightMode = isDarkInMumbai();
+let nightChosen = false;
+setInterval(() => { if (!nightChosen && isDarkInMumbai() !== nightMode) setNightMode(!nightMode); }, 60 * 1000);
 let airportInfo = null;
 let airportTick = () => {};
 function setNightMode(enabled) {
@@ -1221,7 +1224,7 @@ for (const b of document.querySelectorAll(".camctl button")) {
 }
 
 $("#btn-turn").addEventListener("click", (e) => { controls.autoRotate = !controls.autoRotate; toggle(e.currentTarget, controls.autoRotate); });
-$("#btn-night").addEventListener("click", () => setNightMode(!nightMode));
+$("#btn-night").addEventListener("click", () => { nightChosen = true; setNightMode(!nightMode); });
 $("#btn-reset").addEventListener("click", () => { closeCard(); VIEWS.overview(); });
 $("#card-close").addEventListener("click", closeCard);
 $("#btn-follow").addEventListener("click", (e) => {

@@ -121,3 +121,20 @@ export function createWeather(scene, { mobile = false } = {}) {
 
   return { apply, tick, get weather() { return current; }, state };
 }
+
+// Height of the sun over Mumbai airport in degrees (negative = below the horizon).
+// A standard low-precision solar formula; good to well under a degree.
+export function sunElevation(ms, lat = 19.0887, lon = 72.8679) {
+  const d = ms / 86400000 + 2440587.5 - 2451545.0; // days since J2000
+  const g = ((357.529 + 0.98560028 * d) % 360) * Math.PI / 180;
+  const q = (280.459 + 0.98564736 * d) % 360;
+  const L = (q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * Math.PI / 180;
+  const e = (23.439 - 0.00000036 * d) * Math.PI / 180;
+  const dec = Math.asin(Math.sin(e) * Math.sin(L));
+  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L));
+  const gmst = (18.697374558 + 24.06570982441908 * d) % 24;
+  const ha = ((gmst * 15 + lon) * Math.PI / 180) - ra;
+  const la = lat * Math.PI / 180;
+  return Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(ha)) * 180 / Math.PI;
+}
+export const isDarkInMumbai = (ms = Date.now()) => sunElevation(ms) < -4;
