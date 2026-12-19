@@ -190,7 +190,7 @@ export const LIVERIES = {
   VJT: { top: W, belly: W, fin: { style: "solid", c: ["#9b1f35"] }, engine: W, winglet: "#9b1f35", name: "VISTAJET", nameColor: "#9b1f35", font: "700" },
   ABW: { top: W, belly: "#1f5aa6", bellyLine: -0.5, fin: { style: "diag", c: ["#1f5aa6", "#ffffff", "#d4202a"] }, engine: W, name: "AIRBRIDGE CARGO", nameColor: "#1f5aa6", font: "700" },
   // --- more international carriers seen at Mumbai ---
-  RXI: { top: "#4a2a6f", belly: "#4a2a6f", fin: { style: "solid", c: ["#4a2a6f"] }, engine: "#b9a3d6", winglet: "#b9a3d6", name: "RIYADH AIR", nameColor: "#ffffff", font: "600" },
+  RXI: { top: W, belly: "#2b1d6e", bellyLine: -1.3, sweep: [0.48, 3.6], bellyEdge: { c: "#a99be6", w: 0.13 }, fin: { style: "solid", signature: "riyadh", c: ["#a497e8", "#ffffff"] }, engine: "#2b1d6e", winglet: "#a497e8", name: "RIYADH AIR", nameColor: "#2b1d6e", font: "500", fontFamily: "Georgia, 'Times New Roman', serif", nameAbove: { t: "طيران الرياض", c: "#2b1d6e", size: 130, font: "600" }, title: { fromNose: 0.1, len: 0.3, a0: 0.3, a1: 1.6, h: 300, size: 120 } },
   HVN: { top: "#1a8bd0", belly: "#efe7cf", bellyLine: -0.36, cheat: [{ c: "#c9a240", y0: -0.4, y1: -0.35, t0: 0.02, t1: 0.97 }], fin: { style: "solid", signature: "vietnam", c: ["#1a8bd0", "#e2b64a"] }, engine: "#1a8bd0", winglet: "#1a8bd0", name: "Vietnam Airlines", nameColor: "#ffffff", font: "600" },
   VJC: { top: W, belly: "#e31b23", bellyLine: -0.45, fin: { style: "diag", c: ["#e31b23", "#ffd200", "#e31b23"] }, engine: "#e31b23", winglet: "#ffd200", name: "VIETJET", nameColor: "#e31b23", font: "800" },
   TVJ: { top: W, belly: "#e31b23", bellyLine: -0.45, fin: { style: "diag", c: ["#e31b23", "#ffd200", "#e31b23"] }, engine: "#e31b23", winglet: "#ffd200", name: "THAI VIETJET", nameColor: "#e31b23", font: "800" },
@@ -1630,6 +1630,17 @@ function drawSignatureFin(g, style, c, S) {
       band(color(1, '#3a9a35'), [0.98, 0.8], [0.5, 0.6], [0.05, 0.08], [0.2, 0.28], [0.98, 0.62]);
       band(color(2, '#f7d417'), [0.98, 0.9], [0.5, 0.8], [0.08, 0.36], [0.3, 0.45], [0.98, 0.8]);
       band(color(3, '#e5262a'), [0.98, 1.0], [0.5, 0.98], [0.12, 0.6], [0.35, 0.7], [0.98, 0.91]);
+      break;
+    }
+    case 'riyadh': {
+      // Riyadh Air: lavender fin with the white "R" inside an open crescent ring.
+      g.fillStyle = color(0, '#a497e8'); g.fillRect(0, 0, S, S);
+      const cx = S * 0.46, cy = S * 0.66, r = S * 0.15;
+      g.strokeStyle = color(1, '#fff'); g.lineWidth = S * 0.022; g.lineCap = 'round';
+      g.beginPath(); g.arc(cx, cy, r, Math.PI * 0.62, Math.PI * 2.15); g.stroke();
+      g.beginPath(); g.moveTo(cx - r * 0.75, cy + r * 0.62); g.quadraticCurveTo(cx, cy + r * 1.25, cx + r * 1.05, cy + r * 0.25); g.stroke();
+      g.fillStyle = color(1, '#fff'); g.font = `400 ${Math.round(r * 1.25)}px Georgia, 'Times New Roman', serif`;
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('R', cx, cy - r * 0.02);
       break;
     }
     case 'kenya': {
