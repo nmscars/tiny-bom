@@ -98,6 +98,8 @@ window.__camera = camera; window.__controls = controls;
 // ---------------- camera moves ----------------
 let tween = null;
 function flyTo(target, offset, ms = 1700) {
+  // Tall phone screens: come in a little closer so the airport fills more of the view.
+  if (window.innerWidth / window.innerHeight < 0.8 && offset.length() > 2000) offset = offset.clone().multiplyScalar(0.72);
   const fromPos = camera.position.clone();
   const fromTgt = controls.target.clone();
   const toTgt = target.clone();
@@ -169,6 +171,7 @@ function labelFor(hex) {
 const v3 = new THREE.Vector3();
 function updateLabels() {
   const w = window.innerWidth, h = window.innerHeight;
+  const placed = []; // labels on screen this frame, for the overlap check
   for (const [hex, el] of labelEls) if (!fleet.planes.has(hex)) { el.remove(); labelEls.delete(hex); }
   for (const p of fleet.planes.values()) {
     const el = labelFor(p.hex);
@@ -183,6 +186,8 @@ function updateLabels() {
     }
     el.style.display = "";
     const x = (v3.x * 0.5 + 0.5) * w, y = (-v3.y * 0.5 + 0.5) * h;
+    const rank = p.hex === state.selected ? 0 : (!p.onGround || p.mover?.done === false || (p.ac?.gs ?? 0) > 3) ? 1 : 2;
+    placed.push({ el, x, y, rank, dist });
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     el.style.zIndex = String(100000 - Math.round(dist / 10));
     const ac = p.ac || {};
@@ -193,6 +198,17 @@ function updateLabels() {
     el.classList.toggle("sel", p.hex === state.selected);
     el.classList.toggle("far", dist > 20000 && p.hex !== state.selected);
     el.style.setProperty("--c", p.color);
+    if (el._w === undefined || el._wTxt !== el._txt) { el._w = el.offsetWidth || 120; el._h = el.offsetHeight || 24; el._wTxt = el._txt; }
+  }
+  // When labels overlap, keep the most useful one: the selected plane, then
+  // moving planes, then parked ones, nearest first. The rest hide until there's room.
+  placed.sort((a, b) => a.rank - b.rank || a.dist - b.dist);
+  const kept = [];
+  for (const L of placed) {
+    const r = { l: L.x - L.el._w / 2, r: L.x + L.el._w / 2, t: L.y - L.el._h, b: L.y };
+    const clash = L.rank > 0 && kept.some((k) => r.l < k.r + 2 && r.r > k.l - 2 && r.t < k.b + 2 && r.b > k.t - 2);
+    if (clash) { L.el.style.display = "none"; continue; }
+    kept.push(r);
   }
 }
 

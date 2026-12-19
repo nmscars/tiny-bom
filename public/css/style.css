@@ -189,9 +189,10 @@ body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
   .brand { left: 10px; right: 10px; top: 10px; max-width: none; padding: 10px 14px; display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-items: start; }
   .brand > div { grid-column: 1; }
   .brand h1 { font-size: 20px; }
-  .brand p { font-size: 12px; }
+  .brand > div > p { display: none; }
+  .brand { padding: 8px 12px; }
   .brand #status { grid-column: 2; grid-row: 1; margin-top: 2px; }
-  .brand .credit { grid-column: 1 / -1; margin-top: 6px; padding-top: 6px; font-size: 10.5px; }
+  .brand .credit { grid-column: 1 / -1; margin-top: 4px; padding-top: 4px; font-size: 10px; }
   .tools { top: auto; bottom: 66px; right: 10px; }
   #panel { top: auto; bottom: 66px; left: 10px; right: auto; width: auto; max-height: none; }
   #panel:not(.open) .tabs, #panel:not(.open) #list { display: none; }
