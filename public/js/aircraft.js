@@ -125,7 +125,7 @@ export const LIVERIES = {
   LLR: { top: W, belly: W, cheat: [{ c: "#e8792b", y0: -0.25, y1: -0.15 }], fin: { style: "diag", c: ["#2d5fa8", "#e8792b", "#ffffff"] }, engine: W, name: "Alliance Air", nameColor: "#2d5fa8", font: "700" },
   SDG: { top: W, belly: "#2d4e9a", bellyLine: -0.55, fin: { style: "bands", c: ["#2d4e9a", "#f2b632", "#2d4e9a"] }, engine: "#2d4e9a", name: "STAR AIR", nameColor: "#2d4e9a", font: "700" },
   FLG: { top: W, belly: "#21a0a0", bellyLine: -0.55, fin: { style: "diag", c: ["#21a0a0", "#f2c14e", "#ffffff"] }, engine: "#21a0a0", name: "fly91", nameColor: "#21a0a0", font: "700" },
-  BDA: { top: W, belly: "#1b4da0", bellyLine: -0.4, fin: { style: "diag", c: ["#1b4da0", "#e2231a", "#ffffff"] }, engine: W, name: "BLUE DART", nameColor: "#1b4da0", font: "800" },
+  BDA: { top: W, belly: W, cheat: [{ c: "#1d3f8f", y0: -0.24, y1: -0.18 }, { c: "#1e9a4b", y0: -0.31, y1: -0.25 }], fin: { style: "solid", signature: "bluedart", c: ["#ffffff", "#1f56b0", "#1e9a4b"] }, engine: W, name: "BLUE DART", nameParts: [{ t: "BLUE ", c: "#1f56b0" }, { t: "DART", c: "#1e9a4b" }], nameColor: "#1f56b0", font: "800", title: { fromNose: 0.16, len: 0.24, a0: 0.38, a1: 1.12, h: 200, size: 150 } },
   UAE: { top: W, belly: W, wedges: [{ c: "#d4202a", t0: 0.18, t1: 0.33, y0: 0.95, y1: -0.85, width0: 0.36, width1: 0.2 }], fin: { style: "emirates", signature: "emirates", c: ["#f7f7f4", "#d4202a", "#00843d", "#111111"] }, engine: "#f4f4f2", winglet: "#d4202a", name: "Emirates", nameArabic: "الإمارات", nameColor: "#b08a3e", font: "700", fontFamily: "Georgia, 'Times New Roman', serif" },
   ETD: { top: "#e4dccb", belly: "#e4dccb", bellyLine: -0.56, wedges: [{ c: "#e99a28", t0: 0.02, t1: 0.2, y0: 0.6, y1: -0.7, width: 0.3 }, { c: "#6e1f2a", t0: 0.02, t1: 0.12, y0: 0.1, y1: -0.6, width: 0.14 }], fin: { style: "solid", signature: "etihad", c: ["#e99a28", "#f4b63f", "#6e1f2a", "#f3efe6", "#e6ddca"] }, engine: "#e8e0cf", winglet: "#e99a28", name: "ETIHAD", nameArabic: "الاتحاد", nameColor: "#8c6a3e", font: "600" },
   QTR: { top: "#e8e9e7", belly: "#dcdddc", fin: { style: "qatar", signature: "qatar", c: ["#5c0632", "#e7e8e7"] }, engine: "#d6d8d8", winglet: "#5c0632", name: "QATAR", nameColor: "#5c0632", font: "700", fontFamily: "Georgia, 'Times New Roman', serif" },
@@ -163,7 +163,7 @@ export const LIVERIES = {
   ACA: { top: W, belly: "#111111", bellyLine: -0.5, fin: { style: "solid", c: ["#111111"] }, engine: "#111111", name: "AIR CANADA", nameColor: "#111111", font: "700" },
   AFL: { top: "#e8eaed", belly: "#e8eaed", cheat: [{ c: "#0b3d91", y0: -0.25, y1: -0.15 }], fin: { style: "bands", c: ["#ffffff", "#0b3d91", "#d4202a", "#ffffff"] }, engine: W, name: "AEROFLOT", nameColor: "#0b3d91", font: "700" },
   FDX: { top: W, belly: "#c2c4c6", bellyLine: -0.55, fin: { style: "fedex", signature: "fedex", c: ["#4d148c", "#ffffff", "#ff6200"] }, engine: "#4d148c", winglet: "#4d148c", name: "FedEx", nameParts: [{ t: "Fed", c: "#4d148c" }, { t: "Ex", c: "#ff6200" }], nameColor: "#4d148c", font: "800" },
-  UPS: { top: "#4a2c16", belly: "#4a2c16", fin: { style: "bands", c: ["#4a2c16", "#4a2c16", "#ffb500", "#4a2c16"] }, engine: "#4a2c16", name: "UPS", nameColor: "#ffb500", font: "800" },
+  UPS: { top: W, belly: "#3b2415", bellyLine: -1.25, sweep: [0.62, 4.4], bellyEdge: { c: "#f5b21b", w: 0.16 }, fin: { style: "solid", signature: "ups", c: ["#3b2415", "#f5b21b"] }, engine: W, winglet: "#3b2415", name: "Worldwide Services", nameColor: "#4a4a4c", font: "500", title: { fromNose: 0.13, len: 0.3, a0: 0.45, a1: 1.12, h: 176, size: 110 } },
   DHK: { top: "#ffcc00", belly: "#ffcc00", cheat: [{ c: "#d40511", y0: -0.22, y1: -0.1 }], fin: { style: "dhl", signature: "dhl", c: ["#ffcc00", "#d40511"] }, engine: "#ffcc00", winglet: "#d40511", name: "DHL", nameColor: "#d40511", font: "italic 900" },
   BCS: { top: "#ffcc00", belly: "#ffcc00", cheat: [{ c: "#d40511", y0: -0.22, y1: -0.1 }], fin: { style: "dhl", signature: "dhl", c: ["#ffcc00", "#d40511"] }, engine: "#ffcc00", winglet: "#d40511", name: "DHL", nameColor: "#d40511", font: "italic 900" },
   BOX: { top: "#ffcc00", belly: "#ffcc00", cheat: [{ c: "#d40511", y0: -0.22, y1: -0.1 }], fin: { style: "dhl", signature: "dhl", c: ["#ffcc00", "#d40511"] }, engine: "#ffcc00", winglet: "#d40511", name: "DHL", nameColor: "#d40511", font: "italic 900" },
@@ -1677,6 +1677,28 @@ function drawSignatureFin(g, style, c, S) {
       g.fillStyle = color(4, '#fff'); g.beginPath();
       g.moveTo(S * 0.15, S * 0.5); g.quadraticCurveTo(S * 0.45, S * 0.36, S * 0.72, S * 0.48);
       g.quadraticCurveTo(S * 0.45, S * 0.46, S * 0.3, S * 0.6); g.quadraticCurveTo(S * 0.25, S * 0.52, S * 0.15, S * 0.5); g.fill();
+      break;
+    }
+    case 'bluedart': {
+      // Blue Dart: white fin with an arrowhead pointing forward, blue outside,
+      // a white chevron, and a green point inside.
+      g.fillStyle = color(0, '#ffffff'); g.fillRect(0, 0, S, S);
+      const cx = S * 0.44, cy = S * 0.64, w = S * 0.3, h = S * 0.2;
+      const tri = (x0, x1, hh, fill) => { g.fillStyle = fill; g.beginPath(); g.moveTo(x0, cy - hh); g.lineTo(x1, cy); g.lineTo(x0, cy + hh); g.lineTo(x0 + (x1 - x0) * 0.32, cy); g.closePath(); g.fill(); };
+      tri(cx - w / 2, cx + w / 2, h, color(1, '#1f56b0'));
+      tri(cx - w / 2, cx + w * 0.18, h * 0.68, '#ffffff');
+      tri(cx - w / 2, cx + w * 0.02, h * 0.5, color(2, '#1e9a4b'));
+      break;
+    }
+    case 'ups': {
+      // UPS: brown fin with the gold shield and "ups" in brown.
+      g.fillStyle = color(0, '#3b2415'); g.fillRect(0, 0, S, S);
+      const cx = S * 0.47, top = S * 0.45, w = S * 0.3, h = S * 0.34;
+      g.fillStyle = color(1, '#f5b21b');
+      g.beginPath(); g.moveTo(cx - w / 2, top + h * 0.12); g.quadraticCurveTo(cx, top - h * 0.12, cx + w / 2, top + h * 0.12);
+      g.lineTo(cx + w / 2, top + h * 0.55); g.quadraticCurveTo(cx + w / 2, top + h * 0.85, cx, top + h); g.quadraticCurveTo(cx - w / 2, top + h * 0.85, cx - w / 2, top + h * 0.55); g.closePath(); g.fill();
+      g.fillStyle = color(0, '#3b2415'); g.font = '800 34px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('ups', cx, top + h * 0.48);
       break;
     }
     case 'fedex': {
