@@ -1,0 +1,70 @@
+// Learns where Mumbai's numbered gates really are.
+//
+// Open map data has no gate numbers for Mumbai, but the airport board names a
+// gate for many departures. When a plane's transponder is heard standing still
+// on the ground and the board names its gate, we note that spot. Each gate's
+// position is the running average of what we've seen, saved in Vercel's
+// Runtime Cache so it survives new deployments and builds up over the days.
+
+import { getRoutes } from "./routes.js";
+
+const LAT = 19.0887, LON = 72.8679;
+const KEY = "gatemap-v1";
+let learned = null;        // { "T2|45A1": { lat, lon, n, t } }
+let loadedAt = 0, dirty = false, savedAt = 0;
+const lastSeen = new Map(); // hex -> time we last counted it
+
+async function store() {
+  try { const { getCache } = await import("@vercel/functions"); return getCache({ namespace: "tinybom" }); }
+  catch { return null; }
+}
+
+export async function getGateMap() {
+  if (!learned || Date.now() - loadedAt > 10 * 60e3) {
+    const cache = await store();
+    const saved = await cache?.get(KEY).catch(() => null);
+    learned = { ...(saved || {}), ...(learned || {}) };
+    loadedAt = Date.now();
+  }
+  return learned;
+}
+
+const norm = (v) => String(v || "").toUpperCase().replace(/[\s-]+/g, "");
+const km = (lat, lon) => Math.hypot((lat - LAT) * 111, (lon - LON) * 105);
+
+let testBoard = null;
+export function __setBoardForTest(b) { testBoard = b; }
+
+export async function learnGates(acList) {
+  try {
+    const board = testBoard || await getRoutes().catch(() => null);
+    const flights = (board?.flights || []).filter((f) => f.gate && f.time);
+    if (!flights.length) return;
+    const map = await getGateMap();
+    const now = Date.now();
+    for (const a of acList) {
+      if (a.alt_baro !== "ground" || (a.gs ?? 99) > 1 || km(a.lat, a.lon) > 4) continue;
+      if (now - (lastSeen.get(a.hex) || 0) < 10 * 60e3) continue;
+      const hex = norm(a.hex), reg = norm(a.r);
+      const f = flights.find((x) => Math.abs(x.time - now) < 5 * 3600e3 &&
+        ((hex && norm(x.hex) === hex) || (reg && norm(x.reg) === reg)));
+      if (!f) continue;
+      lastSeen.set(a.hex, now);
+      const key = `T${f.terminal || "?"}|${String(f.gate).toUpperCase()}`;
+      const g = map[key] || { lat: a.lat, lon: a.lon, n: 0 };
+      // A spot far from the running average is a different stand (or a wrong
+      // gate on the board); start afresh only if the old one was a single sighting.
+      if (g.n > 1 && Math.hypot((a.lat - g.lat) * 111000, (a.lon - g.lon) * 105000) > 150) continue;
+      const n = Math.min(g.n, 29);
+      map[key] = { lat: (g.lat * n + a.lat) / (n + 1), lon: (g.lon * n + a.lon) / (n + 1), n: g.n + 1, t: now };
+      dirty = true;
+    }
+    if (dirty && now - savedAt > 5 * 60e3) {
+      const cache = await store();
+      const saved = (await cache?.get(KEY).catch(() => null)) || {};
+      for (const [k, v] of Object.entries(map)) if (!saved[k] || saved[k].n <= v.n) saved[k] = v;
+      await cache?.set(KEY, saved, { ttl: 180 * 86400, name: "gate-map" }).catch(() => {});
+      learned = saved; dirty = false; savedAt = now;
+    }
+  } catch { /* learning is best-effort */ }
+}

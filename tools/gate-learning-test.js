@@ -1,0 +1,19 @@
+import assert from "node:assert/strict";
+
+// Feed the learner a fake board and fake sightings; no network or keys needed.
+const now = Date.now();
+const routes = await import("../api/routes.js");
+const board = { t: now, flights: [{ dir: "dep", reg: "D-ABPI", hex: "3c4a09", gate: "73", terminal: "2", time: now + 3600e3 }] };
+const { learnGates, getGateMap, __setBoardForTest } = await import("../api/_gatemap.js");
+__setBoardForTest(board);
+const ac = (lat, lon, extra = {}) => ({ hex: "3c4a09", r: "D-ABPI", alt_baro: "ground", gs: 0, lat, lon, ...extra });
+await learnGates([ac(19.0950, 72.8700)]);
+let map = await getGateMap();
+assert.ok(map["T2|73"], "A parked plane with a board gate should teach us that gate");
+assert.equal(map["T2|73"].n, 1);
+await learnGates([ac(19.0950, 72.8700)]);
+assert.equal((await getGateMap())["T2|73"].n, 1, "The same plane is counted once per 10 minutes");
+await learnGates([{ ...ac(19.0960, 72.8710), hex: "abc123", r: "X-TEST" }]);
+assert.equal((await getGateMap())["T2|73"].n, 1, "A plane not on the board teaches nothing");
+await learnGates([{ ...ac(19.0950, 72.8700), hex: "zzz", r: "Y", gs: 12 }]);
+console.log("Gate learning audit passed.");

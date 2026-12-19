@@ -291,6 +291,20 @@ function offPathKm(o, d, p) {
 // Mumbai's real arrivals/departures board (AeroDataBox, via /api/routes)
 const MUMBAI = { icao_code: "VABB", iata_code: "BOM", municipality: "Mumbai", latitude: 19.0887, longitude: 72.8679 };
 state.board = { byHex: new Map(), byReg: new Map(), byCs: new Map() };
+// Gate positions the server has learned from parked planes (see api/_gatemap.js).
+state.gateMap = {};
+async function loadGateMap() {
+  try { const d = await (await fetch("/api/gates")).json(); state.gateMap = d.gates || {}; } catch {}
+}
+function gateHint(...recs) {
+  for (const f of recs) {
+    if (!f?.gate) continue;
+    const g = state.gateMap[`T${f.terminal || "?"}|${String(f.gate).toUpperCase()}`];
+    if (g) { const w = toWorld(g.lat, g.lon); return { x: w.x, z: w.z, gate: f.gate }; }
+  }
+  return null;
+}
+
 async function loadBoard() {
   try {
     const r = await fetch("/api/routes?v=4");
@@ -482,7 +496,7 @@ function syncScheduled() {
   for (const [key, { f, d }] of [...want, ...leave]) {
     if (fleet.planes.has(key) || n >= 60) continue;
     const t = boardType(f.model);
-    const ac = { hex: key, flight: f.cs || f.num || undefined, r: f.reg || undefined, t, category: t ? undefined : "A3", alt_baro: "ground", gs: 0, intl: isForeign(f.ap?.icao) };
+    const ac = { hex: key, flight: f.cs || f.num || undefined, r: f.reg || undefined, t, category: t ? undefined : "A3", alt_baro: "ground", gs: 0, intl: isForeign(f.ap?.icao), gateHint: gateHint(d, f) };
     if (fleet.addParked(ac)) {
       const p = fleet.planes.get(key);
       p.board = f;
@@ -1279,8 +1293,9 @@ async function boot() {
   $("#loading .load-bar i").style.width = "100%";
   await new Promise((r) => setTimeout(r, 250));
   document.body.classList.add("ready");
-  loadBoard();
+  loadGateMap().finally(loadBoard);
   setInterval(loadBoard, 30 * 60 * 1000);
+  setInterval(loadGateMap, 30 * 60 * 1000);
 }
 boot().catch((e) => {
   console.error(e);

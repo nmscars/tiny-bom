@@ -6,6 +6,7 @@ import { getFlights } from "../api/flights.js";
 import { getRoutes } from "../api/routes.js";
 import { lookupFr24 } from "../api/fr24.js";
 import { checkDeparture } from "../api/flightaware.js";
+import { getGateMap } from "../api/_gatemap.js";
 const root = path.resolve("public");
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json" };
 http.createServer(async (req, res) => {
@@ -28,6 +29,11 @@ http.createServer(async (req, res) => {
   if (url.pathname === "/api/flightaware") {
     try { const d = await checkDeparture((url.searchParams.get("ident") || "").toUpperCase()); res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(d)); }
     catch (e) { res.writeHead(200); res.end('{"found":false}'); }
+    return;
+  }
+  if (url.pathname === "/api/gates") {
+    try { const gates = await getGateMap(); res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ gates })); }
+    catch (e) { res.writeHead(200); res.end('{"gates":{}}'); }
     return;
   }
   if (url.pathname === "/gallery") { res.writeHead(200, { "content-type": "text/html" }); return res.end(await readFile(path.resolve("tools/gallery.html"))); }

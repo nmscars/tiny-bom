@@ -420,7 +420,10 @@ export class Fleet {
     // Board-only aircraft have no precise stand position; choose the stable
     // central stand in their assigned terminal rather than a random gate.
     const centre = free.reduce((sum, g) => sum.add(g.door), new THREE.Vector2()).multiplyScalar(1 / free.length);
-    const gate = rankGateCandidates(free, centre)[0];
+    // If the board names its gate and we've learned where that gate is, park it there.
+    const hint = ac.gateHint && new THREE.Vector2(ac.gateHint.x, ac.gateHint.z);
+    const near = hint && rankGateCandidates(free, hint)[0];
+    const gate = near && near.door.distanceTo(hint) < 150 ? near : rankGateCandidates(free, centre)[0];
     ap.occupy(gate, ac.hex, span);
     const stand = gate.door.clone().addScaledVector(gate.out, 38 * 0.32);
     const lineUp = gate.door.clone().addScaledVector(gate.out, 38 * 0.32 + 45);
