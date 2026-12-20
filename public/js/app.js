@@ -357,7 +357,13 @@ function suspendedFlight(f) {
 // its timetabled flights at Mumbai should have happened in the last day and
 // none of its planes has been heard anywhere near Mumbai since before then.
 // Needs a day of sightings first, so a new deployment never hides anyone.
-const csCode = (f) => /^([A-Z]{3})\d/.exec(String(f.cs || "").replace(/\s+/g, "").toUpperCase())?.[1] || null;
+const csCode = (f) => {
+  for (const v of [f.cs, f.num]) {
+    const m = /^([A-Z]{3})\d/.exec(String(v || "").replace(/\s+/g, "").toUpperCase());
+    if (m) return m[1];
+  }
+  return null;
+};
 function autoSuspended(flights) {
   const s = state.airlineSeen, now = Date.now(), out = new Set();
   if (!s?.since || now - s.since < 26 * 3600e3) return out;
