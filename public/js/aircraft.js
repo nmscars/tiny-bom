@@ -218,6 +218,7 @@ export const LIVERIES = {
   LOT: { top: W, belly: W, fin: { style: "solid", c: ["#0b2d6b"] }, engine: W, winglet: "#0b2d6b", name: "LOT", nameColor: "#0b2d6b", font: "700" },
   ITY: { top: W, belly: W, fin: { style: "solid", c: ["#0a4fa3"] }, engine: W, winglet: "#0a4fa3", name: "ITA AIRWAYS", nameColor: "#0a4fa3", font: "600" },
   IBE: { top: W, belly: W, fin: { style: "bands", c: ["#d7192d", "#f8b500", "#d7192d"] }, engine: W, winglet: "#d7192d", name: "IBERIA", nameColor: "#d7192d", font: "700" },
+  ATC: { top: W, belly: W, cheat: [{ c: "#1d9ad6", y0: -0.3, y1: -0.24 }, { c: "#f5c400", y0: -0.24, y1: -0.2 }], fin: { style: "diag", c: ["#1d9ad6", "#f5c400", "#ffffff"] }, engine: W, winglet: "#1d9ad6", name: "AIR TANZANIA", nameColor: "#1d9ad6", font: "700" },
   SAS: { top: W, belly: W, fin: { style: "solid", c: ["#000f61"] }, engine: "#000f61", winglet: "#000f61", name: "SCANDINAVIAN", nameColor: "#000f61", font: "600" },
   KZR: { top: W, belly: W, fin: { style: "solid", c: ["#7a2132"] }, engine: W, winglet: "#c9a35a", name: "AIR ASTANA", nameColor: "#7a2132", font: "600" },
   MGL: { top: W, belly: W, fin: { style: "bands", c: ["#c4272f", "#0066b3", "#c4272f"] }, engine: W, name: "MIAT", nameColor: "#0066b3", font: "700" },

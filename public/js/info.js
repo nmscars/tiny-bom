@@ -66,6 +66,7 @@ export const AIRLINES = {
   LOT: { name: "LOT Polish Airlines", color: "#0b2d6b" },
   ITY: { name: "ITA Airways", color: "#0a4fa3" },
   IBE: { name: "Iberia", color: "#d7192d" },
+  ATC: { name: "Air Tanzania", color: "#1d9ad6" },
   SAS: { name: "SAS", color: "#000f61" },
   KZR: { name: "Air Astana", color: "#7a2132" },
   MGL: { name: "MIAT Mongolian", color: "#0066b3" },
