@@ -17,32 +17,42 @@ function canvasTex(w, h, draw, repeat = true) {
 
 // T2's roof: pale metal panels with rows of round "peacock eye" skylights.
 // One tile = 24 m of roof.
+// Terminal 2's roof: white coffered panels with large round skylights in
+// staggered rows (the "peacock feather" eyes seen from above). One tile is
+// T2_ROOF_TILE metres, holding two staggered skylights about 20 m across.
+const T2_ROOF_TILE = 56;
+function t2Eyes(g, w, h, draw) {
+  const r = (w / T2_ROOF_TILE) * 10.5;
+  for (const [x, y] of [[0.25, 0.25], [0.75, 0.75], [1.25, 0.25], [-0.25, 0.75]]) draw(x * w, y * h, r);
+}
 function roofTexture() {
-  return canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = "#dedbd3"; g.fillRect(0, 0, w, h);
-    g.strokeStyle = "rgba(120,120,118,0.18)"; g.lineWidth = 2;
-    for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(0, (i * h) / 8); g.lineTo(w, (i * h) / 8); g.stroke(); }
-    for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo((i * w) / 4, 0); g.lineTo((i * w) / 4, h); g.stroke(); }
-    const eye = (x, y, r) => {
-      g.fillStyle = "#c9b98f"; g.beginPath(); g.ellipse(x, y, r * 1.25, r, 0, 0, 7); g.fill();
-      const gr = g.createRadialGradient(x - r * 0.3, y - r * 0.3, 1, x, y, r);
-      gr.addColorStop(0, "#9fb6c2"); gr.addColorStop(1, "#3c5260");
-      g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r * 0.95, r * 0.75, 0, 0, 7); g.fill();
-    };
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) eye(((c + 0.5 + (r % 2) * 0.5) * (w / 3)) % w, (r + 0.5) * (h / 3), 34);
+  return canvasTex(1024, 1024, (g, w, h) => {
+    g.fillStyle = "#e4e1d9"; g.fillRect(0, 0, w, h);
+    // coffer grid
+    g.strokeStyle = "rgba(120,120,112,0.16)"; g.lineWidth = 2;
+    for (let i = 0; i <= 12; i++) { g.beginPath(); g.moveTo(0, (i * h) / 12); g.lineTo(w, (i * h) / 12); g.stroke(); g.beginPath(); g.moveTo((i * w) / 12, 0); g.lineTo((i * w) / 12, h); g.stroke(); }
+    t2Eyes(g, w, h, (x, y, r) => {
+      g.fillStyle = "#cfc9ba"; g.beginPath(); g.arc(x, y, r * 1.22, 0, 7); g.fill();      // raised white collar
+      g.fillStyle = "#f4f2ec"; g.beginPath(); g.arc(x, y, r * 1.08, 0, 7); g.fill();
+      const gr = g.createRadialGradient(x - r * 0.25, y - r * 0.25, r * 0.1, x, y, r);
+      gr.addColorStop(0, "#a8bfca"); gr.addColorStop(1, "#33495a");
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      g.strokeStyle = "rgba(240,240,236,0.75)"; g.lineWidth = 3;                          // petal ribs
+      for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.stroke(); }
+      g.beginPath(); g.arc(x, y, r * 0.55, 0, 7); g.stroke();
+    });
   });
 }
 
 // The same skylights lit from inside, for night: black roof, warm glowing eyes.
 function roofGlowTexture() {
-  return canvasTex(512, 512, (g, w, h) => {
+  return canvasTex(1024, 1024, (g, w, h) => {
     g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
-    const eye = (x, y, r) => {
+    t2Eyes(g, w, h, (x, y, r) => {
       const gr = g.createRadialGradient(x, y, 1, x, y, r);
       gr.addColorStop(0, "#ffe2a8"); gr.addColorStop(1, "#b9772c");
-      g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r * 0.95, r * 0.75, 0, 0, 7); g.fill();
-    };
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) eye(((c + 0.5 + (r % 2) * 0.5) * (w / 3)) % w, (r + 0.5) * (h / 3), 34);
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    });
   });
 }
 
@@ -86,7 +96,7 @@ async function loadModel(name, mats, scales) {
       pos[i * 3] = x; pos[i * 3 + 1] = z; pos[i * 3 + 2] = -y;           // map (east, north, up) -> scene
       nor[i * 3] = nrm[i * 4] / 127; nor[i * 3 + 1] = nrm[i * 4 + 2] / 127; nor[i * 3 + 2] = -nrm[i * 4 + 1] / 127;
       if (uvs) { uv[i * 2] = uvs[i * 2] / sc[0]; uv[i * 2 + 1] = uvs[i * 2 + 1] / sc[1]; }
-      else { uv[i * 2] = x / 24; uv[i * 2 + 1] = y / 24; }
+      else { const tile = scales.worldTile?.[p.material] || 24; uv[i * 2] = x / tile; uv[i * 2 + 1] = y / tile; }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
@@ -125,9 +135,9 @@ function solarRoofTexture() {
     }
   });
 }
-function corrugatedTexture() {
+function corrugatedTexture(light = false) {
   return canvasTex(64, 64, (g, w, h) => {
-    for (let x = 0; x < w; x++) { const k = 0.5 + 0.5 * Math.sin((x / w) * Math.PI * 2 * 4); const c = Math.round(150 + 34 * k); g.fillStyle = `rgb(${c - 4},${c + 4},${c + 10})`; g.fillRect(x, 0, 1, h); }
+    for (let x = 0; x < w; x++) { const k = 0.5 + 0.5 * Math.sin((x / w) * Math.PI * 2 * 4); const c = Math.round(light ? 196 + 30 * k : 150 + 34 * k); g.fillStyle = `rgb(${c - 4},${c + 4},${c + 10})`; g.fillRect(x, 0, 1, h); }
   });
 }
 function cladTexture() {
@@ -166,7 +176,7 @@ export async function loadTerminal2(group, onReady) {
     fascia: new THREE.MeshStandardMaterial({ color: 0xf1f0ec, roughness: 0.35, metalness: 0.3, envMap: env, envMapIntensity: 0.5 }),
     glass, plinth: new THREE.MeshStandardMaterial({ map: plinthTexture(), roughness: 0.85 }),
   };
-  const t2 = await loadModel("terminal2", mats, { glass: [6, 7], plinth: [8, 1.2], fascia: [4, 1] });
+  const t2 = await loadModel("terminal2", mats, { glass: [6, 7], plinth: [8, 1.2], fascia: [4, 1], worldTile: { roof: T2_ROOF_TILE } });
   group.add(t2);
   if (onReady) onReady(t2);
   return { group: t2, setNight(night) {
@@ -216,7 +226,10 @@ export async function loadHangars(group) {
     clad: new THREE.MeshStandardMaterial({ map: cladTexture(), roughness: 0.7 }),
     door: new THREE.MeshStandardMaterial({ map: doorTexture(), roughness: 0.6, metalness: 0.3 }),
   };
-  const h = await loadModel("hangars", mats, { metal: [3, 3], clad: [4, 4], door: [6, 3.5] });
+  // the big maintenance hangars are white
+  mats.metalW = mats.metal.clone(); mats.metalW.map = corrugatedTexture(true); mats.metalW.metalness = 0.15; mats.metalW.roughness = 0.5;
+  mats.cladW = mats.clad.clone(); mats.cladW.color.set("#fbfbf8");
+  const h = await loadModel("hangars", mats, { metal: [3, 3], clad: [4, 4], door: [6, 3.5], metalW: [3, 3], cladW: [4, 4] });
   group.add(h);
   return { group: h, setNight() {} };
 }
@@ -379,7 +392,50 @@ function landmarkFacadeTexture(glow = false) {
   });
 }
 
+// A round building under a big ribbed glass dome (the domed hotel by T1).
+function buildDome(lm) {
+  const xs = lm.p.filter((_, i) => i % 2 === 0), ys = lm.p.filter((_, i) => i % 2 === 1);
+  const cx = xs.reduce((a, b) => a + b, 0) / xs.length, cy = ys.reduce((a, b) => a + b, 0) / ys.length;
+  const r = xs.reduce((s, x, i) => s + Math.hypot(x - cx, ys[i] - cy), 0) / xs.length;
+  const h = lm.h, dh = lm.domeH || r * 0.4;
+  const group = new THREE.Group();
+  // podium: pale walls with ribbon windows, one band per floor
+  const podTex = canvasTex(256, 256, (g, w, hh) => {
+    g.fillStyle = "#e8e2d6"; g.fillRect(0, 0, w, hh);
+    g.fillStyle = "#3d4f5c"; for (let k = 0; k < 4; k++) g.fillRect(0, (k + 0.3) * hh / 4, w, hh / 4 * 0.45);
+  });
+  podTex.repeat.set(Math.round((2 * Math.PI * r) / 40), 1);
+  const glowTex = canvasTex(256, 256, (g, w, hh) => {
+    g.fillStyle = "#000"; g.fillRect(0, 0, w, hh);
+    g.fillStyle = "#ffcf8a"; for (let k = 0; k < 4; k++) g.fillRect(0, (k + 0.3) * hh / 4, w, hh / 4 * 0.45);
+  });
+  glowTex.repeat.copy(podTex.repeat);
+  const podMat = new THREE.MeshStandardMaterial({ map: podTex, roughness: 0.7, emissive: 0xffffff, emissiveMap: glowTex, emissiveIntensity: 0 });
+  const pod = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 48, 1, true), podMat);
+  pod.position.set(cx, h / 2, -cy); pod.castShadow = pod.receiveShadow = true; group.add(pod);
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.8, r + 0.8, 1.2, 48), new THREE.MeshStandardMaterial({ color: 0xd9d2c2, roughness: 0.8 }));
+  ring.position.set(cx, h + 0.6, -cy); group.add(ring);
+  // the dome: green-tinted glass with white ribs and rings
+  const domeTex = canvasTex(512, 256, (g, w, hh) => {
+    g.fillStyle = "#4f8d86"; g.fillRect(0, 0, w, hh);
+    const gr = g.createLinearGradient(0, 0, 0, hh); gr.addColorStop(0, "rgba(255,255,255,0.25)"); gr.addColorStop(1, "rgba(0,0,0,0.15)");
+    g.fillStyle = gr; g.fillRect(0, 0, w, hh);
+    g.fillStyle = "#e9efee"; for (let k = 0; k < 24; k++) g.fillRect((k * w) / 24, 0, 3, hh);
+    for (let k = 1; k < 6; k++) g.fillRect(0, (k * hh) / 6, w, 2);
+  });
+  const domeMat = new THREE.MeshStandardMaterial({ map: domeTex, roughness: 0.2, metalness: 0.35, emissive: 0x9fe6d6, emissiveIntensity: 0 });
+  const domeGeo = new THREE.SphereGeometry(r, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+  domeGeo.scale(1, dh / r, 1);
+  const dome = new THREE.Mesh(domeGeo, domeMat);
+  dome.position.set(cx, h + 1.2, -cy); dome.castShadow = true; group.add(dome);
+  // a small white lantern on top
+  const lantern = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.08, r * 0.1, 2.5, 16), new THREE.MeshStandardMaterial({ color: 0xf1f0ea, roughness: 0.5 }));
+  lantern.position.set(cx, h + 1.2 + dh + 1, -cy); group.add(lantern);
+  return { group, setNight(night) { podMat.emissiveIntensity = night ? 0.8 : 0; domeMat.emissiveIntensity = night ? 0.14 : 0; } };
+}
+
 export function buildLandmark(lm) {
+  if (lm.kind === "dome") return buildDome(lm);
   const h = lm.h, bay = 6.5;
   let pts = [];
   for (let k = 0; k < lm.p.length; k += 2) pts.push(new THREE.Vector2(lm.p[k], lm.p[k + 1]));

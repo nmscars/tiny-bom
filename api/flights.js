@@ -34,6 +34,7 @@ function clean(list) {
       const o = {};
       for (const k of KEEP) if (a[k] !== undefined) o[k] = a[k];
       if (o.flight) o.flight = o.flight.trim();
+      if (o.flight && !/[A-Z0-9]/i.test(o.flight)) delete o.flight; // "@@@@@@@@" means no call sign
       return o;
     });
 }

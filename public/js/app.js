@@ -102,7 +102,7 @@ onAircraftModel((type) => {
 });
 const aircraftRegistry = new AircraftRegistry();
 window.__fleet = fleet; // handy for debugging in the browser console
-window.__camera = camera; window.__controls = controls;
+window.__camera = camera; window.__controls = controls; window.__scene = scene;
 
 // ---------------- camera moves ----------------
 let tween = null;
@@ -1188,7 +1188,7 @@ async function poll() {
     state.lastData = d;
     state.lastOk = Date.now();
     const receivedAt = Date.now();
-    if (d.ac) d.ac = d.ac.map(fillIdentity);
+    if (d.ac) d.ac = d.ac.map((a) => (a.flight && !/[A-Z0-9]/i.test(a.flight) ? { ...a, flight: undefined } : a)).map(fillIdentity); // "@@@@@@@@" = no call sign
     for (const ac of d.ac || []) aircraftRegistry.observe(ac, receivedAt);
     fleet.update(d.ac, receivedAt, (ac) => state.gone.has(goneKey(ac)));
     dropScheduledTwins();

@@ -14,7 +14,7 @@ Each model is written as <name>.json + .bin in the same compact format as
 terminal2 (int16 positions about a centre, int8 normals, float32 UVs), in map
 metres: x east, y north, z up.
 """
-import bpy, bmesh, json, math, struct, sys, os
+import bpy, bmesh, json, math, mathutils, struct, sys, os
 from mathutils import Vector, Matrix
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -352,22 +352,35 @@ def build_hangars():
             eave = H * 0.72
             rise = min(H - eave + hv * 0.12, hv * 0.4)
             P = lambda a, b, z: Vector(((c + u * a + v * b).x, (c + u * a + v * b).y, z))
+            big = area(pts) > 20000   # the large maintenance hangars are painted white
+            def oquad(part, q0, q1, q2, q3, *uv):
+                # face every quad away from the hangar's centre line, so roofs,
+                # walls and gables are all seen from outside whatever the winding
+                cen = (q0 + q1 + q2 + q3) / 4
+                al = max(-hu * 0.9, min(hu * 0.9, (Vector((cen.x, cen.y)) - c).dot(u)))
+                ref = Vector(((c + u * al).x, (c + u * al).y, 0))
+                if (q1 - q0).cross(q2 - q0).dot(cen - ref) < 0:
+                    q0, q1, q2, q3 = q1, q0, q3, q2
+                    uv = (uv[1], uv[0], uv[3], uv[2]) if uv else uv
+                if big and part in ("metal", "clad"):
+                    part += "W"
+                m.quad(part, q0, q1, q2, q3, *uv)
             arc = [(-hv + 2 * hv * k / NSEG, eave + rise * (1 - (2 * k / NSEG - 1) ** 2)) for k in range(NSEG + 1)]
             # roof (corrugated metal, UV: along the vault x across in metres)
             for k in range(NSEG):
                 (b0, z0), (b1, z1) = arc[k], arc[k + 1]
                 s0 = sum(math.hypot(arc[j + 1][0] - arc[j][0], arc[j + 1][1] - arc[j][1]) for j in range(k))
                 s1 = s0 + math.hypot(b1 - b0, z1 - z0)
-                m.quad("metal", P(-hu - 0.6, b0, z0), P(-hu - 0.6, b1, z1), P(hu + 0.6, b1, z1), P(hu + 0.6, b0, z0),
+                oquad("metal", P(-hu - 0.6, b0, z0), P(-hu - 0.6, b1, z1), P(hu + 0.6, b1, z1), P(hu + 0.6, b0, z0),
                        (s0, -hu), (s1, -hu), (s1, hu), (s0, hu))
             # long side walls
             for sgn in (-1, 1):
                 A, B = P(-hu, sgn * hv, 0), P(hu, sgn * hv, 0)
                 At, Bt = P(-hu, sgn * hv, eave), P(hu, sgn * hv, eave)
                 if sgn > 0:
-                    m.quad("clad", B, A, At, Bt, (0, 0), (2 * hu, 0), (2 * hu, eave), (0, eave))
+                    oquad("clad", B, A, At, Bt, (0, 0), (2 * hu, 0), (2 * hu, eave), (0, eave))
                 else:
-                    m.quad("clad", A, B, Bt, At, (0, 0), (2 * hu, 0), (2 * hu, eave), (0, eave))
+                    oquad("clad", A, B, Bt, At, (0, 0), (2 * hu, 0), (2 * hu, eave), (0, eave))
             # gable ends: the end nearer the taxiways gets the big door
             ends = [-1, 1]
             door_end = min(ends, key=lambda e: near_taxi(Vector(((c + u * hu * e).x, (c + u * hu * e).y))))
@@ -378,7 +391,7 @@ def build_hangars():
                     q = [P(a, b0, 0), P(a, b1, 0), P(a, b1, z1), P(a, b0, z0)]
                     if e < 0:
                         q = [q[1], q[0], q[3], q[2]]
-                    m.quad("clad", *q, (b0, 0), (b1, 0), (b1, z1), (b0, z0)) if e > 0 else m.quad("clad", *q, (b1, 0), (b0, 0), (b0, z0), (b1, z1))
+                    oquad("clad", *q, (b0, 0), (b1, 0), (b1, z1), (b0, z0)) if e > 0 else oquad("clad", *q, (b1, 0), (b0, 0), (b0, z0), (b1, z1))
                 if e == door_end:
                     dw, dh = hv * 0.86, min(eave * 0.92, eave - 0.5)
                     off = u * (e * 0.15)
@@ -386,7 +399,7 @@ def build_hangars():
                     q = [x + Vector((off.x, off.y, 0)) for x in q]
                     if e < 0:
                         q = [q[1], q[0], q[3], q[2]]
-                    m.quad("door", *q, (0, 0), (2 * dw, 0), (2 * dw, dh), (0, dh))
+                    oquad("door", *q, (0, 0), (2 * dw, 0), (2 * dw, dh), (0, dh))
         else:
             # irregular outline: clad walls and a flat metal roof with a parapet
             along = 0.0
@@ -394,14 +407,12 @@ def build_hangars():
                 a, b = pts[i], pts[(i + 1) % len(pts)]
                 L = (b - a).length
                 m.quad("clad", Vector((a.x, a.y, 0)), Vector((b.x, b.y, 0)), Vector((b.x, b.y, H)), Vector((a.x, a.y, H)), (along, 0), (along + L, 0), (along + L, H), (along, H))
+                m.quad("clad", Vector((b.x, b.y, 0)), Vector((a.x, a.y, 0)), Vector((a.x, a.y, H)), Vector((b.x, b.y, H)), (along + L, 0), (along, 0), (along, H), (along + L, H))
                 along += L
-            bm = bmesh.new()
-            face = bm.faces.new([bm.verts.new((p.x, p.y, H - 0.4)) for p in pts])
-            bmesh.ops.triangulate(bm, faces=[face], quad_method="BEAUTY", ngon_method="BEAUTY")
-            mesh = to_mesh(bm, "hroof")
-            mesh.calc_loop_triangles()
-            for tr in mesh.loop_triangles:
-                vs = [mesh.vertices[i].co.copy() for i in tr.vertices]
+            # roof: ear-clip the outline (an ngon triangulation can bridge across notches)
+            tris = mathutils.geometry.tessellate_polygon([[Vector((p.x, p.y, 0)) for p in pts]])
+            for t in tris:
+                vs = [Vector((pts[i].x, pts[i].y, H - 0.4)) for i in t]
                 if (vs[1] - vs[0]).cross(vs[2] - vs[0]).z < 0:
                     vs = [vs[0], vs[2], vs[1]]
                 ux = [(w.dot(Vector((u.x, u.y, 0))), w.dot(Vector((v.x, v.y, 0)))) for w in vs]
