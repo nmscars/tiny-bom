@@ -55,6 +55,40 @@ async function rememberParked(acList) {
   }
 }
 
+// When each airline's planes were last heard near Mumbai (by call-sign prefix,
+// e.g. "SEJ" for SpiceJet). The page uses it to spot airlines whose timetable
+// still lists flights that never turn up, such as one that has stopped flying.
+const SEEN_KEY = "airline-seen-v1";
+let airSeen = null, airLoadedAt = 0, airDirty = false, airSavedAt = 0;
+export async function getAirlineSeen() {
+  if (!airSeen || Date.now() - airLoadedAt > 10 * 60e3) {
+    const cache = await store();
+    const saved = await cache?.get(SEEN_KEY).catch(() => null);
+    const mine = airSeen || { since: Date.now(), seen: {} };
+    airSeen = { since: Math.min(saved?.since || Infinity, mine.since), seen: { ...(saved?.seen || {}) } };
+    for (const [k, t] of Object.entries(mine.seen)) if (!(airSeen.seen[k] >= t)) airSeen.seen[k] = t;
+    airLoadedAt = Date.now();
+  }
+  return airSeen;
+}
+async function rememberAirlines(acList) {
+  const d = await getAirlineSeen();
+  const now = Date.now();
+  for (const a of acList) {
+    const m = /^([A-Z]{3})\d/.exec(String(a.flight || "").trim().toUpperCase());
+    if (!m || typeof a.lat !== "number" || km(a.lat, a.lon) > 80) continue;
+    if (now - (d.seen[m[1]] || 0) > 5 * 60e3) { d.seen[m[1]] = now; airDirty = true; }
+  }
+  if (airDirty && now - airSavedAt > 5 * 60e3) {
+    const cache = await store();
+    const saved = (await cache?.get(SEEN_KEY).catch(() => null)) || { since: d.since, seen: {} };
+    saved.since = Math.min(saved.since || d.since, d.since);
+    for (const [k, t] of Object.entries(d.seen)) if (!(saved.seen[k] >= t)) saved.seen[k] = t;
+    await cache?.set(SEEN_KEY, saved, { ttl: 60 * 86400, name: "airline-seen" }).catch(() => {});
+    airSeen = saved; airDirty = false; airSavedAt = now;
+  }
+}
+
 async function store() {
   try { const { getCache } = await import("@vercel/functions"); return getCache({ namespace: "tinybom" }); }
   catch { return null; }
@@ -78,6 +112,7 @@ export function __setBoardForTest(b) { testBoard = b; }
 
 export async function learnGates(acList) {
   try { await rememberParked(acList); } catch { /* best-effort */ }
+  try { await rememberAirlines(acList); } catch { /* best-effort */ }
   try {
     const board = testBoard || await getRoutes().catch(() => null);
     const flights = (board?.flights || []).filter((f) => f.gate && f.time);

@@ -319,7 +319,7 @@ state.board = { byHex: new Map(), byReg: new Map(), byCs: new Map() };
 // Gate positions the server has learned from parked planes (see api/_gatemap.js).
 state.gateMap = {};
 async function loadGateMap() {
-  try { const d = await (await fetch("/api/gates")).json(); state.gateMap = d.gates || {}; state.parkedSpots = d.parked || {}; } catch {}
+  try { const d = await (await fetch("/api/gates")).json(); state.gateMap = d.gates || {}; state.parkedSpots = d.parked || {}; state.airlineSeen = d.airlines || null; } catch {}
 }
 state.parkedSpots = {};
 function gateHint(...recs) {
@@ -353,6 +353,29 @@ function suspendedFlight(f) {
   return false;
 }
 
+// Automatic check: an airline is treated as not flying when at least two of
+// its timetabled flights at Mumbai should have happened in the last day and
+// none of its planes has been heard anywhere near Mumbai since before then.
+// Needs a day of sightings first, so a new deployment never hides anyone.
+const csCode = (f) => /^([A-Z]{3})\d/.exec(String(f.cs || "").replace(/\s+/g, "").toUpperCase())?.[1] || null;
+function autoSuspended(flights) {
+  const s = state.airlineSeen, now = Date.now(), out = new Set();
+  if (!s?.since || now - s.since < 26 * 3600e3) return out;
+  const due = new Map();
+  for (const f of flights) {
+    const code = csCode(f), t = f.time;
+    if (!code || !t || t > now - 3600e3 || t < now - 24 * 3600e3) continue;
+    if (!due.has(code)) due.set(code, []);
+    due.get(code).push(t);
+  }
+  for (const [code, times] of due) {
+    if (times.length < 2) continue;
+    const earliest = Math.min(...times);
+    if (!(s.seen?.[code] > earliest - 3 * 3600e3)) out.add(code);
+  }
+  return out;
+}
+
 async function loadBoard() {
   try {
     const r = await fetch("/api/routes?v=4");
@@ -361,7 +384,11 @@ async function loadBoard() {
     state.boardNote = d.note || null;
     const boardTab = $('.tabs button[data-tab="board"]');
     if (boardTab) boardTab.classList.toggle("warn", !!quotaWarning());
-    if (d.flights) d.flights = d.flights.filter((f) => !suspendedFlight(f));
+    if (d.flights) {
+      const quiet = autoSuspended(d.flights);
+      state.autoSuspended = [...quiet];
+      d.flights = d.flights.filter((f) => !suspendedFlight(f) && !quiet.has(csCode(f)));
+    }
     if (!d.flights?.length) { state.boardList ||= []; scheduleList(); return; }
     const byHex = new Map(), byReg = new Map(), byCs = new Map();
     const push = (m, k, f) => { if (!k) return; if (!m.has(k)) m.set(k, []); m.get(k).push(f); };
