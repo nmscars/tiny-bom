@@ -467,8 +467,9 @@ export class Airport {
   // bridges stay free for other airlines; otherwise they park at a remote stand.
   t2Yields(airlineCode) { return T1_AIRLINES.has(airlineCode); }
 
-  standPool(term, span, prop, yields = false) {
-    const free = (f) => this.gates.filter((g) => !g.busy && f(g) && this.fits(g, span));
+  standPool(term, span, prop, yields = false, len = undefined) {
+    // length matters as much as span: a long jet's nose or tail can reach the next stand
+    const free = (f) => this.gates.filter((g) => !g.busy && f(g) && this.fits(g, span, len));
     if (term === "GA") return free((g) => g.term === "GA");
     const remoteHere = () => free((g) => g.remote && g.term === term);
     const remoteAny = () => free((g) => g.remote && g.term !== "GA");
@@ -490,13 +491,15 @@ export class Airport {
     return pool;
   }
 
-  pickGate(airlineCode, near, span, intl, priv, prop) {
+  pickGate(airlineCode, near, span, intl, priv, prop, len) {
     const term = this.terminalFor(airlineCode, intl, priv);
     const yields = !priv && this.t2Yields(airlineCode);
-    let pool = this.standPool(term, span, prop, yields);
+    let pool = this.standPool(term, span, prop, yields, len);
     // terminal full: a live plane takes the spot of one we only placed from the schedule
     if (!pool.length && this.evict && !(yields && term === "T2")) {
-      const g = this.gates.find((x) => x.term === term && x.busy && this.evict(x.busy));
+      // only a stand the newcomer actually fits in once the scheduled plane is gone
+      const fitsWithout = (x) => { const who = x.busy; x.busy = null; const ok = this.fits(x, span, len); x.busy = who; return ok; };
+      const g = this.gates.find((x) => x.term === term && x.busy && fitsWithout(x) && this.evict(x.busy));
       if (g) { g.busy = null; pool = [g]; }
     }
     if (!pool.length) return null;
@@ -617,7 +620,7 @@ export class Airport {
     const minRoll = plane.span < 30 ? 700 : 1300;
     const exits = e.exits.filter((x) => x.along > 380 + minRoll && x.along < e.len - 200);
     const firstExit = exits[0] ? this.nodes[exits[0].node] : e.thr;
-    const gate = this.pickGate(plane.airline, firstExit, plane.span, plane.intl, plane.priv, plane.prop);
+    const gate = this.pickGate(plane.airline, firstExit, plane.span, plane.intl, plane.priv, plane.prop, plane.len);
     let taxi = null, exitUsed = null;
     for (const ex of exits.slice(0, 6)) {
       if (!gate) break;
@@ -642,7 +645,7 @@ export class Airport {
     const p2 = new THREE.Vector2(pos.x, pos.z);
     const start = this.nearestNode(p2);
     if (start < 0 || this.nodes[start].distanceTo(p2) > 400) return null;
-    const gate = this.pickGate(plane.airline, p2, plane.span, plane.intl, plane.priv, plane.prop);
+    const gate = this.pickGate(plane.airline, p2, plane.span, plane.intl, plane.priv, plane.prop, plane.len);
     if (!gate) return null;
     const r = this.route(start, gate.access);
     if (!r) return null;
