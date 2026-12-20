@@ -1,7 +1,7 @@
 // Builds the miniature Mumbai airport from public/data/bom.json.
 // World axes: x = east (metres), y = up, z = south (so north is -z).
 import * as THREE from "three";
-import { loadTerminal2, loadTerminal1, loadTower, loadHangars, buildCity } from "./buildings.js";
+import { loadTerminal2, loadTerminal1, loadTower, loadHangars, buildCity, buildLandmark } from "./buildings.js";
 import { mergeGeometries } from "three/addons/BufferGeometryUtils.js";
 import { buildApronRouteNetwork, routeServiceVehicle, isServiceStandClear, hasVehicleClearance } from "./service-routing.js";
 
@@ -402,6 +402,9 @@ export function buildScene(data, renderer) {
     city.setNight(nightNow);
   };
 
+  // Landmarks: named buildings modelled individually (e.g. Terminal 1's main building)
+  const landmarks = (data.landmarks || []).map((lm) => { const m = buildLandmark(lm); group.add(m.group); return m; });
+
   // Hangars
   const hangars = new THREE.Mesh(
     blocks(data.hangars, (i, c) => c.setHex(hash(i + 7) > 0.5 ? 0xe6e1d5 : 0xd8dde0)),
@@ -697,7 +700,7 @@ export function buildScene(data, renderer) {
   group.add(crowns, trunks);
 
   info.places.center = new THREE.Vector3(0, 0, 0);
-  info.setNight = (night) => { nightLights.visible = !!night; nightNow = !!night; city?.setNight(nightNow); for (const m of detailed) m.setNight(nightNow); };
+  info.setNight = (night) => { nightLights.visible = !!night; nightNow = !!night; city?.setNight(nightNow); for (const m of detailed) m.setNight(nightNow); for (const m of landmarks) m.setNight(nightNow); };
   info.modelsReady = Promise.all(waits);
   const tick = (now, dt, planes = new Map()) => {
     // Assign only compatible vehicles to active tasks and require a safe stand approach.

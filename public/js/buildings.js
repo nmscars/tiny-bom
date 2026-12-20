@@ -2,6 +2,7 @@
 // plus the realistic facade materials they use.
 import * as THREE from "three";
 import { environmentMap } from "./aircraft.js";
+import { mergeGeometries } from "three/addons/BufferGeometryUtils.js";
 
 function canvasTex(w, h, draw, repeat = true) {
   const c = document.createElement("canvas");
@@ -350,4 +351,75 @@ export function buildCity(buildings, { mobile = false } = {}) {
   tankMesh.castShadow = true;
   group.add(tankMesh);
   return { group, setNight(night) { for (const m of mats) m.emissiveIntensity = night ? 0.35 : 0; } };
+}
+
+
+// ---------------------------------------------------------------------------
+// Landmarks: named buildings drawn individually instead of as city blocks.
+// Terminal 1's main building: cream stone, tall columns with dark glazing
+// between them, a cornice at the top and a skylight panel on the flat roof.
+function landmarkFacadeTexture(glow = false) {
+  return canvasTex(128, 512, (g, w, h) => {
+    const y = (m) => h - (m / 22) * h;                    // metres up -> canvas y (22 m tall)
+    g.fillStyle = glow ? "#000" : "#e6d9bc"; g.fillRect(0, 0, w, h);
+    // tall window slot between two columns, from first floor to below the cornice
+    g.fillStyle = glow ? "#ffcf84" : "#2d3a44";
+    g.fillRect(w * 0.3, y(19.6), w * 0.4, y(4.6) - y(19.6));
+    if (!glow) {
+      g.fillStyle = "rgba(230,217,188,0.9)";              // floor spandrels across the glazing
+      for (const m of [8.6, 12.6, 16.6]) g.fillRect(w * 0.3, y(m + 0.5), w * 0.4, y(m) - y(m + 0.5));
+      g.fillStyle = "rgba(255,255,255,0.18)"; g.fillRect(w * 0.3, y(19.6), 3, y(4.6) - y(19.6));
+      g.fillStyle = "#cdbf9f"; g.fillRect(0, y(22), w, y(20.4) - y(22));  // cornice
+      g.fillStyle = "#b9ab8b"; g.fillRect(0, y(20.4), w, 3);
+      g.fillStyle = "#d4c6a6"; g.fillRect(w * 0.27, 0, 3, h); g.fillRect(w * 0.7, 0, 3, h); // column edges
+    }
+    // ground floor: glazed entrance band
+    g.fillStyle = glow ? "#ffd99a" : "#3a4750"; g.fillRect(w * 0.08, y(3.8), w * 0.84, y(0.6) - y(3.8));
+    if (!glow) { g.fillStyle = "#a89a7c"; g.fillRect(0, y(0.6), w, h - y(0.6)); }
+  });
+}
+
+export function buildLandmark(lm) {
+  const h = lm.h, bay = 6.5;
+  let pts = [];
+  for (let k = 0; k < lm.p.length; k += 2) pts.push(new THREE.Vector2(lm.p[k], lm.p[k + 1]));
+  if (pts[0].distanceTo(pts[pts.length - 1]) < 0.1) pts.pop();
+  if (THREE.ShapeUtils.isClockWise(pts)) pts = pts.reverse();
+  const pos = [], nor = [], uv = [];
+  let along = 0;
+  for (let k = 0; k < pts.length; k++) {
+    const a = pts[k], b = pts[(k + 1) % pts.length];
+    const ax = a.x, az = -a.y, bx = b.x, bz = -b.y;
+    let nx = bz - az, nz = -(bx - ax); const L = Math.hypot(nx, nz) || 1; nx /= L; nz /= L;
+    const u0 = along / bay, u1 = (along + L) / bay; along += L;
+    pos.push(ax, 0, az, bx, 0, bz, bx, h, bz, ax, 0, az, bx, h, bz, ax, h, az);
+    uv.push(u0, 0, u1, 0, u1, 1, u0, 0, u1, 1, u0, 1);
+    for (let q = 0; q < 6; q++) nor.push(-nx, 0, -nz);
+  }
+  const walls = new THREE.BufferGeometry();
+  walls.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  walls.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  walls.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  const wallMat = new THREE.MeshStandardMaterial({ map: landmarkFacadeTexture(), roughness: 0.8, emissive: 0xffffff, emissiveMap: landmarkFacadeTexture(true), emissiveIntensity: 0 });
+  const group = new THREE.Group();
+  const wm = new THREE.Mesh(walls, wallMat); wm.castShadow = wm.receiveShadow = true; group.add(wm);
+  // flat roof, a low parapet and a skylight panel over the middle
+  const shape = new THREE.Shape(pts);
+  const roofGeo = new THREE.ShapeGeometry(shape); roofGeo.rotateX(-Math.PI / 2); roofGeo.scale(1, 1, -1); roofGeo.translate(0, h, 0);
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0xd9d3c5, roughness: 0.9, side: THREE.DoubleSide });
+  const rm = new THREE.Mesh(roofGeo, roofMat); rm.receiveShadow = true; group.add(rm);
+  const c = pts.reduce((s, p) => s.add(p), new THREE.Vector2()).multiplyScalar(1 / pts.length);
+  const inner = pts.map((p) => p.clone().sub(c).multiplyScalar(0.45).add(c));
+  const sky = new THREE.ShapeGeometry(new THREE.Shape(inner)); sky.rotateX(-Math.PI / 2); sky.scale(1, 1, -1); sky.translate(0, h + 0.6, 0);
+  const skyMat = new THREE.MeshStandardMaterial({ color: 0xa9c3cc, roughness: 0.15, metalness: 0.4, side: THREE.DoubleSide, emissive: 0xffe3b0, emissiveIntensity: 0 });
+  group.add(new THREE.Mesh(sky, skyMat));
+  const par = [];
+  for (let k = 0; k < pts.length; k++) {
+    const a = pts[k], b = pts[(k + 1) % pts.length], L = a.distanceTo(b);
+    if (L < 0.5) continue;
+    const gq = new THREE.BoxGeometry(L, 1.2, 0.5);
+    gq.rotateY(-Math.atan2(-(b.y - a.y), b.x - a.x)); gq.translate((a.x + b.x) / 2, h + 0.6, -(a.y + b.y) / 2); par.push(gq);
+  }
+  if (par.length) group.add(new THREE.Mesh(mergeGeometries(par), new THREE.MeshStandardMaterial({ color: 0xcdbf9f, roughness: 0.8 })));
+  return { group, setNight(night) { wallMat.emissiveIntensity = night ? 0.9 : 0; skyMat.emissiveIntensity = night ? 0.6 : 0; } };
 }
