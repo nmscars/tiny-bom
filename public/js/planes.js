@@ -264,8 +264,10 @@ class Plane {
       for (const fan of this.fanRotors || []) fan.visible = lod >= 1;
       this.lodLevel = lod;
     }
-    // Gear retracts smoothly after climb-out and deploys again for approach.
-    const gearTarget = this.onGround || this.pos.y < 600 ? 1 : this.pos.y < 1500 ? 0.55 : 0;
+    // Gear comes up soon after lift-off (positive climb, ~100 m up) and goes down
+    // again on approach, about 700 m up (roughly 4 km out on the glide path).
+    const climbing = this.mover ? this.mover.phase === "climb" || this.mover.phase === "takeoff" : (this.ac?.baro_rate ?? this.ac?.geom_rate ?? 0) > 300;
+    const gearTarget = this.onGround ? 1 : climbing ? (this.pos.y < 100 ? 1 : 0) : this.pos.y < 700 ? 1 : 0;
     this.gearExtension += (gearTarget - this.gearExtension) * Math.min(1, dt * 1.6);
     if (this.gear) {
       // The wheels stay on whenever the plane is on or near the ground, even when it is
@@ -276,8 +278,10 @@ class Plane {
       // jumbo would push a small turboprop's wheels out through the top), and the
       // gear disappears once it is mostly up.
       if (this.gearExtension < 0.2) this.gear.visible = false;
+      // straight up into the wheel wells (no tilt: tilting the whole set swung the
+      // nose wheel back through the fuselage)
       this.gear.position.y = (1 - this.gearExtension) * Math.min(5.5, (this.span || 30) * 0.05);
-      this.gear.rotation.z = (1 - this.gearExtension) * 0.45;
+      this.gear.rotation.z = 0;
     }
     const groundSpeed = this.mover ? this.mover.speed * 1.94384 : (this.ac?.gs || 0);
     const movementPhase = this.mover?.phase;
