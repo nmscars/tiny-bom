@@ -56,6 +56,7 @@ export const AIRLINES = {
   TLM: { name: "Thai Lion Air", color: "#d5172a" },
   MAU: { name: "Air Mauritius", color: "#c8102e" },
   SEY: { name: "Air Seychelles", color: "#003f87" },
+  ATC: { name: "Air Tanzania", color: "#1d9ad6" },
   UZB: { name: "Uzbekistan Airways", color: "#0099b5" },
   DRK: { name: "Drukair", color: "#e8641c" },
   BTN: { name: "Bhutan Airlines", color: "#e86f1c" },

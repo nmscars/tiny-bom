@@ -208,6 +208,7 @@ export const LIVERIES = {
   TLM: { top: W, belly: W, cheat: [{ c: "#d5172a", y0: -0.3, y1: -0.22 }], fin: { style: "diag", c: ["#d5172a", "#ffffff", "#d5172a"] }, engine: W, winglet: "#d5172a", name: "THAI LION AIR", nameColor: "#d5172a", font: "700" },
   MAU: { top: W, belly: W, wedges: [{ c: "#c8102e", t0: 0, t1: 0.25, y0: 0.1, y1: -0.8, width0: 2.0, width1: 0.3 }, { c: W, t0: 0.02, t1: 0.24, y0: -0.62, y1: -0.92, width: 0.07 }], fin: { style: "solid", signature: "mauritius", c: ["#c8102e", "#ffffff"] }, engine: W, winglet: "#c8102e", name: "AIR MAURITIUS", nameColor: "#c8102e", font: "800" },
   SEY: { top: W, belly: W, wedges: [{ c: "#1d4f9c", t0: 0, t1: 0.26, y0: -0.1, y1: -0.7, width0: 1.6, width1: 0.25 }, { c: "#14a3a5", t0: 0, t1: 0.2, y0: 0.45, y1: 0.0, width0: 0.6, width1: 0.1 }, { c: "#3bb33a", t0: 0, t1: 0.12, y0: 0.75, y1: 0.5, width0: 0.3, width1: 0.06 }], fin: { style: "solid", signature: "seychelles", c: ["#e2263b", "#8cc63f", "#f2d12e", "#1d4f9c", "#ffffff"] }, engine: W, winglet: "#e2263b", name: "airseychelles", nameColor: "#1d4f9c", font: "600" },
+  ATC: { top: W, belly: W, wedges: [{ c: "#1a9a3a", t0: 0, t1: 0.32, y0: -15.94, y1: -21.29, width: 40 }, { c: "#ffffff", t0: 0, t1: 0.32, y0: -16.14, y1: -21.48, width: 40 }, { c: "#2a8fd6", t0: 0, t1: 0.32, y0: -16.49, y1: -21.84, width: 40 }], fin: { style: "tanzania", c: ["#4fb0ea", "#8fd0f5", "#ffffff", "#e8962e", "#7a4a14"] }, engine: "#2a7fd0", winglet: "#2a8fd6", name: "Air Tanzania", tagline: "The Wings of Kilimanjaro", taglineColor: "#2e9e46", taglineSize: 46, nameColor: "#2a8fd6", font: "800", title: { fromNose: 0.08, len: 0.32, a0: 0.3, a1: 1.55, h: 260, size: 140 } },
   UZB: { top: W, belly: W, cheat: [{ c: "#0099b5", y0: -0.26, y1: -0.2 }, { c: "#1eb53a", y0: -0.32, y1: -0.26 }], fin: { style: "bands", c: ["#0099b5", "#ffffff", "#1eb53a"] }, engine: W, winglet: "#0099b5", name: "UZBEKISTAN", nameColor: "#0b4a8f", font: "700" },
   DRK: { top: W, belly: W, cheat: [{ c: "#f7a21b", y0: -0.28, y1: -0.2 }], fin: { style: "diag", c: ["#f7c51b", "#e8641c", "#ffffff"] }, engine: W, winglet: "#e8641c", name: "DRUKAIR", nameColor: "#b0331a", font: "700" },
   BTN: { top: W, belly: W, fin: { style: "diag", c: ["#e86f1c", "#f7c51b", "#ffffff"] }, engine: W, winglet: "#e86f1c", name: "BHUTAN AIRLINES", nameColor: "#e86f1c", font: "700" },
@@ -1440,6 +1441,27 @@ function drawFin(liv, mirror = false) {
       g.fillText("ANA", 0, 0, S * 0.8); g.restore();
       break;
     }
+    case "tanzania": {
+      // Light-blue fin with sun rays, a white snow-cap zigzag (Kilimanjaro)
+      // along the tip and a giraffe walking across the lower half.
+      g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
+      const ox = S * 0.45, oy = S * 0.62;
+      g.strokeStyle = c[1]; g.lineWidth = 3;
+      for (let k = 0; k < 22; k++) { const a = (k / 22) * Math.PI * 2; g.beginPath(); g.moveTo(ox, oy); g.lineTo(ox + Math.cos(a) * S, oy + Math.sin(a) * S); g.stroke(); }
+      g.fillStyle = c[2]; g.beginPath(); g.moveTo(0, 0); g.lineTo(S, 0);
+      for (let k = 10; k >= 0; k--) g.lineTo(S * k / 10, k % 2 ? S * 0.09 : S * 0.03);
+      g.lineTo(0, S * 0.05); g.fill();
+      // giraffe (faces the nose, i.e. toward x = S)
+      g.fillStyle = c[3]; g.strokeStyle = c[3]; g.lineCap = "round";
+      g.beginPath(); g.ellipse(S * 0.42, S * 0.72, S * 0.11, S * 0.055, -0.25, 0, Math.PI * 2); g.fill();
+      g.lineWidth = S * 0.045; g.beginPath(); g.moveTo(S * 0.5, S * 0.68); g.lineTo(S * 0.62, S * 0.42); g.stroke();
+      g.beginPath(); g.ellipse(S * 0.65, S * 0.41, S * 0.05, S * 0.025, 0.3, 0, Math.PI * 2); g.fill();
+      g.lineWidth = S * 0.022;
+      for (const [x0, x1] of [[0.33, 0.3], [0.37, 0.38], [0.47, 0.46], [0.5, 0.53]]) { g.beginPath(); g.moveTo(S * x0, S * 0.74); g.lineTo(S * x1, S * 0.92); g.stroke(); }
+      g.fillStyle = c[4];
+      for (const [x, y] of [[0.38, 0.71], [0.44, 0.69], [0.42, 0.75], [0.48, 0.73], [0.53, 0.62], [0.57, 0.54], [0.36, 0.74]]) { g.beginPath(); g.arc(S * x, S * y, S * 0.012, 0, Math.PI * 2); g.fill(); }
+      break;
+    }
     case "checker": {
       for (let y = 0; y < S; y += 16) for (let x = 0; x < S; x += 16) {
         g.fillStyle = c[Math.floor(r() * c.length)];
@@ -2176,7 +2198,8 @@ function titleTexture(liv, mirror = false) {
   }
   if (liv.tagline) {
     g.globalAlpha = 0.9;
-    g.font = '600 30px "Inter", "Helvetica Neue", Arial, sans-serif';
+    if (liv.taglineColor) g.fillStyle = liv.taglineColor;
+    g.font = (liv.taglineSize ? "500 " + liv.taglineSize + "px " : "600 30px ") + '"Inter", "Helvetica Neue", Arial, sans-serif';
     g.fillText(liv.tagline, W2 / 2, H * 0.82, W2 * 0.96);
   }
   const tex = new THREE.CanvasTexture(cv);
