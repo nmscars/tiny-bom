@@ -122,8 +122,14 @@ OVER = 6.0
 outline = offset_outline(pts, OVER)
 bm = bmesh.new()
 verts = [bm.verts.new((p.x, p.y, 0)) for p in outline]
-face = bm.faces.new(verts)
-bmesh.ops.triangulate(bm, faces=[face], quad_method="BEAUTY", ngon_method="BEAUTY")
+# Split the outline into triangles with a fill that copes with deep inward
+# curves (the neck): a plain ngon triangulation bridges straight across them.
+from mathutils.geometry import tessellate_polygon
+for i0, i1, i2 in tessellate_polygon([[Vector((p.x, p.y, 0)) for p in outline]]):
+    try:
+        bm.faces.new((verts[i0], verts[i1], verts[i2]))
+    except ValueError:
+        pass
 for _ in range(9):
     long_edges = [e for e in bm.edges if e.calc_length() > 9.0]
     if not long_edges:

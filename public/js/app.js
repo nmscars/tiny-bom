@@ -339,6 +339,20 @@ function gateHint(...recs) {
   return null;
 }
 
+// Airlines whose operations are suspended. Their timetable entries still
+// appear on the airport's board as "Expected", so without this the site
+// would park ghost planes for them. A real transponder still shows normally.
+const SUSPENDED_AIRLINES = new Set(["SEJ"]); // SpiceJet
+const SUSPENDED_IATA = { SEJ: "SG" };
+function suspendedFlight(f) {
+  const ids = [f.num, f.cs].map((x) => String(x || "").replace(/\s+/g, "").toUpperCase());
+  for (const code of SUSPENDED_AIRLINES) {
+    const iata = SUSPENDED_IATA[code];
+    if (ids.some((x) => x.startsWith(code) || (iata && new RegExp("^" + iata + "\\d").test(x)))) return true;
+  }
+  return false;
+}
+
 async function loadBoard() {
   try {
     const r = await fetch("/api/routes?v=4");
@@ -347,6 +361,7 @@ async function loadBoard() {
     state.boardNote = d.note || null;
     const boardTab = $('.tabs button[data-tab="board"]');
     if (boardTab) boardTab.classList.toggle("warn", !!quotaWarning());
+    if (d.flights) d.flights = d.flights.filter((f) => !suspendedFlight(f));
     if (!d.flights?.length) { state.boardList ||= []; scheduleList(); return; }
     const byHex = new Map(), byReg = new Map(), byCs = new Map();
     const push = (m, k, f) => { if (!k) return; if (!m.has(k)) m.set(k, []); m.get(k).push(f); };
