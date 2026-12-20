@@ -65,7 +65,9 @@ for (const line of liveryRows) {
   const topToken = line.match(/top:\s*(W|"#[\da-fA-F]{3,6}")/)?.[1];
   const nameColor = line.match(/nameColor:\s*"(#[\da-fA-F]{3,6})"/)?.[1];
   if (topToken && nameColor) {
-    const background = topToken === "W" ? "#fdfdfb" : topToken.slice(1, -1);
+    // titleBg: the paint the name actually sits on, when that isn't the top colour
+    const titleBg = line.match(/titleBg:\s*"(#[\da-fA-F]{3,6})"/)?.[1];
+    const background = titleBg || (topToken === "W" ? "#fdfdfb" : topToken.slice(1, -1));
     const luminance = (hex) => {
       let raw = hex.replace("#", "");
       if (raw.length === 3) raw = raw.split("").map((x) => x + x).join("");
