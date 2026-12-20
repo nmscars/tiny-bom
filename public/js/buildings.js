@@ -108,6 +108,22 @@ function seamTexture() {
     for (let i = 0; i < 16; i++) g.fillRect((i * w) / 16 + 3, 0, 1, h);
   });
 }
+// Terminal 1's roof: mid-grey sheeting under long rows of dark solar panels
+// (one tile is 24 m of roof).
+function solarRoofTexture() {
+  return canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = "#b7b9ba"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "rgba(90,92,94,0.25)";
+    for (let i = 0; i < 16; i++) g.fillRect(0, (i * h) / 16, w, 2);
+    const rows = [[24, 128], [176, 280], [328, 432]];
+    for (const [y0, y1] of rows) {
+      g.fillStyle = "#2c3a52"; g.fillRect(10, y0, w - 20, y1 - y0);
+      g.fillStyle = "rgba(150,175,210,0.35)";
+      for (let x = 10; x < w - 10; x += 42) g.fillRect(x, y0, 2, y1 - y0);
+      g.fillRect(10, (y0 + y1) / 2, w - 20, 2);
+    }
+  });
+}
 function corrugatedTexture() {
   return canvasTex(64, 64, (g, w, h) => {
     for (let x = 0; x < w; x++) { const k = 0.5 + 0.5 * Math.sin((x / w) * Math.PI * 2 * 4); const c = Math.round(150 + 34 * k); g.fillStyle = `rgb(${c - 4},${c + 4},${c + 10})`; g.fillRect(x, 0, 1, h); }
@@ -163,7 +179,7 @@ export async function loadTerminal1(group) {
   const env = environmentMap();
   const glass = glassMaterial(env);
   const mats = {
-    roof: new THREE.MeshStandardMaterial({ map: seamTexture(), roughness: 0.45, metalness: 0.3, envMap: env, envMapIntensity: 0.5 }),
+    roof: new THREE.MeshStandardMaterial({ map: solarRoofTexture(), roughness: 0.5, metalness: 0.25, envMap: env, envMapIntensity: 0.4 }),
     soffit: new THREE.MeshStandardMaterial({ color: 0xc9c3b8, roughness: 0.8 }),
     fascia: new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.35, metalness: 0.3, envMap: env, envMapIntensity: 0.5 }),
     glass, plinth: new THREE.MeshStandardMaterial({ map: plinthTexture(), roughness: 0.85 }),

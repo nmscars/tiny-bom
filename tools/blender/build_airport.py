@@ -144,11 +144,33 @@ class Model:
         print("EXPORT", self.name, len(blob), "bytes")
 
 
-def refined_face(outline, max_edge):
-    """A Blender ngon over the outline, triangulated and refined to max_edge."""
+def refined_face(outline, max_edge, inner=None):
+    """A roof surface over the outline, triangulated and refined to max_edge.
+
+    With inner (the wall line, same point count as outline), the wall line is
+    filled and the overhang is added as a band out to the outline: an outward
+    offset can fold over itself at tight notches, which breaks a direct fill."""
     bm = bmesh.new()
-    face = bm.faces.new([bm.verts.new((p.x, p.y, 0)) for p in outline])
-    bmesh.ops.triangulate(bm, faces=[face], quad_method="BEAUTY", ngon_method="BEAUTY")
+    # a fill that copes with inward corners; plain ngon triangulation can
+    # bridge straight across them and roof over open ground
+    from mathutils.geometry import tessellate_polygon
+    core = inner if inner is not None else outline
+    vs = [bm.verts.new((p.x, p.y, 0)) for p in core]
+    for i0, i1, i2 in tessellate_polygon([[Vector((p.x, p.y, 0)) for p in core]]):
+        try:
+            bm.faces.new((vs[i0], vs[i1], vs[i2]))
+        except ValueError:
+            pass
+    if inner is not None:
+        os_ = [bm.verts.new((p.x, p.y, 0)) for p in outline]
+        n = len(core)
+        for i in range(n):
+            j = (i + 1) % n
+            for tri3 in ((vs[i], vs[j], os_[j]), (vs[i], os_[j], os_[i])):
+                try:
+                    bm.faces.new(tri3)
+                except ValueError:
+                    pass
     for _ in range(10):
         long_edges = [e for e in bm.edges if e.calc_length() > max_edge]
         if not long_edges:
@@ -193,7 +215,7 @@ def build_terminal1():
         along += L
 
     outline = offset_outline(pts, 5.0)
-    bm = refined_face(outline, 10.0)
+    bm = refined_face(outline, 10.0, inner=pts)
     for v in bm.verts:
         v.co.z = roof_h(Vector((v.co.x, v.co.y))) - (0.5 if v.is_boundary else 0)
     bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if not v.is_boundary], factor=0.4, use_axis_x=False, use_axis_y=False, use_axis_z=True)
