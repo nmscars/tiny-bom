@@ -319,9 +319,18 @@ state.board = { byHex: new Map(), byReg: new Map(), byCs: new Map() };
 // Gate positions the server has learned from parked planes (see api/_gatemap.js).
 state.gateMap = {};
 async function loadGateMap() {
-  try { const d = await (await fetch("/api/gates")).json(); state.gateMap = d.gates || {}; } catch {}
+  try { const d = await (await fetch("/api/gates")).json(); state.gateMap = d.gates || {}; state.parkedSpots = d.parked || {}; } catch {}
 }
+state.parkedSpots = {};
 function gateHint(...recs) {
+  // Best: where a receiver last heard this very aircraft standing still, after
+  // this arrival landed (so it's the stand it is on now).
+  const arr = recs.find((f) => f?.dir === "arr") || recs[recs.length - 1];
+  for (const f of recs) {
+    const key = String(f?.reg || f?.hex || "").toUpperCase().replace(/[\s-]+/g, "");
+    const s = key && state.parkedSpots[key];
+    if (s && (!arr?.time || s.t > arr.time - 10 * 60e3)) { const w = toWorld(s.lat, s.lon); return { x: w.x, z: w.z, seen: true }; }
+  }
   for (const f of recs) {
     if (!f?.gate) continue;
     const g = state.gateMap[`T${f.terminal || "?"}|${String(f.gate).toUpperCase()}`];
@@ -1248,6 +1257,48 @@ $("#btn-follow").addEventListener("click", (e) => {
   state.follow = state.follow ? null : state.selected;
   e.currentTarget.classList.toggle("on", !!state.follow);
 });
+// Share: a link that opens the site straight onto this plane, e.g. /?flight=EK500
+const squash = (v) => String(v || "").toUpperCase().replace(/[\s-]+/g, "");
+$("#btn-share").addEventListener("click", async () => {
+  const p = fleet.planes.get(state.selected);
+  if (!p) return;
+  const label = flightLabel(p);
+  const reg = p.ac?.r;
+  const url = new URL(location.origin + "/");
+  if (label) url.searchParams.set("flight", squash(label)); else if (reg) url.searchParams.set("reg", squash(reg)); else return toast("This plane has no flight number or registration to share.");
+  const text = label ? `${label} on Tiny BOM, a live model of Mumbai airport` : `${reg} on Tiny BOM`;
+  try {
+    if (navigator.share && matchMedia("(pointer: coarse)").matches) { await navigator.share({ title: "Tiny BOM", text, url: url.href }); return; }
+    await navigator.clipboard.writeText(url.href);
+    toast("Link copied. Whoever opens it lands on this plane.");
+  } catch (e) {
+    if (e?.name !== "AbortError") prompt("Copy this link:", url.href);
+  }
+});
+// Opening a shared link: wait for the plane to show up, then fly to it and follow it.
+(function openSharedPlane() {
+  const q = new URLSearchParams(location.search);
+  const want = squash(q.get("flight")), wantReg = squash(q.get("reg"));
+  if (!want && !wantReg) return;
+  const started = Date.now();
+  const find = () => [...fleet.planes.values()].find((p) => {
+    if (wantReg) return squash(p.ac?.r) === wantReg;
+    return [flightLabel(p), p.ac?.flight, p.board?.label, p.board?.num].some((v) => squash(v) === want);
+  });
+  const look = () => {
+    if (!document.body.classList.contains("ready")) return setTimeout(look, 800);
+    const p = find();
+    if (p) {
+      select(p.hex, true);
+      state.follow = p.hex;
+      $("#btn-follow").classList.add("on");
+      return;
+    }
+    if (Date.now() - started < 45000) return setTimeout(look, 1500);
+    toast(`${q.get("flight") || q.get("reg")} isn't at or near Mumbai right now. It shows up here about 10 km out, and while it's at the gate.`);
+  };
+  look();
+})();
 $("#btn-details").addEventListener("click", (e) => {
   const on = card.classList.toggle("more");
   e.currentTarget.textContent = on ? "Less" : "Details";
@@ -1299,8 +1350,12 @@ window.addEventListener("resize", () => {
 
 let last = performance.now();
 let lastFollowPos = null;
+// Phones draw at most 30 frames a second: smooth enough for taxiing planes, and it
+// roughly halves the battery the page uses.
+const MIN_FRAME_MS = isMobileDevice ? 1000 / 31 : 0;
 function frame(now) {
   if (document.hidden) { requestAnimationFrame(frame); return; }
+  if (MIN_FRAME_MS && now - last < MIN_FRAME_MS) { requestAnimationFrame(frame); return; }
   const real = (now - last) / 1000;
   const dt = Math.min(0.1, real);
   last = now;
@@ -1443,11 +1498,11 @@ async function boot() {
   await new Promise((r) => setTimeout(r, 150));
   document.body.classList.add("ready");
   // The detailed terminals keep loading on their own; the city fills in next.
-  setTimeout(() => info.buildCity?.(), 120);
+  setTimeout(() => info.buildCity?.({ mobile: isMobileDevice }), 120);
   loadGateMap().finally(loadBoard);
   setInterval(loadWeather, 30 * 60 * 1000);
   setInterval(loadBoard, 30 * 60 * 1000);
-  setInterval(loadGateMap, 30 * 60 * 1000);
+  setInterval(loadGateMap, 10 * 60 * 1000);
 }
 boot().catch((e) => {
   console.error(e);

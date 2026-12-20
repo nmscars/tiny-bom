@@ -110,7 +110,18 @@ export class Airport {
     // ---- gates: the aircraft end of each jet bridge, merged when close together
     const terms = data.terminals.map((t) => ({ name: /2/.test(t.name) ? "T2" : /1/.test(t.name) ? "T1" : "GA", p: t.p }));
     const gates = [];
-    for (const br of data.bridges) {
+    // Building outlines, to keep every parked plane's nose and tail out of them.
+    this.termPolys = data.terminals.map((t) => { const q = []; for (let i = 0; i < t.p.length; i += 2) q.push(W(t.p[i], t.p[i + 1])); return q; });
+    // Some stands have a second bridge arm branching off the main bridge (for the
+    // second door of a big jet). The end that joins another bridge is its root.
+    const bridgeLines = data.bridges.map((br) => { const q = []; for (let i = 0; i < br.length; i += 2) q.push(W(br[i], br[i + 1])); return q; });
+    const onOtherBridge = (pt, self) => bridgeLines.some((ln, j) => j !== self && ln.some((q, i) => {
+      if (i === 0) return false;
+      const a = ln[i - 1], ab = q.clone().sub(a), l2 = ab.lengthSq() || 1;
+      const t = Math.max(0, Math.min(1, pt.clone().sub(a).dot(ab) / l2));
+      return a.clone().addScaledVector(ab, t).distanceTo(pt) < 3;
+    }));
+    for (const [bi, br] of data.bridges.entries()) {
       const s = W(br[0], br[1]), e = W(br[br.length - 2], br[br.length - 1]);
       let term = null, dS = Infinity, dE = Infinity;
       for (const t of terms) {
@@ -123,6 +134,8 @@ export class Airport {
       const within = (q) => { let c = false; for (let i = 0, j = tpoly.length - 1; i < tpoly.length; j = i++) { const a = tpoly[i], b = tpoly[j]; if ((a.y > q.y) !== (b.y > q.y) && q.x < ((b.x - a.x) * (q.y - a.y)) / (b.y - a.y) + a.x) c = !c; } return c; };
       if (within(s)) dS = -dS;
       if (within(e)) dE = -dE;
+      if (onOtherBridge(s, bi)) dS = -Infinity;
+      if (onOtherBridge(e, bi)) dE = -Infinity;
       if (dS < 0 && dE < 0) continue; // wholly inside the building: not a usable bridge
       // A jet bridge meets the side of the plane at a right angle, so the plane lies
       // square to the bridge's last stretch, nose toward the terminal.
@@ -318,12 +331,25 @@ export class Airport {
   }
   fits(g, span, len) {
     const me = this.footprint(g, span, len || (span > 50 ? 66 : 40));
+    // nose and tail must stay out of the buildings
+    for (const k of [-1, 1]) {
+      const end = me.c.clone().addScaledVector(me.u, k * (me.hu - 2.5));
+      if (this.inBuilding(end)) return false;
+    }
     for (const h of this.gates) {
       if (h === g || !h.busy) continue;
       if (h.door.distanceTo(g.door) > 160) continue;
       if (this.clash(me, this.footprint(h, h.span, h.len))) return false;
     }
     return true;
+  }
+
+  inBuilding(p) {
+    return (this.termPolys || []).some((P) => {
+      let c = false;
+      for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) c = !c; }
+      return c;
+    });
   }
 
   occupy(g, hex, span, len) {

@@ -395,9 +395,9 @@ export function buildScene(data, renderer) {
   // The 12,900 city buildings are built a moment after the airport is on screen,
   // so the first view appears sooner (see info.buildCity, called by app.js).
   let city = null;
-  info.buildCity = () => {
+  info.buildCity = (opts) => {
     if (city) return;
-    city = buildCity(data.buildings);
+    city = buildCity(data.buildings, opts);
     group.add(city.group);
     city.setNight(nightNow);
   };

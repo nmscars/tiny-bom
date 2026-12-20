@@ -292,8 +292,11 @@ function facadeGeometry(items) {
   return g;
 }
 
-export function buildCity(buildings) {
-  const items = buildings.map((b, i) => ({ h: b[0], p: b.slice(1), i }));
+export function buildCity(buildings, { mobile = false } = {}) {
+  let items = buildings.map((b, i) => ({ h: b[0], p: b.slice(1), i }));
+  // Phones: leave out the far edge of the city (mostly lost in the haze anyway),
+  // and draw it without shadows or rooftop tanks, to save battery.
+  if (mobile) items = items.filter((it) => Math.hypot(it.p[0], it.p[1]) < 4200 || it.h > 45);
   const env = environmentMap();
   const group = new THREE.Group();
   const mats = [];
@@ -307,14 +310,14 @@ export function buildCity(buildings) {
     });
     mats.push(mat);
     const m = new THREE.Mesh(facadeGeometry(list), mat);
-    m.castShadow = m.receiveShadow = true;
+    m.castShadow = m.receiveShadow = !mobile;
     group.add(m);
   }
   // rooftop water tanks on many low and mid-rise blocks
-  const tanks = items.filter((it) => it.h >= 7 && it.h <= 45 && hash(it.i + 11) < 0.45);
+  const tanks = mobile ? [] : items.filter((it) => it.h >= 7 && it.h <= 45 && hash(it.i + 11) < 0.45);
   const tankGeo = new THREE.CylinderGeometry(0.9, 0.9, 1.5, 10);
   tankGeo.translate(0, 0.75, 0);
-  const tankMesh = new THREE.InstancedMesh(tankGeo, new THREE.MeshStandardMaterial({ color: 0x1f2326, roughness: 0.6 }), tanks.length * 2);
+  const tankMesh = new THREE.InstancedMesh(tankGeo, new THREE.MeshStandardMaterial({ color: 0x1f2326, roughness: 0.6 }), Math.max(1, tanks.length * 2));
   const mtx = new THREE.Matrix4();
   let k = 0;
   for (const it of tanks) {

@@ -14,6 +14,47 @@ let learned = null;        // { "T2|45A1": { lat, lon, n, t } }
 let loadedAt = 0, dirty = false, savedAt = 0;
 const lastSeen = new Map(); // hex -> time we last counted it
 
+// Where each aircraft was last heard standing still at Mumbai, by registration
+// (or transponder code). When the board later lists it with its transponder off,
+// the page parks it on that real spot instead of a guessed stand.
+const PARKED_KEY = "parked-v1";
+const PARKED_KEEP = 30 * 3600e3;
+let parked = null, parkedLoadedAt = 0, parkedDirty = false, parkedSavedAt = 0;
+export async function getParkedSpots() {
+  if (!parked || Date.now() - parkedLoadedAt > 10 * 60e3) {
+    const cache = await store();
+    const saved = await cache?.get(PARKED_KEY).catch(() => null);
+    parked = { ...(saved || {}), ...(parked || {}) };
+    parkedLoadedAt = Date.now();
+  }
+  const cut = Date.now() - PARKED_KEEP;
+  for (const [k, v] of Object.entries(parked)) if (v.t < cut) delete parked[k];
+  return parked;
+}
+async function rememberParked(acList) {
+  const map = await getParkedSpots();
+  const now = Date.now();
+  for (const a of acList) {
+    if (a.alt_baro !== "ground" || (a.gs ?? 99) > 1 || typeof a.lat !== "number" || km(a.lat, a.lon) > 4) continue;
+    const key = norm(a.r) || norm(a.hex);
+    if (!key) continue;
+    const old = map[key];
+    // the same spot again only refreshes the time now and then
+    if (old && Math.hypot((a.lat - old.lat) * 111000, (a.lon - old.lon) * 105000) < 15 && now - old.t < 15 * 60e3) continue;
+    map[key] = { lat: +a.lat.toFixed(6), lon: +a.lon.toFixed(6), t: now };
+    parkedDirty = true;
+  }
+  if (parkedDirty && now - parkedSavedAt > 3 * 60e3) {
+    const cache = await store();
+    const saved = (await cache?.get(PARKED_KEY).catch(() => null)) || {};
+    for (const [k, v] of Object.entries(map)) if (!saved[k] || saved[k].t <= v.t) saved[k] = v;
+    const cut = now - PARKED_KEEP;
+    for (const [k, v] of Object.entries(saved)) if (v.t < cut) delete saved[k];
+    await cache?.set(PARKED_KEY, saved, { ttl: 2 * 86400, name: "parked-spots" }).catch(() => {});
+    parked = saved; parkedDirty = false; parkedSavedAt = now;
+  }
+}
+
 async function store() {
   try { const { getCache } = await import("@vercel/functions"); return getCache({ namespace: "tinybom" }); }
   catch { return null; }
@@ -36,6 +77,7 @@ let testBoard = null;
 export function __setBoardForTest(b) { testBoard = b; }
 
 export async function learnGates(acList) {
+  try { await rememberParked(acList); } catch { /* best-effort */ }
   try {
     const board = testBoard || await getRoutes().catch(() => null);
     const flights = (board?.flights || []).filter((f) => f.gate && f.time);
