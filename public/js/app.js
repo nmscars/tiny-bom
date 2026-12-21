@@ -7,6 +7,7 @@ import { evaluatePushbackClearance, sortPushbackQueue } from "./departure-contro
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
 import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, normalizeAircraftIdentifier, pairedReturnLeg, sameAircraftIdentity } from "./flight-identity.js";
 import { matchesFlightSearch } from "./flight-search.js";
+import { summarizeTraffic } from "./traffic-summary.js";
 import { createWeather, describeWeather, isDarkInMumbai } from "./weather.js";
 import { loadAircraftModels, onAircraftModel, setAircraftEnvironment, setAircraftNight } from "./aircraft.js";
 
@@ -24,6 +25,7 @@ let firstFlights = fetch("/api/flights", { cache: "no-store" }).then((r) => (r.o
 const canvasWrap = $("#stage");
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, logarithmicDepthBuffer: true });
 const isMobileDevice = matchMedia('(max-width: 760px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.35 : 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
@@ -77,7 +79,7 @@ function setNightMode(enabled) {
 }
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
+controls.enableDamping = !reduceMotion;
 controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI * 0.47;
 controls.minDistance = 60;
@@ -141,6 +143,13 @@ function flyTo(target, offset, ms = 1700) {
   const fromTgt = controls.target.clone();
   const toTgt = target.clone();
   const toPos = target.clone().add(offset);
+  if (reduceMotion) {
+    camera.position.copy(toPos);
+    controls.target.copy(toTgt);
+    controls.update();
+    tween = null;
+    return;
+  }
   tween = { t0: performance.now(), ms, fromPos, fromTgt, toPos, toTgt };
 }
 function stepTween(now) {
@@ -1114,13 +1123,15 @@ function renderList() {
     items.push(p);
   }
   items.sort((a, b) => (state.tab === "dep" ? kmFromBom(a) - kmFromBom(b) : kmFromBom(a) - kmFromBom(b)));
-  $("#count-arr").textContent = visiblePlanes().filter((p) => classify(p) === "arr").length;
-  $("#count-dep").textContent = visiblePlanes().filter((p) => classify(p) === "dep").length;
-  $("#count-ground").textContent = visiblePlanes().filter((p) => classify(p) === "ground").length;
+  const traffic = summarizeTraffic(visiblePlanes(), classify);
+  $("#count-arr").textContent = traffic.arr;
+  $("#count-dep").textContent = traffic.dep;
+  $("#count-ground").textContent = traffic.ground;
+  $("#count-other").textContent = traffic.other;
   placeTabInd();
   if (!items.length) {
     if (state.search.trim()) { setListHTML(ul, `<li class="empty">No flights match “${state.search.replace(/[&<>"]/g, "")}”. Try a flight number, registration, airline or destination.</li>`); return; }
-    const msg = { arr: "Nobody within 10 km of landing right now. The sky is having a quiet moment.", dep: "No departures climbing out right now. We wave them off at 5,000 ft.", ground: "Nothing on the ground is broadcasting right now." }[state.tab];
+    const msg = { arr: "Nobody within 10 km of landing right now. The sky is having a quiet moment.", dep: "No departures climbing out right now. We wave them off at 5,000 ft.", ground: "Nothing on the ground is broadcasting right now.", other: "No other aircraft are passing overhead right now." }[state.tab];
     setListHTML(ul, `<li class="empty">${state.lastOk ? msg : "Looking for planes…"}</li>`);
     return;
   }
@@ -1166,6 +1177,17 @@ function placeTabInd() {
 }
 const searchInput = $("#flight-search");
 searchInput?.addEventListener("input", () => { state.search = searchInput.value.trim(); renderList(); });
+searchInput?.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") { searchInput.value = ""; state.search = ""; renderList(); searchInput.blur(); }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "/" || event.altKey || event.ctrlKey || event.metaKey) return;
+  const target = event.target;
+  if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+  if (card && !card.hidden) return;
+  event.preventDefault();
+  searchInput?.focus();
+});
 document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
   state.tab = b.dataset.tab;
   state.tabChosen = true;
@@ -1234,7 +1256,7 @@ function pruneDepartures() {
 // open on whichever list has something in it, until the visitor picks a tab
 function autoTab() {
   const n = (k) => visiblePlanes().filter((p) => classify(p) === k).length;
-  const pick = n("arr") ? "arr" : n("dep") ? "dep" : n("ground") ? "ground" : "arr";
+  const pick = n("arr") ? "arr" : n("dep") ? "dep" : n("ground") ? "ground" : n("other") ? "other" : "arr";
   if (pick !== state.tab) {
     state.tab = pick;
     document.querySelectorAll(".tabs button").forEach((x) => { x.classList.toggle("on", x.dataset.tab === pick); x.setAttribute("aria-selected", x.dataset.tab === pick); });
@@ -1264,9 +1286,10 @@ async function poll() {
     dropScheduledTwins();
     pruneDepartures();
     applyRange();
-    const airborne = visiblePlanes().filter((p) => !p.onGround).length;
+    const traffic = summarizeTraffic(visiblePlanes(), classify);
     pill.className = "live";
-    pill.innerHTML = `<i></i>Live · ${airborne} in the air`;
+    pill.title = `${traffic.arr} arrivals · ${traffic.dep} departures · ${traffic.ground} on ground · ${traffic.other} overhead`;
+    pill.innerHTML = `<i></i>Live · ${traffic.total} tracked · ${traffic.arr} arr · ${traffic.dep} dep`;
     for (const a of d.ac) lookupRoute(a.flight);
     if (!state.tabChosen) autoTab();
     renderList();
