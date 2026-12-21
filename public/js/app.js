@@ -1334,7 +1334,11 @@ function renderList() {
     if (state.tab === "ground" && !matchesGroundOperationFilter(p, state.groundFilter)) continue;
     items.push(p);
   }
-  items.sort((a, b) => (state.tab === "dep" ? kmFromBom(a) - kmFromBom(b) : kmFromBom(a) - kmFromBom(b)));
+  if (state.tab === "ground" && state.groundFilter === "holding") {
+    items.sort((a, b) => (Number(b.holdElapsed) || 0) - (Number(a.holdElapsed) || 0) || kmFromBom(a) - kmFromBom(b));
+  } else {
+    items.sort((a, b) => kmFromBom(a) - kmFromBom(b));
+  }
   const traffic = summarizeTraffic(visible, classify);
   $("#count-arr").textContent = traffic.arr;
   $("#count-dep").textContent = traffic.dep;
@@ -1365,8 +1369,9 @@ function renderList() {
     const whereBase = other ? t(inbound ? "from {c}" : "to {c}", { c: other.city }) : (al?.name || typeName(ac.t));
     const where = registration ? `${whereBase} · ${registration}` : whereBase;
     const groundStatus = state.tab === "ground" ? describeGroundOperation(p) : null;
+    const waitMeta = groundStatus?.waitSeconds != null ? ` · ~${groundStatus.waitSeconds}s simulated` : "";
     const groundMeta = groundStatus
-      ? `<small class="ground-state ${groundStatus.kind}">${groundStatus.label}${groundStatus.simulated ? " · estimated" : ""}</small>`
+      ? `<small class="ground-state ${groundStatus.kind}">${groundStatus.label}${waitMeta}${groundStatus.simulated ? " · estimated" : ""}</small>`
       : "";
     return `<li><button data-hex="${p.hex}" class="${p.hex === state.selected ? "sel" : ""}" style="--c:${p.color}">
       <span class="dot"></span>

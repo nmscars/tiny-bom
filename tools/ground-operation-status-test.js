@@ -25,6 +25,20 @@ for (const [reason, label] of [
 }
 
 assert.equal(describeGroundOperation({ onGround: true, mover: { hold: true, phase: "taxi" } }, now).label, "Holding position");
+assert.deepEqual(describeGroundOperation({
+  onGround: true, mover: { hold: true, phase: "taxi" }, groundHoldReason: "aircraft-conflict", holdElapsed: 17.8,
+}, now), {
+  label: "Clearance hold", kind: "held", simulated: true, waitSeconds: 17,
+});
+assert.equal(describeGroundOperation({
+  onGround: true, mover: { hold: true, phase: "taxi" }, holdElapsed: 2.9,
+}, now).waitSeconds, undefined);
+assert.equal(describeGroundOperation({
+  onGround: true, mover: { hold: true, phase: "taxi" }, runwayHoldReason: "occupied", holdElapsed: 125,
+}, now).waitSeconds, 125);
+assert.equal(describeGroundOperation({
+  onGround: true, mover: { hold: true, phase: "taxi" }, holdElapsed: -2,
+}, now).waitSeconds, undefined);
 for (const [phase, label] of [
   ["pushback", "Pushback"],
   ["taxi", "Taxiing"],
