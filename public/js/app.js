@@ -1076,7 +1076,7 @@ function renderCard() {
 function statusLine(p, route) {
   if (p.runwayHoldReason) {
     const direction = p.departing ? "departure" : "arrival";
-    return describeRunwayHold(p.runwayHoldReason, direction);
+    return describeRunwayHold(p.runwayHoldReason, direction, p.runwayHoldInfo?.previousMovement, p.runwayHoldInfo?.followerCategory);
   }
   if (!p.mover && !p.scheduled && p.onGround && p.fix && Date.now() - p.fix.t > GROUND_POSITION_STALE_MS) {
     const seconds = Math.round((Date.now() - p.fix.t) / 1000);
