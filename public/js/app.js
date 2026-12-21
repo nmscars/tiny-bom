@@ -16,6 +16,7 @@ import { describeWeatherFreshness } from "./weather-freshness.js";
 import { describeAircraftData } from "./aircraft-data.js";
 import { describeTrackingConfidence } from "./aircraft-tracking-confidence.js";
 import { describeRunwayHold } from "./runway-sequencing.js";
+import { describeGroundHold } from "./ground-hold.js";
 import { loadAircraftModels, onAircraftModel, setAircraftEnvironment, setAircraftNight } from "./aircraft.js";
 
 window.__tinyBomStarted = true;
@@ -1077,6 +1078,9 @@ function statusLine(p, route) {
   if (p.runwayHoldReason) {
     const direction = p.departing ? "departure" : "arrival";
     return describeRunwayHold(p.runwayHoldReason, direction, p.runwayHoldInfo?.previousMovement, p.runwayHoldInfo?.followerCategory);
+  }
+  if (p.groundHoldReason) {
+    return describeGroundHold(p.groundHoldReason, p.waited, p.groundHoldWith);
   }
   if (!p.mover && !p.scheduled && p.onGround && p.fix && Date.now() - p.fix.t > GROUND_POSITION_STALE_MS) {
     const seconds = Math.round((Date.now() - p.fix.t) / 1000);
