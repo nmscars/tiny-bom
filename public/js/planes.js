@@ -38,6 +38,20 @@ const LOD_NEAR = PHONE ? 2600 : 8500, LOD_MID = PHONE ? 14000 : 24000;
 const STALE_MS = 10000; // no fresh position for this long = transponder has gone quiet
 const PARKED_KEEP_MS = 5 * 60000;
 
+const GROUND_HOLD_PRIORITY = Object.freeze({
+  "taxiway-reservation": 1,
+  "aircraft-conflict": 2,
+  "opposing-traffic": 3,
+  "aircraft-overlap": 4,
+});
+
+function noteGroundHold(plane, reason, other = null) {
+  if (!plane.groundHoldReason || GROUND_HOLD_PRIORITY[reason] > GROUND_HOLD_PRIORITY[plane.groundHoldReason]) {
+    plane.groundHoldReason = reason;
+    plane.groundHoldWith = other?.ac?.flight || other?.ac?.r || other?.hex || null;
+  }
+}
+
 const LAT0 = 19.0887, LON0 = 72.8679;
 const MLAT = 110574.0;
 const MLON = 111320.0 * Math.cos((LAT0 * Math.PI) / 180);
@@ -596,14 +610,7 @@ export class Fleet {
       p.runwayHoldInfo = null;
       p.groundHoldReason = null;
       p.groundHoldWith = null;
-      const holdPriority = { "taxiway-reservation": 1, "aircraft-conflict": 2, "opposing-traffic": 3, "aircraft-overlap": 4 };
-      const noteGroundHold = (reason, other = null) => {
-        if (!p.groundHoldReason || holdPriority[reason] > holdPriority[p.groundHoldReason]) {
-          p.groundHoldReason = reason;
-          p.groundHoldWith = other?.ac?.flight || other?.ac?.r || other?.hex || null;
-        }
-      };
-      if (reservationBlocked.has(p.hex)) noteGroundHold("taxiway-reservation");
+      if (reservationBlocked.has(p.hex)) noteGroundHold(p, "taxiway-reservation");
       if (m.depart && m.phase === "lineup" && runwayBusy(p)) {
         hold = rwyHold = true;
         p.runwayHoldReason = "occupied";
@@ -633,7 +640,7 @@ export class Fleet {
         const yieldTo = headOnYield(p, q);
         if (yieldTo === p) {
           hold = true;
-          noteGroundHold("opposing-traffic", q);
+          noteGroundHold(p, "opposing-traffic", q);
         }
       }
       for (const q of ground) {
@@ -645,7 +652,7 @@ export class Fleet {
           hold = true;
           stuck = true;
           m.speed = 0;
-          noteGroundHold("aircraft-overlap", q);
+          noteGroundHold(p, "aircraft-overlap", q);
           continue;
         }
         if (!blocks(p, q)) continue;
@@ -654,11 +661,11 @@ export class Fleet {
           if ((p.moverStart || 0) >= (q.moverStart || 0)) {
             hold = true;
             stuck = true;
-            noteGroundHold("aircraft-conflict", q);
+            noteGroundHold(p, "aircraft-conflict", q);
           }
         } else {
           hold = true;
-          noteGroundHold("aircraft-conflict", q);
+          noteGroundHold(p, "aircraft-conflict", q);
         }
       }
       m.hold = hold;
