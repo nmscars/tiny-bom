@@ -6,6 +6,7 @@ import { Airport, Mover } from "./ground.js";
 import { evaluatePushbackClearance, sortPushbackQueue } from "./departure-control.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
 import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, normalizeAircraftIdentifier, pairedReturnLeg, sameAircraftIdentity } from "./flight-identity.js";
+import { matchesFlightSearch } from "./flight-search.js";
 import { createWeather, describeWeather, isDarkInMumbai } from "./weather.js";
 import { loadAircraftModels, onAircraftModel, setAircraftEnvironment, setAircraftNight } from "./aircraft.js";
 
@@ -120,6 +121,7 @@ const state = {
   gone: new Set(), // departures we've waved off above 5,000 ft ("hex|callsign")
   lastData: null,
   lastOk: 0,
+  search: "",
 };
 const fleet = new Fleet(scene);
 // A Blender-built model that arrives after a plane was drawn replaces its stand-in shape
@@ -1074,7 +1076,7 @@ function quotaWarning() {
 }
 function renderBoard(ul) {
   const now = Date.now();
-  const rows = boardRows(now);
+  const rows = boardRows(now).filter(({ f }) => matchesFlightSearch(state.search, f.label, f.num, f.cs, f.reg, f.ap?.municipalityName, f.ap?.name, f.ap?.iata, f.status));
   const warn = quotaWarning();
   const warnLi = warn ? `<li class="note">${warn}</li>` : "";
   if (!rows.length) {
@@ -1105,6 +1107,10 @@ function renderList() {
   for (const p of visiblePlanes()) {
     const k = classify(p);
     if (k !== state.tab) continue;
+    const ac = p.ac || {};
+    const remembered = aircraftRegistry.get(ac.hex);
+    const route = routeFor(p);
+    if (!matchesFlightSearch(state.search, ac.flight, ac.r, remembered?.registration, ac.t, airlineFor(ac.flight)?.name, route?.origin?.municipality, route?.origin?.name, route?.destination?.municipality, route?.destination?.name, ac.hex)) continue;
     items.push(p);
   }
   items.sort((a, b) => (state.tab === "dep" ? kmFromBom(a) - kmFromBom(b) : kmFromBom(a) - kmFromBom(b)));
@@ -1113,6 +1119,7 @@ function renderList() {
   $("#count-ground").textContent = visiblePlanes().filter((p) => classify(p) === "ground").length;
   placeTabInd();
   if (!items.length) {
+    if (state.search.trim()) { setListHTML(ul, `<li class="empty">No flights match “${state.search.replace(/[&<>"]/g, "")}”. Try a flight number, registration, airline or destination.</li>`); return; }
     const msg = { arr: "Nobody within 10 km of landing right now. The sky is having a quiet moment.", dep: "No departures climbing out right now. We wave them off at 5,000 ft.", ground: "Nothing on the ground is broadcasting right now." }[state.tab];
     setListHTML(ul, `<li class="empty">${state.lastOk ? msg : "Looking for planes…"}</li>`);
     return;
@@ -1157,6 +1164,8 @@ function placeTabInd() {
   ind.style.width = `${on.offsetWidth}px`;
   ind.style.transform = `translateX(${on.offsetLeft}px)`;
 }
+const searchInput = $("#flight-search");
+searchInput?.addEventListener("input", () => { state.search = searchInput.value.trim(); renderList(); });
 document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
   state.tab = b.dataset.tab;
   state.tabChosen = true;
