@@ -53,6 +53,44 @@ for (const [phase, label] of [
 }
 assert.equal(describeGroundOperation({ onGround: true, mover: { phase: "parked", done: true } }, now).kind, "parked");
 
+assert.deepEqual(describeGroundOperation({
+  onGround: true,
+  mover: { phase: "parked", done: true },
+  turnaround: { id: "fuel", label: "Refuelling", progress: 0.427, ready: false },
+}, now), {
+  label: "Refuelling", kind: "servicing", simulated: true, progressPercent: 43,
+});
+assert.deepEqual(describeGroundOperation({
+  onGround: true,
+  mover: { phase: "parked", done: true },
+  turnaround: { id: "ready", label: "Ready for departure", progress: 1, ready: true },
+}, now), {
+  label: "Ready for departure", kind: "ready", simulated: true, progressPercent: 100,
+});
+assert.deepEqual(describeGroundOperation({
+  onGround: true,
+  mover: { phase: "parked", done: true },
+  turnaround: { id: "idle", label: "Parked, waiting for its next flight", progress: 1, ready: false },
+}, now), {
+  label: "Parked, waiting for its next flight", kind: "parked", simulated: true,
+});
+assert.equal(describeGroundOperation({
+  onGround: true,
+  mover: { phase: "parked", done: true },
+  turnaround: { id: "catering", label: "Catering", progress: 2, ready: false },
+}, now).progressPercent, 100);
+assert.equal(describeGroundOperation({
+  onGround: true,
+  mover: { phase: "parked", done: true },
+  turnaround: { id: "fuel", label: "Refuelling", progress: -1, ready: false },
+}, now).progressPercent, 0);
+assert.equal(describeGroundOperation({
+  onGround: true,
+  mover: { phase: "parked", done: true },
+  turnaround: { id: "fuel", label: "Refuelling", progress: 0.5 },
+  runwayHoldReason: "occupied",
+}, now).kind, "held");
+
 assert.deepEqual(describeGroundOperation({ onGround: true, fix: { t: now - 5_000 } }, now), {
   label: "Live ground report", kind: "live", simulated: false, ageSeconds: 5,
 });
