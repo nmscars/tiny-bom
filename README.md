@@ -15,3 +15,17 @@ Hosted on Vercel; every push to `main` redeploys automatically.
 ## Credits
 Map © OpenStreetMap contributors (ODbL). Runway positions: OurAirports. Positions: adsb.lol (ODbL) and adsb.fi.
 Routes: adsbdb.com. 3D: three.js (MIT). Not affiliated with the airport or any airline. Not for navigation.
+
+
+## Live experience
+
+- **Live traffic:** arrivals, departures, aircraft on the ground and overhead traffic are separated into dedicated views. Search covers callsigns, registrations, aircraft types, airlines, route endpoints and airport-board entries.
+- **Aircraft detail:** selecting a live aircraft shows its available identity, route, altitude, speed, heading, climb/descent rate, squawk and recorded recent flight legs. Missing data is shown as unknown rather than fabricated.
+- **Airport operations:** mapped runway and taxiway geometry supports estimated landing rollout, taxi routing, gate selection, pushback sequencing and apron-service routing. These are visual estimates, not live ATC instructions or airport dispatch data.
+- **Aircraft presentation:** ICAO-type geometry, variant dimensions, cabin windows, doors, landing gear, lights and procedural airline liveries are rendered in 3D. Some model dimensions and brand artwork are approximations; the aircraft modelling notes describe the current limits and QA process.
+- **Environment and cameras:** the scene includes terminal and apron details, day/night lighting, weather effects, and overview, terminal, runway, approach, apron, tower and spotting camera presets.
+- **Accessibility and performance:** keyboard flight search is available with /, Escape clears the search, and reduced-motion preferences are respected. Mobile rendering uses a reduced pixel-ratio and shadow budget.
+
+## Deliberate scope
+
+Tiny BOM is a live airport visualisation. Historical flight tracking, playback and replay timelines are not part of this release. ADS-B coverage can be incomplete, route and airport-board data can be delayed or unavailable, and simulated ground movements must not be treated as operational instructions.
