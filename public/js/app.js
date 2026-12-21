@@ -8,6 +8,7 @@ import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
 import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, normalizeAircraftIdentifier, pairedReturnLeg, sameAircraftIdentity } from "./flight-identity.js";
 import { matchesFlightSearch } from "./flight-search.js";
 import { summarizeTraffic } from "./traffic-summary.js";
+import { describeFeedHealth } from "./feed-health.js";
 import { createWeather, describeWeather, isDarkInMumbai } from "./weather.js";
 import { loadAircraftModels, onAircraftModel, setAircraftEnvironment, setAircraftNight } from "./aircraft.js";
 
@@ -1287,9 +1288,11 @@ async function poll() {
     pruneDepartures();
     applyRange();
     const traffic = summarizeTraffic(visiblePlanes(), classify);
-    pill.className = "live";
-    pill.title = `${traffic.arr} arrivals · ${traffic.dep} departures · ${traffic.ground} on ground · ${traffic.other} overhead`;
-    pill.innerHTML = `<i></i>Live · ${traffic.total} tracked · ${traffic.arr} arr · ${traffic.dep} dep`;
+    const feedHealth = describeFeedHealth(d, receivedAt);
+    pill.className = feedHealth.level === "stale" || feedHealth.level === "unknown" ? "warn" : "live";
+    const sourceInfo = feedHealth.sourceDetails.length ? feedHealth.sourceDetails.join(" · ") : "Provider details unavailable";
+    pill.title = `Position snapshot ${feedHealth.ageLabel} · ${sourceInfo} · ${traffic.arr} arrivals · ${traffic.dep} departures · ${traffic.ground} on ground · ${traffic.other} overhead`;
+    pill.innerHTML = `<i></i>${feedHealth.statusLabel} · ${traffic.total} tracked · ${traffic.arr} arr · ${traffic.dep} dep`;
     for (const a of d.ac) lookupRoute(a.flight);
     if (!state.tabChosen) autoTab();
     renderList();
