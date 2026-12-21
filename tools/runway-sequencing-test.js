@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {
   arrivalHoldAlong, classifyWakeCategory, hasWakeSeparation,
-  requiredWakeIntervalSeconds, shouldHoldArrival,
+  requiredWakeIntervalSeconds, shouldHoldArrival, describeRunwayHold,
 } from "../public/js/runway-sequencing.js";
 assert.equal(classifyWakeCategory({ t: "A388" }), "super");
 assert.equal(classifyWakeCategory({ t: "B77W" }), "heavy");
@@ -26,4 +26,8 @@ assert.equal(arrivalHoldAlong(-2_000), -1500);
 assert.equal(arrivalHoldAlong(-1_200), -900);
 assert.equal(arrivalHoldAlong(-999), null);
 assert.equal(arrivalHoldAlong(-300), null);
-console.log("Runway sequencing audit passed: wake categories, arrival holds and separation timing.");
+assert.match(describeRunwayHold("occupied", "arrival"), /runway is occupied/);
+assert.match(describeRunwayHold("occupied", "departure"), /Waiting short of the runway/);
+assert.match(describeRunwayHold("wake-separation", "arrival"), /wake-separation interval/);
+assert.equal(describeRunwayHold(null, "arrival"), null);
+console.log("Runway sequencing audit passed: wake categories, arrival holds, separation timing and hold explanations.");
