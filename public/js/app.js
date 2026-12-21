@@ -86,6 +86,32 @@ controls.autoRotateSpeed = 0.5;
 controls.screenSpacePanning = false;
 
 // ---------------- state ----------------
+// Last time each aircraft was heard flying (hex -> { ac, t }). A plane heard
+// in the air well after its arrival landed has taken off again, so its parked
+// stand-in must not linger once the real transponder drops out of range.
+const airborneSeen = new Map();
+function noteAirborne(list, t) {
+  for (const x of list || []) {
+    if (!x || !x.hex) continue;
+    const alt = x.alt_baro;
+    const flying = (typeof alt === "number" && alt > 200) || (alt !== "ground" && (x.gs ?? 0) > 60);
+    if (!flying) continue;
+    const prev = airborneSeen.get(x.hex);
+    if (!prev || prev.t < t) airborneSeen.set(x.hex, { ac: { hex: x.hex, r: x.r || "", flight: x.flight || "" }, t });
+  }
+}
+// Seed from the server's recorded hour, so a page opened after a take-off knows about it.
+fetch("/api/history").then((r) => (r.ok ? r.json() : null)).then((d) => {
+  for (const snap of d?.snaps || []) noteAirborne(snap.a.map((r) => ({ hex: r[0], alt_baro: r[3] === "g" ? "ground" : r[3], gs: r[5], flight: r[6], r: r[8] })), snap.t);
+}).catch(() => {});
+function tookOffAfter(records, since) {
+  for (const { ac, t } of airborneSeen.values()) {
+    if (t <= since) continue;
+    if (records.some((f) => f && flightRecordMatchesAircraft(f, ac, ac.hex))) return true;
+  }
+  return false;
+}
+
 const state = {
   labels: true,
   follow: null, // hex being followed
@@ -521,6 +547,7 @@ function syncScheduled() {
     if (d) { linkedDeps.push(d); d = withFlightAware(d); }
     const key = "sched-" + (f.reg || f.hex || f.label || f.cs || f.num);
     if (heard(f) || heard(d)) continue; // a receiver can hear it: the live plane wins
+    if (tookOffAfter([f, d], f.time + 15 * 60e3)) continue; // heard flying again since landing: it has left
 
     const known = !!(f.reg || f.hex);
     const alreadyDeparted = d && (
@@ -1224,6 +1251,7 @@ async function poll() {
     const receivedAt = Date.now();
     if (d.ac) d.ac = d.ac.map((a) => (a.flight && !/[A-Z0-9]/i.test(a.flight) ? { ...a, flight: undefined } : a)).map(fillIdentity); // "@@@@@@@@" = no call sign
     for (const ac of d.ac || []) aircraftRegistry.observe(ac, receivedAt);
+    noteAirborne(d.ac, receivedAt);
     fleet.update(d.ac, receivedAt, (ac) => state.gone.has(goneKey(ac)));
     dropScheduledTwins();
     pruneDepartures();

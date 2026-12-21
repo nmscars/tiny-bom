@@ -72,7 +72,7 @@ export function createReplay({ scene, fleet, camera, ui }) {
     let d;
     try { d = await fetch("/api/history" + q).then((r) => r.json()); } catch { d = null; }
     snaps = d?.snaps || [];
-    if (snaps.length < 3) { ui.status("Nothing recorded yet. The last hour fills in while people have the site open; try again later."); ui.done(); return false; }
+    if (snaps.length < 3) { ui.status("Nothing recorded yet. Plane positions are saved only while someone has the site open, so try again in a few minutes."); ui.done(); return false; }
     tracks.clear();
     for (const s of snaps) for (const r of s.a) {
       const ac = rowToAc(r);
