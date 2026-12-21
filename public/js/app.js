@@ -101,8 +101,8 @@ function noteAirborne(list, t) {
   }
 }
 // Seed from the server's recorded hour, so a page opened after a take-off knows about it.
-fetch("/api/history").then((r) => (r.ok ? r.json() : null)).then((d) => {
-  for (const snap of d?.snaps || []) noteAirborne(snap.a.map((r) => ({ hex: r[0], alt_baro: r[3] === "g" ? "ground" : r[3], gs: r[5], flight: r[6], r: r[8] })), snap.t);
+fetch("/api/history?airborne=1").then((r) => (r.ok ? r.json() : null)).then((d) => {
+  for (const [hex, [t, flight, r]] of Object.entries(d?.last || {})) noteAirborne([{ hex, alt_baro: 1000, gs: 200, flight, r }], t);
 }).catch(() => {});
 function tookOffAfter(records, since) {
   for (const { ac, t } of airborneSeen.values()) {
@@ -1329,7 +1329,7 @@ for (const b of document.querySelectorAll(".camctl button")) {
 $("#btn-turn").addEventListener("click", (e) => { controls.autoRotate = !controls.autoRotate; toggle(e.currentTarget, controls.autoRotate); });
 $("#btn-night").addEventListener("click", () => { nightChosen = true; setNightMode(!nightMode); });
 
-// ---------- replay of the last hour ----------
+// ---------- replay of the last three hours ----------
 const rpClock = (ms) => new Date(ms).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" });
 let rpDragging = false;
 const replay = createReplay({

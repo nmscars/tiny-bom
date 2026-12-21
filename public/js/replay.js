@@ -1,5 +1,5 @@
-// "Replay the last hour": plays back the positions the server kept (see
-// api/_history.js) about 30 times faster than real time, with the same plane
+// "Replay the last three hours": plays back the positions the server kept (see
+// api/_history.js) about 60 times faster than real time, with the same plane
 // models and paint as the live view. The live planes are hidden meanwhile and
 // come back when the replay ends.
 
@@ -9,7 +9,7 @@ import { airlineFor, prettyFlight } from "./info.js";
 import { toWorld } from "./planes.js";
 
 const FT = 0.3048;
-const SPEED = 30; // one hour in two minutes
+const SPEED = 60; // three hours in three minutes
 
 function rowToAc(r) {
   return { hex: r[0], lat: r[1], lon: r[2], alt_baro: r[3] === "g" ? "ground" : r[3], track: r[4], gs: r[5], flight: r[6] || undefined, t: r[7] || undefined, r: r[8] || undefined };
@@ -113,7 +113,7 @@ export function createReplay({ scene, fleet, camera, ui }) {
   }
 
   async function start() {
-    ui.status("Loading the last hour…");
+    ui.status("Loading the last three hours…");
     const q = new URLSearchParams(location.search).get("fakeHistory") ? "?fake=1" : "";
     let d;
     try { d = await fetch("/api/history" + q).then((r) => r.json()); } catch { d = null; }

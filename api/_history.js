@@ -4,7 +4,7 @@
 // site open), and the hour is kept in Vercel's Runtime Cache.
 
 const KEY = "history-v1";
-const EVERY = 20e3, KEEP = 65 * 60e3;
+const EVERY = 20e3, KEEP = 185 * 60e3;
 let snaps = null, loadedAt = 0, lastSnap = 0, savedAt = 0;
 
 async function store() {
@@ -50,5 +50,5 @@ export async function recordHistory(acList, now = Date.now()) {
   if (!cache) { console.warn("history: no runtime cache"); return; }
   const saved = await cache.get(KEY).catch((e) => { console.warn("history read failed", e?.message); return null; });
   snaps = merge(saved, snaps);
-  await cache.set(KEY, snaps, { ttl: 2 * 3600, name: "position-history" }).catch((e) => console.warn("history save failed", e?.message));
+  await cache.set(KEY, snaps, { ttl: 4 * 3600, name: "position-history" }).catch((e) => console.warn("history save failed", e?.message));
 }
