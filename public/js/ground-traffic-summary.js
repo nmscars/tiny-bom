@@ -1,6 +1,7 @@
 // Snapshot of estimated ground movements only. Live ADS-B ground targets are not counted here.
 export function summarizeGroundTraffic(planes = []) {
-  const active = [...planes].filter((plane) =>
+  const source = Array.isArray(planes) ? planes : [];
+  const active = source.filter((plane) =>
     plane?.mover && !plane.mover.done && plane.onGround && plane.pos && plane.pos.y < 5
   );
   let runwayHolds = 0;
