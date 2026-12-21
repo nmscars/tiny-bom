@@ -9,6 +9,7 @@ import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
 import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, normalizeAircraftIdentifier, pairedReturnLeg, sameAircraftIdentity } from "./flight-identity.js";
 import { matchesFlightSearch } from "./flight-search.js";
 import { summarizeTraffic } from "./traffic-summary.js";
+import { describeFeedHealth } from "./feed-health.js";
 import { createWeather, describeWeather, isDarkInMumbai } from "./weather.js";
 import { loadAircraftModels, onAircraftModel, setAircraftEnvironment, setAircraftNight } from "./aircraft.js";
 
@@ -1340,9 +1341,13 @@ $("#list").addEventListener("click", (e) => {
 // slide the highlight under the chosen tab
 function placeTabInd() {
   const on = document.querySelector(".tabs button.on"), ind = document.querySelector(".tabs-ind");
-  if (!on || !ind || !on.offsetWidth) return;
+  const tabs = on?.closest(".tabs");
+  if (!on || !ind || !tabs || !on.offsetWidth) return;
+  const left = on.offsetLeft;
+  if (left < tabs.scrollLeft) tabs.scrollLeft = left;
+  else if (left + on.offsetWidth > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = left + on.offsetWidth - tabs.clientWidth;
   ind.style.width = `${on.offsetWidth}px`;
-  ind.style.transform = `translateX(${on.offsetLeft}px)`;
+  ind.style.transform = `translateX(${left}px)`;
 }
 const searchInput = $("#flight-search");
 searchInput?.addEventListener("input", () => { state.search = searchInput.value.trim(); renderList(); });
@@ -1456,9 +1461,11 @@ async function poll() {
     pruneDepartures();
     applyRange();
     const traffic = summarizeTraffic(visiblePlanes(), classify);
-    pill.className = "live";
-    pill.title = `${traffic.arr} arrivals · ${traffic.dep} departures · ${traffic.ground} on ground · ${traffic.other} overhead`;
-    pill.innerHTML = `<i></i>Live · ${traffic.total} tracked · ${traffic.arr} arr · ${traffic.dep} dep`;
+    const feedHealth = describeFeedHealth(d, receivedAt);
+    pill.className = feedHealth.level === "stale" || feedHealth.level === "unknown" ? "warn" : "live";
+    const sourceInfo = feedHealth.sourceDetails.length ? feedHealth.sourceDetails.join(" · ") : "Provider details unavailable";
+    pill.title = `Position snapshot ${feedHealth.ageLabel} · ${sourceInfo} · ${traffic.arr} arrivals · ${traffic.dep} departures · ${traffic.ground} on ground · ${traffic.other} overhead`;
+    pill.innerHTML = `<i></i>${feedHealth.statusLabel} · ${traffic.total} tracked · ${traffic.arr} arr · ${traffic.dep} dep`;
     for (const a of d.ac) lookupRoute(a.flight);
     if (!state.tabChosen) autoTab();
     renderList();
