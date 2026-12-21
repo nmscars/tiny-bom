@@ -18,7 +18,9 @@ import { describeTrackingConfidence } from "./aircraft-tracking-confidence.js";
 import { describeRunwayHold } from "./runway-sequencing.js";
 import { describeGroundHold } from "./ground-hold.js";
 import { summarizeGroundTraffic } from "./ground-traffic-summary.js";
-import { describeGroundOperation } from "./ground-operation-status.js";
+import {
+  describeGroundOperation, GROUND_OPERATION_FILTERS, matchesGroundOperationFilter,
+} from "./ground-operation-status.js";
 import { loadAircraftModels, onAircraftModel, setAircraftEnvironment, setAircraftNight } from "./aircraft.js";
 
 window.__tinyBomStarted = true;
@@ -134,6 +136,7 @@ const state = {
   lastData: null,
   lastOk: 0,
   search: "",
+  groundFilter: "all",
 };
 const fleet = new Fleet(scene);
 // A Blender-built model that arrives after a plane was drawn replaces its stand-in shape
@@ -1305,6 +1308,17 @@ function renderGroundTrafficPulse(summary) {
   </li>`;
 }
 
+function renderGroundOperationFilters(planes) {
+  const counts = Object.fromEntries(GROUND_OPERATION_FILTERS.map(({ id }) => [
+    id,
+    id === "all" ? planes.filter((plane) => plane?.onGround).length
+      : planes.filter((plane) => matchesGroundOperationFilter(plane, id)).length,
+  ]));
+  return `<li class="ground-filters"><div role="group" aria-label="Filter ground aircraft by operation">
+    ${GROUND_OPERATION_FILTERS.map(({ id, label }) => `<button type="button" class="ground-filter-btn" data-ground-filter="${id}" aria-pressed="${String(state.groundFilter === id)}">${label}<span>${counts[id]}</span></button>`).join("")}
+  </div></li>`;
+}
+
 function renderList() {
   const ul = $("#list");
   if (state.tab === "board") { placeTabInd(); renderBoard(ul); return; }
@@ -1317,6 +1331,7 @@ function renderList() {
     const remembered = aircraftRegistry.get(ac.hex);
     const route = routeFor(p);
     if (!matchesFlightSearch(state.search, ac.flight, ac.r, remembered?.registration, ac.t, airlineFor(ac.flight)?.name, route?.origin?.municipality, route?.origin?.name, route?.destination?.municipality, route?.destination?.name, ac.hex)) continue;
+    if (state.tab === "ground" && !matchesGroundOperationFilter(p, state.groundFilter)) continue;
     items.push(p);
   }
   items.sort((a, b) => (state.tab === "dep" ? kmFromBom(a) - kmFromBom(b) : kmFromBom(a) - kmFromBom(b)));
@@ -1325,15 +1340,21 @@ function renderList() {
   $("#count-dep").textContent = traffic.dep;
   $("#count-ground").textContent = traffic.ground;
   $("#count-other").textContent = traffic.other;
+  const groundFilters = state.tab === "ground" ? renderGroundOperationFilters(visible) : "";
   const groundPulse = state.tab === "ground" ? renderGroundTrafficPulse(summarizeGroundTraffic(visible)) : "";
+  const groundIntro = groundFilters + groundPulse;
   placeTabInd();
   if (!items.length) {
-    if (state.search.trim()) { setListHTML(ul, groundPulse + `<li class="empty">No flights match “${state.search.replace(/[&<>"]/g, "")}”. Try a flight number, registration, airline or destination.</li>`); return; }
+    if (state.search.trim()) { setListHTML(ul, groundIntro + `<li class="empty">No flights match “${state.search.replace(/[&<>"]/g, "")}”. Try a flight number, registration, airline or destination.</li>`); return; }
+    if (state.tab === "ground" && state.groundFilter !== "all") {
+      setListHTML(ul, groundIntro + `<li class="empty">No aircraft match the ${GROUND_OPERATION_FILTERS.find(({ id }) => id === state.groundFilter)?.label.toLowerCase() || "selected"} filter.</li>`);
+      return;
+    }
     const msg = { arr: "Nobody within 10 km of landing right now. The sky is having a quiet moment.", dep: "No departures climbing out right now. We wave them off at 5,000 ft.", ground: "Nothing on the ground is broadcasting right now.", other: "No other aircraft are passing overhead right now." }[state.tab];
-    setListHTML(ul, groundPulse + `<li class="empty">${state.lastOk ? t(msg) : t("Looking for planes…")}</li>`);
+    setListHTML(ul, groundIntro + `<li class="empty">${state.lastOk ? t(msg) : t("Looking for planes…")}</li>`);
     return;
   }
-  setListHTML(ul, groundPulse + items.map((p) => {
+  setListHTML(ul, groundIntro + items.map((p) => {
     const ac = p.ac || {};
     const remembered = aircraftRegistry.get(ac.hex);
     const registration = ac.r || remembered?.registration || null;
@@ -1357,6 +1378,15 @@ function renderList() {
   for (const p of fleet.planes.values()) lookupRoute(p.ac?.flight);
 }
 $("#list").addEventListener("click", (e) => {
+  const groundFilter = e.target.closest("button[data-ground-filter]");
+  if (groundFilter) {
+    const filter = groundFilter.dataset.groundFilter;
+    if (GROUND_OPERATION_FILTERS.some(({ id }) => id === filter)) {
+      state.groundFilter = filter;
+      renderList();
+    }
+    return;
+  }
   const bell = e.target.closest("button[data-bell]");
   if (bell) {
     const f = state.boardShown?.[+bell.dataset.bell];

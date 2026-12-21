@@ -137,6 +137,30 @@ body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
 #list .bn.ok { color: var(--ok); }
 #list li.note { margin: 8px 6px 4px; padding: 9px 11px; border-radius: 9px; background: #fbf3e2; color: #7a5412; font-size: 12px; line-height: 1.45; }
 
+#list li.ground-filters { margin: 7px 6px 4px; padding: 0 6px; }
+.ground-filters > div { display: flex; flex-wrap: wrap; gap: 5px; }
+#list .ground-filters button.ground-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+#list .ground-filters button.ground-filter-btn[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.ground-filter-btn span { color: var(--faint); font-variant-numeric: tabular-nums; }
+#list .ground-filters button[aria-pressed="true"] span { color: rgba(255,255,255,.72); }
+
 #list li.ground-pulse {
   margin: 7px 6px 8px;
   padding: 10px 11px 9px;
