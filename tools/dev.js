@@ -3,6 +3,7 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { getFlights } from "../api/flights.js";
+import { getHistory, recordHistory } from "../api/_history.js";
 import { getRoutes } from "../api/routes.js";
 import { lookupFr24 } from "../api/fr24.js";
 import { checkDeparture } from "../api/flightaware.js";
@@ -13,7 +14,7 @@ const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   if (url.pathname === "/api/flights") {
-    try { const d = await getFlights(); res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(d)); }
+    try { const d = await getFlights(); recordHistory(d.ac).catch(() => {}); res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(d)); }
     catch (e) { res.writeHead(502); res.end("{}"); }
     return;
   }
@@ -35,6 +36,20 @@ http.createServer(async (req, res) => {
   if (url.pathname === "/api/weather") {
     const fake = { setHeader() {}, status() { return fake; }, json(d) { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(d)); } };
     return weatherHandler(req, fake);
+  }
+  if (url.pathname === "/api/history") {
+    // ?fake=1 makes up an hour from the live picture, to try the replay locally
+    let snaps = await getHistory().catch(() => []);
+    if (url.searchParams.get("fake") && snaps.length < 10) {
+      const d = await getFlights().catch(() => ({ ac: [] })), now = Date.now();
+      snaps = [];
+      for (let k = 180; k >= 0; k--) snaps.push({ t: now - k * 20e3, a: d.ac.filter((x) => typeof x.lat === "number").map((x) => {
+        const back = (k * 20 * (x.gs || 0) * 0.514) / 111000, tr = ((x.track || 0) * Math.PI) / 180;
+        return [x.hex, x.lat - Math.cos(tr) * back * (x.alt_baro === "ground" ? 0 : 1), x.lon - Math.sin(tr) * back * (x.alt_baro === "ground" ? 0 : 1), x.alt_baro === "ground" ? "g" : x.alt_baro ?? 3000, x.track || 0, x.gs || 0, x.flight || "", x.t || "", x.r || ""];
+      }) });
+    }
+    res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ now: Date.now(), snaps }));
+    return;
   }
   if (url.pathname === "/api/gates") {
     try { const gates = await getGateMap(); res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ gates })); }

@@ -3,6 +3,7 @@
 // fetches it on the server and passes it on. adsb.fi is the fallback.
 
 import { learnGates } from "./_gatemap.js";
+import { recordHistory } from "./_history.js";
 
 const LAT = 19.0887;
 const LON = 72.8679;
@@ -150,6 +151,7 @@ export default async function handler(req, res) {
   try {
     const body = await getFlights();
     await learnGates(body.ac);
+    try { await recordHistory(body.ac); } catch { /* best-effort */ }
     res.setHeader("Cache-Control", "public, s-maxage=4, stale-while-revalidate=10");
     res.setHeader("Content-Type", "application/json");
     res.status(200).send(JSON.stringify(body));
