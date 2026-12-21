@@ -59,6 +59,7 @@ export function createReplay({ scene, fleet, camera, ui }) {
     let i = list.findIndex((f) => f.t > time);
     if (i < 0) i = list.length - 1;
     const a = list[Math.max(0, i - 1)], b = list[i];
+    if (b.t - a.t > 90e3) return null; // not heard in between: don't draw a straight line across the gap
     const k = b.t > a.t ? THREE.MathUtils.clamp((time - a.t) / (b.t - a.t), 0, 1) : 0;
     const wa = toWorld(a.ac.lat, a.ac.lon), wb = toWorld(b.ac.lat, b.ac.lon);
     return { x: wa.x + (wb.x - wa.x) * k, y: yOf(a.ac) + (yOf(b.ac) - yOf(a.ac)) * k, z: wa.z + (wb.z - wa.z) * k };
@@ -86,8 +87,11 @@ export function createReplay({ scene, fleet, camera, ui }) {
       seen.add(hex);
       // trail: where this plane was over the last few minutes
       const arr = g.trail.geometry.attributes.position.array;
+      let at = g.group.position, broken = false;
       for (let n = 0; n < TRAIL_PTS; n++) {
-        const at = posAt(list, time - TRAIL_MS * (n / (TRAIL_PTS - 1))) || g.group.position;
+        // once the record has a gap, the rest of the trail stays where it broke off
+        const q = broken ? null : posAt(list, time - TRAIL_MS * (n / (TRAIL_PTS - 1)));
+        if (q && Math.hypot(q.x - at.x, q.z - at.z) < 4000) at = q; else if (n) broken = true;
         arr[n * 3] = at.x; arr[n * 3 + 1] = at.y + 2; arr[n * 3 + 2] = at.z;
       }
       g.trail.geometry.attributes.position.needsUpdate = true;
