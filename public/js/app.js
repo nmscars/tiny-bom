@@ -10,6 +10,7 @@ import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, no
 import { matchesFlightSearch } from "./flight-search.js";
 import { summarizeTraffic } from "./traffic-summary.js";
 import { describeFeedHealth } from "./feed-health.js";
+import { nextTabIndex } from "./tab-navigation.js";
 import { createWeather, describeWeather, isDarkInMumbai } from "./weather.js";
 import { describeWeatherFreshness } from "./weather-freshness.js";
 import { loadAircraftModels, onAircraftModel, setAircraftEnvironment, setAircraftNight } from "./aircraft.js";
@@ -1363,13 +1364,31 @@ document.addEventListener("keydown", (event) => {
   event.preventDefault();
   searchInput?.focus();
 });
-document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
-  state.tab = b.dataset.tab;
+const tabButtons = [...document.querySelectorAll(".tabs button")];
+function activateTab(button, { focus = false } = {}) {
+  if (!button) return;
+  state.tab = button.dataset.tab;
   state.tabChosen = true;
-  document.querySelectorAll(".tabs button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b); });
+  tabButtons.forEach((x) => {
+    const active = x === button;
+    x.classList.toggle("on", active);
+    x.setAttribute("aria-selected", String(active));
+    x.tabIndex = active ? 0 : -1;
+  });
+  if (focus) button.focus();
   placeTabInd();
   renderList();
-}));
+}
+tabButtons.forEach((button, index) => {
+  button.tabIndex = index === 0 ? 0 : -1;
+  button.addEventListener("click", () => activateTab(button));
+  button.addEventListener("keydown", (event) => {
+    const nextIndex = nextTabIndex(index, event.key, tabButtons.length);
+    if (nextIndex === index) return;
+    event.preventDefault();
+    activateTab(tabButtons[nextIndex], { focus: true });
+  });
+});
 window.addEventListener("resize", placeTabInd);
 requestAnimationFrame(placeTabInd);
 
@@ -1434,7 +1453,12 @@ function autoTab() {
   const pick = n("arr") ? "arr" : n("dep") ? "dep" : n("ground") ? "ground" : n("other") ? "other" : "arr";
   if (pick !== state.tab) {
     state.tab = pick;
-    document.querySelectorAll(".tabs button").forEach((x) => { x.classList.toggle("on", x.dataset.tab === pick); x.setAttribute("aria-selected", x.dataset.tab === pick); });
+    tabButtons.forEach((x) => {
+      const active = x.dataset.tab === pick;
+      x.classList.toggle("on", active);
+      x.setAttribute("aria-selected", String(active));
+      x.tabIndex = active ? 0 : -1;
+    });
     placeTabInd();
   }
 }
