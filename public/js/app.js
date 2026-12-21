@@ -6,7 +6,7 @@ import { Fleet, toWorld } from "./planes.js";
 import { Airport, Mover } from "./ground.js";
 import { evaluatePushbackClearance, sortPushbackQueue } from "./departure-control.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
-import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, normalizeAircraftIdentifier, pairedReturnLeg, sameAircraftIdentity } from "./flight-identity.js";
+import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, flightRecordMatchesLiveAircraft, normalizeAircraftIdentifier, pairedReturnLeg, sameAircraftIdentity } from "./flight-identity.js";
 import { matchesFlightSearch } from "./flight-search.js";
 import { summarizeTraffic } from "./traffic-summary.js";
 import { describeFeedHealth, describeFeedFailure } from "./feed-health.js";
@@ -701,8 +701,17 @@ function syncScheduled() {
   const list = state.boardList || [];
   const deps = list.filter((f) => f.dir === "dep" && !/cancelled|canceled|diverted/i.test(f.status || ""));
   const live = [...fleet.planes.values()].filter((p) => !p.scheduled);
-  // Registration is the bridge between consecutive legs: an aircraft can arrive as SQ424 and depart as SQ423 while retaining the same tail number.
-  const heard = (f) => f && live.some((p) => flightRecordMatchesAircraft(f, p.ac, p.hex));
+  // A live aircraft may have a tail stored in the browser registry rather than
+  // on the latest ADS-B message. FR24 can also supply the marketed flight number
+  // when the radio callsign differs from the airport board's flight number.
+  const liveMatches = (record, plane) => {
+    const remembered = aircraftRegistry.get(plane.hex)?.registration;
+    const fr24Identity = state.identityByHex?.get(String(plane.hex || "").toLowerCase());
+    return flightRecordMatchesLiveAircraft(record, plane, remembered || fr24Identity?.r || null);
+  };
+  // Registration/hex link consecutive legs; callsign and FR24 flight aliases
+  // prevent a second board-only stand-in for an aircraft already on the map.
+  const heard = (f) => f && live.some((p) => liveMatches(f, p));
   const want = new Map(); // aircraft that should remain parked at the gate
   const leave = new Map(); // aircraft whose listed pushback window has opened
   const claimed = new Set(); // departures already linked to an arrival
@@ -767,7 +776,7 @@ function syncScheduled() {
     if (!p.scheduled) continue;
     if (p.departing) {
       // the real aircraft switched its transponder on: hand over to it
-      const real = live.find((q) => [p.board, p.arrival].some((f) => f && flightRecordMatchesAircraft(f, q.ac, q.hex)));
+      const real = live.find((q) => [p.board, p.arrival].some((f) => f && liveMatches(f, q)));
       if (real) {
         handOver(p, real); fleet.remove(hex);
         if (state.selected === hex) select(real.hex);
