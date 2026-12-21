@@ -1172,9 +1172,13 @@ $("#list").addEventListener("click", (e) => {
 // slide the highlight under the chosen tab
 function placeTabInd() {
   const on = document.querySelector(".tabs button.on"), ind = document.querySelector(".tabs-ind");
-  if (!on || !ind || !on.offsetWidth) return;
+  const tabs = on?.closest(".tabs");
+  if (!on || !ind || !tabs || !on.offsetWidth) return;
+  const left = on.offsetLeft;
+  if (left < tabs.scrollLeft) tabs.scrollLeft = left;
+  else if (left + on.offsetWidth > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = left + on.offsetWidth - tabs.clientWidth;
   ind.style.width = `${on.offsetWidth}px`;
-  ind.style.transform = `translateX(${on.offsetLeft}px)`;
+  ind.style.transform = `translateX(${left}px)`;
 }
 const searchInput = $("#flight-search");
 searchInput?.addEventListener("input", () => { state.search = searchInput.value.trim(); renderList(); });
