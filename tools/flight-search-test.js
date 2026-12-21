@@ -5,6 +5,7 @@ assert.equal(matchesFlightSearch("ai 131", "AI131", "Air India"), true);
 assert.equal(matchesFlightSearch("VT-ANB", "VT-ANB", "A320"), true);
 assert.equal(matchesFlightSearch("mumbai", "Chhatrapati Shivaji Maharaj International Airport", "Mumbai"), true);
 assert.equal(matchesFlightSearch("lufthansa", "LH 756", "Lufthansa"), true);
+assert.equal(matchesFlightSearch("ai 131", "6E 512", "IndiGo"), false);
 assert.equal(matchesFlightSearch("indigo", "AI131", "Air India"), false);
 assert.equal(matchesFlightSearch("   ", "AI131"), true);
 console.log("Flight search tests passed.");
