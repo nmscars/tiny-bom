@@ -230,3 +230,9 @@ body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .load-text { color: var(--muted); background: none; }
 }
+
+
+/* Respect operating-system reduced-motion preferences throughout the interface. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
