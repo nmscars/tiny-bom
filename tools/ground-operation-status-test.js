@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+import { describeGroundOperation } from "../public/js/ground-operation-status.js";
+
+const now = 1_800_000_000_000;
+assert.equal(describeGroundOperation(null, now), null);
+assert.equal(describeGroundOperation({ onGround: false, mover: { phase: "approach" } }, now), null);
+
+assert.deepEqual(describeGroundOperation({
+  onGround: true, mover: { phase: "taxi", done: false }, runwayHoldReason: "occupied",
+}, now), { label: "Runway occupied", kind: "held", simulated: true });
+assert.equal(describeGroundOperation({
+  onGround: true, mover: { phase: "taxi", done: false }, runwayHoldReason: "wake-separation",
+}, now).label, "Wake separation");
+
+for (const [reason, label] of [
+  ["taxiway-reservation", "Taxiway reservation"],
+  ["opposing-traffic", "Opposing traffic"],
+  ["aircraft-overlap", "Aircraft overlap"],
+  ["aircraft-conflict", "Clearance hold"],
+]) {
+  const result = describeGroundOperation({ onGround: true, groundHoldReason: reason }, now);
+  assert.equal(result.label, label);
+  assert.equal(result.kind, "held");
+  assert.equal(result.simulated, true);
+}
+
+assert.equal(describeGroundOperation({ onGround: true, mover: { hold: true, phase: "taxi" } }, now).label, "Holding position");
+for (const [phase, label] of [
+  ["pushback", "Pushback"],
+  ["taxi", "Taxiing"],
+  ["lineup", "Runway lineup"],
+  ["takeoff", "Take-off roll"],
+  ["rollout", "Landing rollout"],
+  ["parked", "At stand"],
+]) {
+  const result = describeGroundOperation({ onGround: true, mover: { phase, done: phase === "parked" } }, now);
+  assert.equal(result.label, label);
+  assert.equal(result.simulated, true);
+}
+assert.equal(describeGroundOperation({ onGround: true, mover: { phase: "parked", done: true } }, now).kind, "parked");
+
+assert.deepEqual(describeGroundOperation({ onGround: true, fix: { t: now - 5_000 } }, now), {
+  label: "Live ground report", kind: "live", simulated: false, ageSeconds: 5,
+});
+assert.deepEqual(describeGroundOperation({ onGround: true, fix: { t: now - 20_000 } }, now), {
+  label: "Last confirmed report", kind: "stale", simulated: false, ageSeconds: 20,
+});
+assert.equal(describeGroundOperation({ onGround: true }, now).kind, "unknown");
+console.log("Ground operation list status tests passed");
