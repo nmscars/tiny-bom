@@ -47,10 +47,29 @@ export function describeGroundOperation(plane, now = Date.now()) {
 
   if (plane.mover) {
     const phase = plane.mover.phase;
-    const label = MOVEMENT_PHASES[phase] || "Ground movement";
+    if (phase === "parked" || plane.mover.done) {
+      const turnaround = plane.turnaround;
+      if (turnaround?.ready || turnaround?.id === "ready") {
+        return { label: "Ready for departure", kind: "ready", simulated: true, progressPercent: 100 };
+      }
+      if (turnaround?.id && turnaround.id !== "idle") {
+        const progress = Number(turnaround.progress);
+        return {
+          label: turnaround.label || "Ground handling",
+          kind: "servicing",
+          simulated: true,
+          ...(Number.isFinite(progress) ? { progressPercent: Math.round(Math.max(0, Math.min(1, progress)) * 100) } : {}),
+        };
+      }
+      return {
+        label: turnaround?.label || "At stand",
+        kind: "parked",
+        simulated: true,
+      };
+    }
     return {
-      label,
-      kind: phase === "parked" || plane.mover.done ? "parked" : "moving",
+      label: MOVEMENT_PHASES[phase] || "Ground movement",
+      kind: "moving",
       simulated: true,
     };
   }
@@ -71,6 +90,8 @@ export const GROUND_OPERATION_FILTERS = Object.freeze([
   { id: "all", label: "All" },
   { id: "moving", label: "Moving" },
   { id: "holding", label: "Holding" },
+  { id: "servicing", label: "Servicing" },
+  { id: "ready", label: "Ready" },
   { id: "parked", label: "Parked" },
   { id: "reported", label: "Reported" },
 ]);

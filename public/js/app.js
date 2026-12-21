@@ -1370,8 +1370,14 @@ function renderList() {
     const where = registration ? `${whereBase} · ${registration}` : whereBase;
     const groundStatus = state.tab === "ground" ? describeGroundOperation(p) : null;
     const waitMeta = groundStatus?.waitSeconds != null ? ` · ~${groundStatus.waitSeconds}s simulated` : "";
+    const progressMeta = groundStatus?.progressPercent != null && groundStatus.kind === "servicing"
+      ? ` · ${groundStatus.progressPercent}%`
+      : "";
+    const progressBar = groundStatus?.kind === "servicing" && groundStatus.progressPercent != null
+      ? `<span class="ground-state-progress" role="progressbar" aria-label="${groundStatus.label} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${groundStatus.progressPercent}"><span style="width:${groundStatus.progressPercent}%"></span></span>`
+      : "";
     const groundMeta = groundStatus
-      ? `<small class="ground-state ${groundStatus.kind}">${groundStatus.label}${waitMeta}${groundStatus.simulated ? " · estimated" : ""}</small>`
+      ? `<small class="ground-state ${groundStatus.kind}">${groundStatus.label}${waitMeta}${progressMeta}${groundStatus.simulated ? " · estimated" : ""}</small>${progressBar}`
       : "";
     return `<li><button data-hex="${p.hex}" class="${p.hex === state.selected ? "sel" : ""}" style="--c:${p.color}">
       <span class="dot"></span>
