@@ -450,7 +450,7 @@ export function buildScene(data, renderer) {
 
   // Jet bridges with dark window bands, raised roof rails and support legs.
   const bridgeGeos = [], bridgeWindowGeos = [], bridgeSupportGeos = [];
-  for (const p of data.bridges) {
+  for (const p of [...data.bridges, ...(data.bridgeLinks || [])]) {
     for (let i = 0; i + 3 < p.length; i += 2) {
       const ax = p[i], az = -p[i + 1], bx = p[i + 2], bz = -p[i + 3];
       const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);

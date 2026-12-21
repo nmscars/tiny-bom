@@ -1557,12 +1557,14 @@ async function boot() {
   await loadStep(1);
   await models;
   await loadStep(2);
+  // The airport layout first: it works out where each plane parks and adds the
+  // jet-bridge arms that reach out to them, which the scene then draws.
+  fleet.airport = new Airport(data);
   const { group, info, tick } = buildScene(data, renderer);
   scene.add(group);
   airportInfo = info;
   airportTick = tick || (() => {});
   setNightMode(nightMode);
-  fleet.airport = new Airport(data);
   // a parked plane placed from the schedule can make room for a live arrival
   fleet.airport.evict = (hex) => {
     const q = fleet.planes.get(hex);

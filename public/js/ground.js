@@ -121,6 +121,22 @@ export class Airport {
       const t = Math.max(0, Math.min(1, pt.clone().sub(a).dot(ab) / l2));
       return a.clone().addScaledVector(ab, t).distanceTo(pt) < 3;
     }));
+    // Stand lead-in lanes: dead-end taxilanes running up to the terminal. A plane
+    // parks along its lane, nose to the building, so the lane sets its heading.
+    const lanes = [];
+    // (A lane the map leaves unjoined to the network still shows the heading.)
+    this.nodes.forEach((n, i) => {
+      if (this.adj[i].length !== 1) return;
+      let prev = i, cur = this.adj[i][0][0];
+      while (n.distanceTo(this.nodes[cur]) < 25 && this.adj[cur].length === 2) {
+        const nx = this.adj[cur][0][0] === prev ? this.adj[cur][1][0] : this.adj[cur][0][0];
+        prev = cur; cur = nx;
+      }
+      const back = this.nodes[cur];
+      if (n.distanceTo(back) < 12) return;
+      lanes.push({ end: n, out: back.clone().sub(n).normalize(), used: false });
+    });
+    data.bridgeLinks = [];
     for (const [bi, br] of data.bridges.entries()) {
       const s = W(br[0], br[1]), e = W(br[br.length - 2], br[br.length - 1]);
       let term = null, dS = Infinity, dE = Infinity;
@@ -152,8 +168,59 @@ export class Airport {
       const out = new THREE.Vector2(-reach.y, reach.x);
       if (out.dot(cab.clone().sub(face)) < 0) out.negate();
       // the cab docks at the left door; the fuselage centreline is ~2.5 m further on
-      const door = cab.clone().addScaledVector(reach, 2.5);
+      let door = cab.clone().addScaledVector(reach, 2.5);
+      // If a stand lane leads up to this bridge, the plane lies along that lane
+      // (nose to the terminal) and the bridge reaches out to its door.
+      // A narrowbody lying along the lane must not have any jet bridge through it.
+      const bridgeThrough = (centre, u) => {
+        const v = new THREE.Vector2(-u.y, u.x);
+        return bridgeLines.some((ln, j) => {
+          let hits = 0;
+          for (let i = 0; i + 1 < ln.length; i++) {
+            const a = ln[i], b = ln[i + 1], n = Math.ceil(a.distanceTo(b));
+            for (let k = 0; k <= n; k++) {
+              const q = a.clone().lerp(b, k / n).sub(centre);
+              if (Math.abs(q.dot(u)) < 19 && Math.abs(q.dot(v)) < 2.5) hits++;
+            }
+          }
+          return hits > 2;
+        });
+      };
+      const candidates = [];
+      for (const ln of lanes) {
+        if (ln.used) continue;
+        // the lane must run away from the terminal wall next to this bridge
+        const away = ln.end.clone().sub(face);
+        if (away.lengthSq() < 1 || ln.out.dot(away.normalize()) < 0.3) continue;
+        const rel = cab.clone().sub(ln.end), along = rel.dot(ln.out);
+        const lat = Math.abs(rel.x * ln.out.y - rel.y * ln.out.x);
+        if (along > 15 || along < -110 || lat >= 30) continue;
+        candidates.push({ ln, lat });
+      }
+      candidates.sort((a, b) => a.lat - b.lat);
+      let lane = null;
+      for (const { ln } of candidates) {
+        const along = cab.clone().sub(ln.end).dot(ln.out);
+        const c = ln.end.clone().addScaledVector(ln.out, along + 38 * 0.4);
+        if (!bridgeThrough(c, ln.out)) { lane = ln; break; }
+      }
+      if (lane) {
+        const along = cab.clone().sub(lane.end).dot(lane.out);
+        const centre = lane.end.clone().addScaledVector(lane.out, along);
+        out.copy(lane.out);
+        door = centre;
+      }
       if (gates.some((g) => g.door.distanceTo(door) < 28)) continue;
+      if (lane) {
+        lane.used = true;
+        // short telescopic arm from the fixed bridge to the side of the fuselage
+        const side = cab.clone().sub(door);
+        const toward = side.clone().sub(out.clone().multiplyScalar(side.dot(out)));
+        if (toward.length() > 4) {
+          const dock = door.clone().addScaledVector(toward.normalize(), 2.6);
+          data.bridgeLinks.push([cab.x, -cab.y, dock.x, -dock.y]);
+        }
+      }
       // how much room there is in front of the door before the terminal wall
       let room = 0;
       while (room < 60 && !within(door.clone().addScaledVector(out, -(room + 0.5)))) room += 0.5;
