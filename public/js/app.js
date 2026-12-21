@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { t, applyStatic, setLang, getLang, LANGS } from "./i18n.js";
 import { OrbitControls } from "three/addons/OrbitControls.js";
 import { buildScene } from "./scene.js";
 import { Fleet, toWorld } from "./planes.js";
@@ -74,7 +75,7 @@ function setNightMode(enabled) {
   if (button) {
     button.classList.toggle("on", nightMode);
     button.setAttribute("aria-pressed", String(nightMode));
-    button.textContent = nightMode ? "Day" : "Night";
+    button.textContent = nightMode ? t("Day") : t("Night");
   }
 }
 
@@ -295,7 +296,7 @@ function select(hex, fly) {
   if (!p) return closeCard();
   card.hidden = false;
   card.classList.remove("more");
-  $("#btn-details").textContent = "Details";
+  $("#btn-details").textContent = t("Details");
   renderCard();
   if (fly) {
     const scale = Math.max(1, p.size);
@@ -318,11 +319,162 @@ function select(hex, fly) {
   renderList();
 }
 
+// ---------- "alert me when it lands" ----------
+// Watches are kept in the browser, so a reload keeps them. Each is a flight
+// number; we tell the visitor when that flight lands and when it reaches a gate.
+const watches = new Map(Object.entries(JSON.parse(localStorage.getItem("tinybom-watch") || "{}")));
+const saveWatches = () => localStorage.setItem("tinybom-watch", JSON.stringify(Object.fromEntries(watches)));
+function watchKeyFor(p) {
+  return p.board?.flightRecord?.num || p.boardFlight?.num || (p.ac?.flight || "").trim() || null;
+}
+function toggleWatch(key, label) {
+  if (!key) return;
+  if (watches.has(key)) { watches.delete(key); toast(t("Alert cancelled for {f}.", { f: label })); }
+  else {
+    watches.set(key, { label, air: false, landed: false, added: Date.now() });
+    toast(t("We'll tell you when {f} lands. Keep this tab open.", { f: label }));
+    if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {});
+  }
+  saveWatches(); renderCard(); if (state.tab === "board") renderList();
+}
+function announce(msg) {
+  toast(msg);
+  try { if ("Notification" in window && Notification.permission === "granted" && document.hidden) new Notification("Tiny BOM", { body: msg }); } catch {}
+  // a short two-note chime, gentle enough not to startle anyone
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [660, 880].forEach((hz, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = hz; g.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.25);
+      g.gain.exponentialRampToValueAtTime(0.15, ctx.currentTime + i * 0.25 + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.25 + 0.6);
+      o.connect(g).connect(ctx.destination); o.start(ctx.currentTime + i * 0.25); o.stop(ctx.currentTime + i * 0.25 + 0.7);
+    });
+  } catch {}
+}
+function checkWatches() {
+  if (!watches.size) return;
+  const now = Date.now();
+  let changed = false;
+  for (const [key, w] of watches) {
+    const f = (state.boardList || []).find((x) => x.dir === "arr" && (x.num === key || x.cs === key || x.label === key));
+    let p = f ? planeForBoard(f) : null;
+    if (!p) for (const q of fleet.planes.values()) if ((q.ac?.flight || "").trim() === key) { p = q; break; }
+    if (p && !p.onGround) w.air = true;
+    const boardSaysLanded = f && boardNote(f, now, p).text === "Landed";
+    const atGate = p && ((p.mover?.done && p.plan?.gate) || (p.scheduled && !p.departing));
+    if (!w.landed && (boardSaysLanded || (p && p.onGround && (w.air || p.landedHere)))) {
+      w.landed = true; changed = true;
+      announce(t("{f} has landed at Mumbai.", { f: w.label }));
+    }
+    if (w.landed && atGate) {
+      announce(t("{f} has reached its gate.", { f: w.label }));
+      watches.delete(key); changed = true;
+    } else if (now - w.added > 12 * 3600e3) { watches.delete(key); changed = true; }
+  }
+  if (changed) { saveWatches(); renderCard(); }
+}
+setInterval(checkWatches, 5000);
+
+// ---------- "Today at Mumbai", from the airport board ----------
+const BIG = [[/A380/, 100, "Airbus A380"], [/747/, 90, "Boeing 747"], [/777/, 80, "Boeing 777"], [/A350/, 76, "Airbus A350"], [/787/, 70, "Boeing 787"], [/A340/, 68, "Airbus A340"], [/A330/, 65, "Airbus A330"], [/767/, 60, "Boeing 767"], [/A321/, 40, "Airbus A321"], [/737/, 35, "Boeing 737"], [/A320/, 34, "Airbus A320"], [/A319/, 30, "Airbus A319"], [/Embraer|E1\d\d/, 22, "Embraer"], [/ATR/, 15, "ATR"]];
+function sizeOf(model) { for (const [re, n] of BIG) if (re.test(model || "")) return n; return 0; }
+function kmBetween(lat1, lon1, lat2, lon2) {
+  const r = Math.PI / 180, a = Math.sin(((lat2 - lat1) * r) / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(((lon2 - lon1) * r) / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(a));
+}
+function todaySummary(now) {
+  const list = state.boardList || [];
+  if (!list.length) return "";
+  const dayStart = now - ((now + 19800e3) % 86400e3); // midnight in Mumbai
+  const today = list.filter((f) => f.time >= dayStart && f.time < dayStart + 86400e3 && !/cancel/i.test(f.status || ""));
+  if (!today.length) return "";
+  const done = (f) => f.time <= now;
+  const arr = today.filter((f) => f.dir === "arr" && done(f)).length, dep = today.filter((f) => f.dir === "dep" && done(f)).length;
+  const since = Math.max(dayStart, Math.min(...list.map((f) => f.time || Infinity)));
+  const byAl = {};
+  for (const f of today) if (f.airline) byAl[f.airline] = (byAl[f.airline] || 0) + 1;
+  const top = Object.entries(byAl).sort((a, b) => b[1] - a[1])[0];
+  const big = today.reduce((m, f) => (sizeOf(f.model) > sizeOf(m?.model) ? f : m), null);
+  const far = today.reduce((m, f) => {
+    const k = f.ap?.lat != null ? kmBetween(19.0887, 72.8679, f.ap.lat, f.ap.lon) : 0;
+    return k > (m?.k || 0) ? { f, k } : m;
+  }, null);
+  const esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const city = (f) => esc(f.ap?.name || f.ap?.iata || "");
+  const where = (f) => t(f.dir === "arr" ? "from {c}" : "to {c}", { c: city(f) });
+  const rows = [
+    [t("Landed so far"), `${arr}`], [t("Taken off so far"), `${dep}`],
+    top ? [t("Busiest airline"), `${esc(top[0])} · ${top[1]} ${t("flights")}`] : null,
+    big && sizeOf(big.model) >= 60 ? [t("Biggest plane"), `${esc(big.model)} · ${esc(big.label)} ${where(big)}`] : null,
+    far ? [t("Furthest flight"), `${esc(far.f.label)} ${where(far.f)} · ${Math.round(far.k).toLocaleString("en-IN")} km`] : null,
+  ].filter(Boolean);
+  const note = since > dayStart ? ` <span>${t("since {t}", { t: hmIST(since) })}</span>` : "";
+  return `<li class="today"><h3>${t("Today at Mumbai")}${note}</h3><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></li>`;
+}
+
+// ---------- route line: which way the other end of the flight lies ----------
+const routeGeo = new THREE.BufferGeometry();
+routeGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(41 * 3), 3));
+const routeLine = new THREE.Line(routeGeo, new THREE.LineDashedMaterial({ color: 0x222831, dashSize: 600, gapSize: 400, transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
+routeLine.frustumCulled = false; routeLine.visible = false; routeLine.renderOrder = 3;
+scene.add(routeLine);
+const routeTag = document.createElement("div");
+routeTag.className = "route-tag"; routeTag.hidden = true;
+document.body.appendChild(routeTag);
+const routeEnd = new THREE.Vector3(), routeDir = new THREE.Vector3();
+let routeHex = null;
+function showRouteLine(p, route) {
+  const other = route && (route.origin?.icao_code === "VABB" ? route.destination : route.origin);
+  if (!other || other.latitude == null || other.icao_code === "VABB") { routeLine.visible = false; routeTag.hidden = true; routeHex = null; return; }
+  const lat1 = 19.0887 * Math.PI / 180, lat2 = other.latitude * Math.PI / 180, dl = (other.longitude - 72.8679) * Math.PI / 180;
+  const brg = Math.atan2(Math.sin(dl) * Math.cos(lat2), Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dl));
+  routeDir.set(Math.sin(brg), 0, -Math.cos(brg));
+  routeLine.material.color.set(p.color || "#222831");
+  routeHex = p.hex;
+  const km = Math.round(kmBetween(19.0887, 72.8679, other.latitude, other.longitude));
+  const name = other.municipality || other.name || other.iata_code || other.icao_code;
+  const inbound = route.destination?.icao_code === "VABB";
+  routeTag.textContent = `${t(inbound ? "from {c}" : "to {c}", { c: name })} · ${km.toLocaleString("en-IN")} km`;
+  routeTag.hidden = false;
+}
+// Each frame: a dashed arc from the selected plane towards the far end of its
+// flight, sized to the view so it stays on screen whether zoomed in or out.
+const rtV = new THREE.Vector3();
+function placeRouteTag() {
+  const p = routeHex && fleet.planes.get(routeHex);
+  if (!p || card.hidden) { routeLine.visible = false; routeTag.hidden = true; return; }
+  const L = THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * 0.6, 600, 30000);
+  const arr = routeGeo.attributes.position.array;
+  for (let i = 0; i <= 40; i++) {
+    const u = i / 40;
+    arr[i * 3] = p.pos.x + routeDir.x * L * u;
+    arr[i * 3 + 1] = p.pos.y + 3 + Math.sin(Math.PI * u * 0.85) * L * 0.12;
+    arr[i * 3 + 2] = p.pos.z + routeDir.z * L * u;
+  }
+  routeGeo.attributes.position.needsUpdate = true;
+  routeLine.computeLineDistances();
+  routeLine.material.dashSize = L / 40; routeLine.material.gapSize = L / 60;
+  routeLine.visible = true;
+  // the tag sits along the line, at the furthest point still on screen (the
+  // view often looks along the line, as when following an arriving plane)
+  let off = true;
+  for (const i of [40, 30, 20, 12, 6]) {
+    routeEnd.set(arr[i * 3], arr[i * 3 + 1], arr[i * 3 + 2]);
+    rtV.copy(routeEnd).project(camera);
+    off = rtV.z > 1 || Math.abs(rtV.x) > 0.92 || Math.abs(rtV.y) > 0.92;
+    if (!off) break;
+  }
+  routeTag.style.visibility = off ? "hidden" : "visible";
+  if (!off) routeTag.style.transform = `translate(${((rtV.x + 1) / 2) * innerWidth}px, ${((1 - rtV.y) / 2) * innerHeight}px) translate(-50%, -120%)`;
+}
+
 function closeCard() {
   state.selected = null;
   state.follow = null;
   card.hidden = true;
   ring.visible = drop.visible = false;
+  routeLine.visible = false; routeTag.hidden = true; routeHex = null;
   $("#btn-follow").classList.remove("on");
   renderList();
 }
@@ -886,6 +1038,12 @@ function renderCard() {
     rt.innerHTML = `<div class="unknown">${ac.flight ? "Route not published — it's keeping secrets." : "No flight number, so no route. Probably a local hop."}</div>`;
   }
   $("#c-status").textContent = statusLine(p, route);
+  showRouteLine(p, route);
+  const watchKey = watchKeyFor(p);
+  const ab = $("#btn-alert");
+  ab.hidden = !watchKey || (p.onGround && !p.mover) || classify(p) === "dep" || !!p.departing;
+  ab.classList.toggle("on", !!(watchKey && watches.has(watchKey)));
+  ab.textContent = watchKey && watches.has(watchKey) ? t("Alert on") : t("Alert");
   const kt = p.mover ? p.mover.speed / 0.514444 : ac.gs ?? 0;
   const kmh = Math.round(kt * 1.852);
   const rate = p.mover ? null : ac.baro_rate ?? ac.geom_rate;
@@ -894,13 +1052,13 @@ function renderCard() {
     ["Aircraft", typeName(ac.t)],
     ["Registration", registration || "—"],
     ["Recent flight legs", recentLegs],
-    ["Altitude", p.onGround ? "On the ground" : `${altNow.toLocaleString("en-IN")} ft${p.mover ? " (est.)" : ""}`],
+    ["Altitude", p.onGround ? t("On the ground") : `${altNow.toLocaleString("en-IN")} ft${p.mover ? " (est.)" : ""}`],
     ["Speed", `${kmh.toLocaleString("en-IN")} km/h (${Math.round(kt)} kt)${p.mover ? " est." : ""}`],
     ["Climb / descent", rate == null || p.onGround ? "—" : `${rate > 0 ? "▲" : rate < 0 ? "▼" : ""} ${Math.abs(rate).toLocaleString("en-IN")} ft/min`],
     ["Heading", ac.track != null ? `${Math.round(ac.track)}°` : "—"],
     ["From BOM", `${kmFromBom(p).toFixed(1)} km`],
     ["Squawk", ac.squawk || "—"],
-  ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  ].map(([k, v]) => `<dt>${t(k)}</dt><dd>${v}</dd>`).join("");
 }
 
 function statusLine(p, route) {
@@ -1093,18 +1251,22 @@ function renderBoard(ul) {
     return;
   }
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  setListHTML(ul, rows.map(({ f, at }, i) => {
+  const today = todaySummary(now);
+  setListHTML(ul, today + rows.map(({ f, at }, i) => {
     const plane = planeForBoard(f);
     const note = boardNote(f, now, plane);
     const moved = f.scheduledTime && Math.abs(at - f.scheduledTime) >= 10 * 60e3;
     const city = f.ap?.municipalityName || f.ap?.name || f.ap?.iata || "";
     const onMap = !!plane;
-    return `<li><button data-board="${i}" class="brow${onMap ? "" : " off"}" title="${onMap ? "Show this plane" : "Not on the map yet"}">
+    const key = f.num || f.cs || f.label;
+    const bell = f.dir === "arr" && note.text !== "Landed" && note.text !== "Cancelled"
+      ? `<button class="bell${watches.has(key) ? " on" : ""}" data-bell="${i}" aria-label="${t("Alert me when it lands")}" title="${t("Alert me when it lands")}">${watches.has(key) ? "🔔" : "🔕"}</button>` : "";
+    return `<li class="brow-li">${bell}<button data-board="${i}" class="brow${onMap ? "" : " off"}" title="${onMap ? "Show this plane" : "Not on the map yet"}">
       <span class="bt">${moved ? `<s>${hmIST(f.scheduledTime)}</s>` : ""}${hmIST(at)}</span>
       <span class="bd" aria-label="${f.dir === "arr" ? "Arriving" : "Departing"}">${f.dir === "arr" ? "↘" : "↗"}</span>
       <span class="f">${esc(f.label || f.num || f.cs)}</span>
-      <span class="w">${f.dir === "arr" ? "from" : "to"} ${esc(city)}</span>
-      <span class="bn ${note.cls}">${note.text}</span></button></li>`;
+      <span class="w">${t(f.dir === "arr" ? "from {c}" : "to {c}", { c: esc(city) })}</span>
+      <span class="bn ${note.cls}">${note.text.endsWith(" late") ? t("{d} late", { d: note.text.slice(0, -5) }) : t(note.text)}</span></button></li>`;
   }).join("") + warnLi);
   state.boardShown = rows.map((r) => r.f);
 }
@@ -1132,7 +1294,7 @@ function renderList() {
   if (!items.length) {
     if (state.search.trim()) { setListHTML(ul, `<li class="empty">No flights match “${state.search.replace(/[&<>"]/g, "")}”. Try a flight number, registration, airline or destination.</li>`); return; }
     const msg = { arr: "Nobody within 10 km of landing right now. The sky is having a quiet moment.", dep: "No departures climbing out right now. We wave them off at 5,000 ft.", ground: "Nothing on the ground is broadcasting right now.", other: "No other aircraft are passing overhead right now." }[state.tab];
-    setListHTML(ul, `<li class="empty">${state.lastOk ? msg : "Looking for planes…"}</li>`);
+    setListHTML(ul, `<li class="empty">${state.lastOk ? t(msg) : t("Looking for planes…")}</li>`);
     return;
   }
   setListHTML(ul, items.map((p) => {
@@ -1143,7 +1305,7 @@ function renderList() {
     const inbound = state.tab === "arr" || r?.destination?.icao_code === "VABB";
     const other = inbound ? place(r?.origin) : place(r?.destination);
     const al = airlineFor(ac.flight);
-    const whereBase = other ? `${inbound ? "from" : "to"} ${other.city}` : (al?.name || typeName(ac.t));
+    const whereBase = other ? t(inbound ? "from {c}" : "to {c}", { c: other.city }) : (al?.name || typeName(ac.t));
     const where = registration ? `${whereBase} · ${registration}` : whereBase;
     return `<li><button data-hex="${p.hex}" class="${p.hex === state.selected ? "sel" : ""}" style="--c:${p.color}">
       <span class="dot"></span>
@@ -1155,6 +1317,12 @@ function renderList() {
   for (const p of fleet.planes.values()) lookupRoute(p.ac?.flight);
 }
 $("#list").addEventListener("click", (e) => {
+  const bell = e.target.closest("button[data-bell]");
+  if (bell) {
+    const f = state.boardShown?.[+bell.dataset.bell];
+    if (f) toggleWatch(f.num || f.cs || f.label, f.label || f.num || f.cs);
+    return;
+  }
   const bb = e.target.closest("button[data-board]");
   if (bb) {
     const f = state.boardShown?.[+bb.dataset.board];
@@ -1368,6 +1536,20 @@ $("#btn-follow").addEventListener("click", (e) => {
 });
 // Share: a link that opens the site straight onto this plane, e.g. /?flight=EK500
 const squash = (v) => String(v || "").toUpperCase().replace(/[\s-]+/g, "");
+$("#btn-alert").addEventListener("click", () => {
+  const p = fleet.planes.get(state.selected);
+  if (p) toggleWatch(watchKeyFor(p), p.ac?.flight ? flightLabel(p) : watchKeyFor(p));
+});
+const langBtn = $("#btn-lang");
+const showLang = () => { langBtn.textContent = LANGS.find(([k]) => k === getLang())[1]; };
+langBtn.addEventListener("click", () => {
+  const i = LANGS.findIndex(([k]) => k === getLang());
+  setLang(LANGS[(i + 1) % LANGS.length][0]); showLang();
+  $("#btn-night").textContent = nightMode ? t("Day") : t("Night");
+  $("#btn-details").textContent = card.classList.contains("more") ? t("Less") : t("Details");
+  $("#list")._html = null; renderList(); renderCard(); placeTabInd();
+});
+applyStatic(); showLang();
 $("#btn-share").addEventListener("click", async () => {
   const p = fleet.planes.get(state.selected);
   if (!p) return;
@@ -1410,7 +1592,7 @@ $("#btn-share").addEventListener("click", async () => {
 })();
 $("#btn-details").addEventListener("click", (e) => {
   const on = card.classList.toggle("more");
-  e.currentTarget.textContent = on ? "Less" : "Details";
+  e.currentTarget.textContent = on ? t("Less") : t("Details");
 });
 document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => {
   state.follow = null;
@@ -1474,6 +1656,7 @@ function frame(now) {
   fleet.tick(dt, camera, state.labels);
   airportTick(now, dt, fleet.planes);
   weather.tick(dt, controls.target, camera.position.distanceTo(controls.target));
+  placeRouteTag();
 
   // follow mode: carry the camera along with the plane, but let the user orbit
   const fp = state.follow && fleet.planes.get(state.follow);

@@ -236,3 +236,18 @@ body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* ---------- alerts, today summary, route tag ---------- */
+#list li.brow-li { position: relative; }
+#list li.brow-li .bell { position: absolute; left: 2px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; padding: 0; display: grid; place-items: center; font-size: 11px; border-radius: 6px; background: transparent; box-shadow: none; z-index: 1; opacity: .45; }
+#list li.brow-li .bell.on { opacity: 1; }
+#list li.brow-li .bell:hover { opacity: 1; background: var(--hover); }
+#list li.brow-li button.brow { padding-left: 26px; }
+#list li.today { margin: 6px 6px 8px; padding: 10px 12px; border-radius: 10px; background: var(--hover); font-size: 12px; }
+#list li.today h3 { margin: 0 0 6px; font-size: 13px; }
+#list li.today h3 span { font-weight: 400; color: var(--muted); font-size: 11px; }
+#list li.today dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; }
+#list li.today dt { color: var(--muted); }
+#list li.today dd { margin: 0; font-weight: 600; }
+.route-tag { position: fixed; left: 0; top: 0; z-index: 6; pointer-events: none; padding: 4px 9px; border-radius: 8px; background: var(--paper); box-shadow: 0 1px 6px rgba(0,0,0,.15); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.route-tag[hidden] { display: none; }

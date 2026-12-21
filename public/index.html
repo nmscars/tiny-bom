@@ -36,7 +36,7 @@
   <header class="brand">
     <div>
       <h1>Tiny BOM</h1>
-      <p>A small live model of Mumbai airport. The planes are real. Tap one to see where it's off to.</p>
+      <p data-i18n>A small live model of Mumbai airport. The planes are real. Tap one to see where it's off to.</p>
     </div>
     <span id="status" class="warn" role="status" aria-live="polite"><i></i>Connecting…</span>
     <p id="wx" class="wx" hidden></p>
@@ -44,21 +44,22 @@
   </header>
 
   <div class="tools" role="toolbar" aria-label="View options">
-    <button id="btn-labels" class="on" aria-pressed="true" title="Show or hide plane labels">Labels</button>
-    <button id="btn-turn" aria-pressed="false" title="Slowly turn the model">Turn</button>
-    <button id="btn-night" aria-pressed="false" title="Day or night. It follows the real sunset in Mumbai until you press it.">Night</button>
-    <button id="btn-reset" title="Back to the full view">Reset</button>
+    <button id="btn-labels" class="on" aria-pressed="true" title="Show or hide plane labels"><span data-i18n>Labels</span></button>
+    <button id="btn-turn" aria-pressed="false" title="Slowly turn the model"><span data-i18n>Turn</span></button>
+    <button id="btn-night" aria-pressed="false" title="Day or night. It follows the real sunset in Mumbai until you press it."><span data-i18n>Night</span></button>
+    <button id="btn-reset" title="Back to the full view"><span data-i18n>Reset</span></button>
+    <button id="btn-lang" title="Language / भाषा">English</button>
   </div>
 
   <aside id="panel">
-    <button id="btn-panel" class="panel-handle">Flights</button>
+    <button id="btn-panel" class="panel-handle"><span data-i18n>Flights</span></button>
     <div class="tabs" role="tablist">
       <span class="tabs-ind" aria-hidden="true"></span>
-      <button data-tab="arr" class="on" role="tab" aria-selected="true">Arrivals <span id="count-arr">0</span></button>
-      <button data-tab="dep" role="tab" aria-selected="false">Departures <span id="count-dep">0</span></button>
-      <button data-tab="ground" role="tab" aria-selected="false">On ground <span id="count-ground">0</span></button>
-      <button data-tab="other" role="tab" aria-selected="false" title="Aircraft passing overhead">Other <span id="count-other">0</span></button>
-      <button data-tab="board" role="tab" aria-selected="false">Board</button>
+      <button data-tab="arr" class="on" role="tab" aria-selected="true"><span data-i18n>Arrivals</span> <span id="count-arr">0</span></button>
+      <button data-tab="dep" role="tab" aria-selected="false"><span data-i18n>Departures</span> <span id="count-dep">0</span></button>
+      <button data-tab="ground" role="tab" aria-selected="false"><span data-i18n>On ground</span> <span id="count-ground">0</span></button>
+      <button data-tab="other" role="tab" aria-selected="false" title="Aircraft passing overhead"><span data-i18n>Other</span> <span id="count-other">0</span></button>
+      <button data-tab="board" role="tab" aria-selected="false"><span data-i18n>Board</span></button>
     </div>
     <label class="flight-search"><span class="sr-only">Search flights, airlines, registrations or destinations</span><input id="flight-search" type="search" placeholder="Search flights, tails, airlines…" autocomplete="off" spellcheck="false" /></label>
     <ul id="list"><li class="empty">Looking for planes…</li></ul>
@@ -77,23 +78,24 @@
     <p id="c-status" class="status"></p>
     <dl id="c-grid"></dl>
     <div class="c-actions">
-      <button id="btn-follow">Follow</button>
-      <button id="btn-details">Details</button>
-      <button id="btn-share" title="Copy a link that opens Tiny BOM on this plane">Share</button>
+      <button id="btn-follow"><span data-i18n>Follow</span></button>
+      <button id="btn-details"><span data-i18n>Details</span></button>
+      <button id="btn-share" title="Copy a link that opens Tiny BOM on this plane"><span data-i18n>Share</span></button>
+      <button id="btn-alert" title="Get a chime and a message when this flight lands and reaches its gate" hidden>Alert</button>
     </div>
   </section>
 
   <nav class="views" aria-label="Camera views">
-    <button data-view="overview">Whole airport</button>
-    <button data-view="t2">Explore Terminal 2</button>
-    <button data-view="t1">Terminal 1</button>
-    <button data-view="runway">View main runway</button>
-    <button data-view="crossing">Runway crossing</button>
-    <button data-view="apron">Apron</button>
-    <button data-view="approach">Approach</button>
-    <button data-view="spotting">Spotter</button>
-    <button data-view="tower">Tower</button>
-    <button id="btn-show" class="cta">Show me a plane →</button>
+    <button data-view="overview"><span data-i18n>Whole airport</span></button>
+    <button data-view="t2"><span data-i18n>Explore Terminal 2</span></button>
+    <button data-view="t1"><span data-i18n>Terminal 1</span></button>
+    <button data-view="runway"><span data-i18n>View main runway</span></button>
+    <button data-view="crossing"><span data-i18n>Runway crossing</span></button>
+    <button data-view="apron"><span data-i18n>Apron</span></button>
+    <button data-view="approach"><span data-i18n>Approach</span></button>
+    <button data-view="spotting"><span data-i18n>Spotter</span></button>
+    <button data-view="tower"><span data-i18n>Tower</span></button>
+    <button id="btn-show" class="cta"><span data-i18n>Show me a plane →</span></button>
   </nav>
 
   <div class="camctl" role="toolbar" aria-label="Move the view">
