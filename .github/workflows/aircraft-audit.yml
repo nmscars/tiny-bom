@@ -1,22 +1,26 @@
-name: Aircraft model audit
+name: Tiny BOM validation
 
 on:
   pull_request:
     paths:
-      - "public/js/aircraft.js"
-      - "tools/aircraft-audit.js"
+      - "public/**"
+      - "api/**"
+      - "tools/**"
       - "package.json"
-      - ".github/workflows/aircraft-audit.yml"
+      - "README.md"
+      - ".github/workflows/**"
   push:
     branches: [main]
     paths:
-      - "public/js/aircraft.js"
-      - "tools/aircraft-audit.js"
+      - "public/**"
+      - "api/**"
+      - "tools/**"
       - "package.json"
-      - ".github/workflows/aircraft-audit.yml"
+      - "README.md"
+      - ".github/workflows/**"
 
 jobs:
-  audit:
+  validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
