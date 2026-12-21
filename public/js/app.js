@@ -1642,6 +1642,7 @@ window.addEventListener("resize", () => {
 
 let last = performance.now();
 let lastFollowPos = null;
+let lastFollowHex = null;
 // Phones draw at most 30 frames a second: smooth enough for taxiing planes, and it
 // roughly halves the battery the page uses.
 const MIN_FRAME_MS = isMobileDevice ? 1000 / 31 : 0;
@@ -1661,12 +1662,18 @@ function frame(now) {
 
   // follow mode: carry the camera along with the plane, but let the user orbit
   const fp = state.follow && fleet.planes.get(state.follow);
+  // a different plane (or the same flight handed to a new record): start afresh,
+  // or the distance between the two would be added to the camera as a jump
+  if (state.follow !== lastFollowHex) { lastFollowPos = null; lastFollowHex = state.follow; }
   if (fp) {
     if (lastFollowPos && !tween) {
       const delta = fp.pos.clone().sub(lastFollowPos);
       camera.position.add(delta);
       controls.target.add(delta);
     } else if (tween) {
+      // the camera's end point moves with the plane too, so a fast plane is
+      // still centred and at the right distance when the glide finishes
+      tween.toPos.add(fp.pos.clone().sub(tween.toTgt));
       tween.toTgt.copy(fp.pos);
     }
     lastFollowPos = fp.pos.clone();
