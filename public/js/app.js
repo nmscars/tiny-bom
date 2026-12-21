@@ -18,6 +18,7 @@ import { describeTrackingConfidence } from "./aircraft-tracking-confidence.js";
 import { describeRunwayHold } from "./runway-sequencing.js";
 import { describeGroundHold } from "./ground-hold.js";
 import { summarizeGroundTraffic } from "./ground-traffic-summary.js";
+import { describeGroundOperation } from "./ground-operation-status.js";
 import { loadAircraftModels, onAircraftModel, setAircraftEnvironment, setAircraftNight } from "./aircraft.js";
 
 window.__tinyBomStarted = true;
@@ -1342,10 +1343,14 @@ function renderList() {
     const al = airlineFor(ac.flight);
     const whereBase = other ? t(inbound ? "from {c}" : "to {c}", { c: other.city }) : (al?.name || typeName(ac.t));
     const where = registration ? `${whereBase} · ${registration}` : whereBase;
+    const groundStatus = state.tab === "ground" ? describeGroundOperation(p) : null;
+    const groundMeta = groundStatus
+      ? `<small class="ground-state ${groundStatus.kind}">${groundStatus.label}${groundStatus.simulated ? " · estimated" : ""}</small>`
+      : "";
     return `<li><button data-hex="${p.hex}" class="${p.hex === state.selected ? "sel" : ""}" style="--c:${p.color}">
       <span class="dot"></span>
       <span class="f">${ac.flight ? flightLabel(p) : registration || ac.hex}</span>
-      <span class="w">${where}</span>
+      <span class="w">${where}${groundMeta}</span>
       <span class="a">${p.onGround ? altText(p) : `${kmFromBom(p).toFixed(0)} km`}</span></button></li>`;
   }).join(""));
   // kick off route lookups for visible planes
