@@ -1053,11 +1053,11 @@ function renderCard() {
   const kmh = Math.round(kt * 1.852);
   const rate = p.mover ? null : ac.baro_rate ?? ac.geom_rate;
   const altNow = p.mover ? Math.max(0, Math.round((p.pos.y - 25) / 0.3048 / 50) * 50) : typeof ac.alt_baro === "number" ? ac.alt_baro : ac.alt_geom ?? 0;
-  $("#c-grid").innerHTML = [
+  const dataQuality = describeAircraftData(ac, p.fix);\n  $("#c-grid").innerHTML = [
     ["Aircraft", typeName(ac.t)],
     ["Registration", registration || "—"],
-    ["Position update", describeAircraftData(ac, p.fix).positionLabel],
-    ["Identity data", describeAircraftData(ac, p.fix).identityLabel],
+    ["Position update", dataQuality.positionLabel],
+    ["Identity data", dataQuality.identityLabel],
     ["Recent flight legs", recentLegs],
     ["Altitude", p.onGround ? t("On the ground") : `${altNow.toLocaleString("en-IN")} ft${p.mover ? " (est.)" : ""}`],
     ["Speed", `${kmh.toLocaleString("en-IN")} km/h (${Math.round(kt)} kt)${p.mover ? " est." : ""}`],
