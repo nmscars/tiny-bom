@@ -9,12 +9,31 @@ export function sameAircraftIdentity(a, b) {
   return !!((aHex && bHex && aHex === bHex) || (aReg && bReg && aReg === bReg));
 }
 
+const normalizeFlightCallsign = (value) => normalizeAircraftIdentifier(value)
+  .replace(/^([A-Z]{3})0+(\\d+[A-Z]?)$/, "$1$2");
+
 export function flightRecordMatchesAircraft(record, aircraft, hex) {
   if (!record || !aircraft) return false;
   if (sameAircraftIdentity(record, { ...aircraft, hex: aircraft.hex || hex })) return true;
-  const callsigns = [record.cs, record.num].map(normalizeAircraftIdentifier).filter(Boolean);
-  const liveCallsign = normalizeAircraftIdentifier(aircraft.flight);
-  return !!(liveCallsign && callsigns.includes(liveCallsign));
+  const callsigns = [record.cs, record.num, record.label].map(normalizeFlightCallsign).filter(Boolean);
+  const liveCallsigns = [aircraft.flight, aircraft.flightNumber, aircraft.flightLabel]
+    .map(normalizeFlightCallsign).filter(Boolean);
+  return liveCallsigns.some((callsign) => callsigns.includes(callsign));
+}
+
+// A tracked aircraft can have a verified registration in the browser registry
+// or a commercial flight number from FR24 even when its ADS-B record is sparse.
+// Use those aliases when deciding whether a board-only stand-in is redundant.
+export function flightRecordMatchesLiveAircraft(record, plane, rememberedRegistration = null) {
+  if (!record || !plane) return false;
+  const aircraft = plane.ac && typeof plane.ac === "object" ? plane.ac : plane;
+  const hex = plane.hex || aircraft.hex;
+  const fr24 = plane.fr24 || {};
+  return flightRecordMatchesAircraft(record, {
+    ...aircraft,
+    r: aircraft.r || aircraft.reg || rememberedRegistration || fr24.reg || null,
+    flightNumber: fr24.flight || aircraft.flightNumber || null,
+  }, hex);
 }
 
 
