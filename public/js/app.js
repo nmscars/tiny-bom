@@ -15,6 +15,7 @@ import { createWeather, describeWeather, isDarkInMumbai } from "./weather.js";
 import { describeWeatherFreshness } from "./weather-freshness.js";
 import { describeAircraftData } from "./aircraft-data.js";
 import { describeTrackingConfidence } from "./aircraft-tracking-confidence.js";
+import { describeRunwayHold } from "./runway-sequencing.js";
 import { loadAircraftModels, onAircraftModel, setAircraftEnvironment, setAircraftNight } from "./aircraft.js";
 
 window.__tinyBomStarted = true;
@@ -1073,6 +1074,10 @@ function renderCard() {
 }
 
 function statusLine(p, route) {
+  if (p.runwayHoldReason) {
+    const direction = p.departing ? "departure" : "arrival";
+    return describeRunwayHold(p.runwayHoldReason, direction);
+  }
   if (!p.mover && !p.scheduled && p.onGround && p.fix && Date.now() - p.fix.t > GROUND_POSITION_STALE_MS) {
     const seconds = Math.round((Date.now() - p.fix.t) / 1000);
     return `No fresh ground position for ${seconds} seconds. The aircraft is held at its last confirmed location rather than being moved on an invented taxi route. It will update when a new position report arrives.`;
