@@ -7,6 +7,7 @@ import { evaluatePushbackClearance, sortPushbackQueue } from "./departure-contro
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
 import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, normalizeAircraftIdentifier, pairedReturnLeg, sameAircraftIdentity } from "./flight-identity.js";
 import { matchesFlightSearch } from "./flight-search.js";
+import { summarizeTraffic } from "./traffic-summary.js";
 import { createWeather, describeWeather, isDarkInMumbai } from "./weather.js";
 import { loadAircraftModels, onAircraftModel, setAircraftEnvironment, setAircraftNight } from "./aircraft.js";
 
@@ -1114,10 +1115,11 @@ function renderList() {
     items.push(p);
   }
   items.sort((a, b) => (state.tab === "dep" ? kmFromBom(a) - kmFromBom(b) : kmFromBom(a) - kmFromBom(b)));
-  $("#count-arr").textContent = visiblePlanes().filter((p) => classify(p) === "arr").length;
-  $("#count-dep").textContent = visiblePlanes().filter((p) => classify(p) === "dep").length;
-  $("#count-ground").textContent = visiblePlanes().filter((p) => classify(p) === "ground").length;
-  $("#count-other").textContent = visiblePlanes().filter((p) => classify(p) === "other").length;
+  const traffic = summarizeTraffic(visiblePlanes(), classify);
+  $("#count-arr").textContent = traffic.arr;
+  $("#count-dep").textContent = traffic.dep;
+  $("#count-ground").textContent = traffic.ground;
+  $("#count-other").textContent = traffic.other;
   placeTabInd();
   if (!items.length) {
     if (state.search.trim()) { setListHTML(ul, `<li class="empty">No flights match “${state.search.replace(/[&<>"]/g, "")}”. Try a flight number, registration, airline or destination.</li>`); return; }
