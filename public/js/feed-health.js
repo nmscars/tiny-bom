@@ -17,3 +17,12 @@ export function describeFeedHealth(payload, receivedAt = Date.now()) {
   const statusLabel = level === "fresh" ? "Live" : level === "delayed" ? "Delayed" : level === "stale" ? "Stale data" : "Feed time unknown";
   return { level, ageMs, ageLabel, statusLabel, sourceNames, sourceDetails };
 }
+
+// Describe a failed poll using the age of the last successful snapshot.
+export function describeFeedFailure(lastOk = 0, now = Date.now()) {
+  if (!Number.isFinite(lastOk) || lastOk <= 0) return { level: "connecting", ageSeconds: null, statusLabel: "Connecting…" };
+  const ageSeconds = Math.max(0, Math.floor((now - lastOk) / 1000));
+  const level = ageSeconds <= 15 ? "retrying" : ageSeconds <= 60 ? "delayed" : "stale";
+  const statusLabel = level === "retrying" ? "Feed hiccup · retrying" : level === "delayed" ? "Feed delayed" : "Feed stale";
+  return { level, ageSeconds, statusLabel };
+}
