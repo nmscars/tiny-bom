@@ -129,6 +129,22 @@ body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
 #list .bn.bad { color: #b4532a; }
 #list .bn.ok { color: var(--ok); }
 #list li.note { margin: 8px 6px 4px; padding: 9px 11px; border-radius: 9px; background: #fbf3e2; color: #7a5412; font-size: 12px; line-height: 1.45; }
+
+#list li.ground-pulse {
+  margin: 7px 6px 8px;
+  padding: 10px 11px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255,255,255,.68);
+}
+.ground-pulse-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ground-pulse-heading strong { font-size: 12px; font-weight: 650; }
+.ground-pulse-heading span { color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .08em; }
+.ground-pulse-counts { display: flex; gap: 7px; margin-top: 8px; }
+.ground-pulse-counts span { flex: 1; padding: 7px 9px; border-radius: 8px; background: var(--tray); color: var(--muted); font-size: 11px; }
+.ground-pulse-counts b { margin-right: 4px; color: var(--ink); font-size: 17px; font-variant-numeric: tabular-nums; }
+.ground-pulse-breakdown { margin: 7px 0 0; color: var(--muted); font-size: 11px; }
+.ground-pulse-note { margin: 5px 0 0; color: var(--faint); font-size: 10px; line-height: 1.35; }
 .tabs button.warn::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 50%; background: var(--warn); vertical-align: middle; }
 
 /* ---------- plane card ---------- */
