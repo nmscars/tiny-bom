@@ -86,8 +86,9 @@ export function createWeather(scene, { mobile = false } = {}) {
     state.kind = kind;
     const vis = w?.visKm ?? 10;
     // haze: pull the fog in as visibility drops, but never so far that the airport is lost
-    state.fogFar = vis >= 8 ? 60000 : Math.max(16000, vis * 8000);
-    state.fogNear = Math.max(2500, state.fogFar * 0.2);
+    // (monsoon rain and winter smog often bring it down to 2-4 km in Mumbai)
+    state.fogFar = vis >= 8 ? 60000 : Math.max(9000, 6000 + vis * 4000);
+    state.fogNear = vis >= 8 ? 12000 : Math.max(1200, state.fogFar * 0.12);
     const dayTint = { smoke: 0xd9d1c1, haze: 0xdcd6c8, mist: 0xd5d9dc, fog: 0xd0d4d7, rain: 0xbcc3c8, storm: 0xa9b0b6 }[kind] ?? 0xe7e3da;
     const nightTint = { rain: 0x0e1622, storm: 0x0b111b, smoke: 0x161c28, haze: 0x161c28 }[kind] ?? 0x111b2b;
     const tint = night ? nightTint : dayTint;
@@ -97,7 +98,8 @@ export function createWeather(scene, { mobile = false } = {}) {
     const cover = w?.cover || 0;
     state.sunScale = (1 - 0.13 * cover) * (kind === "rain" ? 0.6 : kind === "storm" ? 0.45 : 1);
     const count = [0, 6, 14, 26, 40][cover] + (kind === "rain" || kind === "storm" ? 10 : 0);
-    const height = Math.min(2600, Math.max(900, (w?.base || 3000) * 0.3048));
+    // a low monsoon cloud base really is low: approaching planes slip out of it
+    const height = Math.min(2600, Math.max(cover >= 3 ? 300 : 900, (w?.base || 3000) * 0.3048));
     clouds.forEach((c, i) => { c.visible = i < Math.min(40, count); c.position.y = height + (i % 5) * 120; });
     cloudMat.color.setHex(night ? 0x2a3344 : kind === "rain" || kind === "storm" ? 0xaab2ba : 0xffffff);
     cloudMat.opacity = cover >= 3 ? 0.7 : 0.55;
