@@ -41,12 +41,19 @@ export function arrivalHoldAlong(distanceAlongRunwayAxis) {
 }
 
 // Plain-language explanation for the simulation's runway queue state.
-export function describeRunwayHold(reason, direction = "arrival") {
+export function describeRunwayHold(reason, direction = "arrival", previousMovement = null, followerCategory = "medium", now = Date.now()) {
   if (reason === "occupied") return direction === "departure"
-    ? "Waiting short of the runway because another aircraft is using it (simulated)." 
+    ? "Waiting short of the runway because another aircraft is using it (simulated)."
     : "Arrival is being held because the runway is occupied (simulated).";
-  if (reason === "wake-separation") return direction === "departure"
-    ? "Waiting for the simulated wake-separation interval after the previous runway movement."
-    : "Arrival is being held for the simulated wake-separation interval.";
+  if (reason === "wake-separation") {
+    const required = requiredWakeIntervalSeconds(previousMovement?.wakeCategory || "medium", followerCategory);
+    const elapsed = Math.max(0, now - Number(previousMovement?.clearedAt || now)) / 1000;
+    const remaining = Math.max(0, Math.ceil(required - elapsed));
+    const leader = previousMovement?.wakeCategory || "unknown";
+    const detail = `${remaining}s remaining in the illustrative ${required}s interval after a ${leader}-category aircraft.`;
+    return direction === "departure"
+      ? `Waiting for simulated wake separation. ${detail}`
+      : `Arrival is being held for simulated wake separation. ${detail}`;
+  }
   return null;
 }
