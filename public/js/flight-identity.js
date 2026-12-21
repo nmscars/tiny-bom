@@ -10,7 +10,7 @@ export function sameAircraftIdentity(a, b) {
 }
 
 const normalizeFlightCallsign = (value) => normalizeAircraftIdentifier(value)
-  .replace(/^([A-Z]{3})0+(\\d+[A-Z]?)$/, "$1$2");
+  .replace(/^([A-Z]{3})0+(\d+[A-Z]?)$/, "$1$2");
 
 export function flightRecordMatchesAircraft(record, aircraft, hex) {
   if (!record || !aircraft) return false;
