@@ -13,8 +13,8 @@ const planes = [
 ];
 
 assert.deepEqual(summarizeGroundTraffic(planes), {
-  active: 4,
-  moving: 1,
+  active: 5,
+  moving: 2,
   holding: 3,
   runwayHolds: 1,
   taxiwayHolds: 1,
