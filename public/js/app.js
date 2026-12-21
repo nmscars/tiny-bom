@@ -25,6 +25,7 @@ let firstFlights = fetch("/api/flights", { cache: "no-store" }).then((r) => (r.o
 const canvasWrap = $("#stage");
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, logarithmicDepthBuffer: true });
 const isMobileDevice = matchMedia('(max-width: 760px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.35 : 1.75));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
@@ -78,7 +79,7 @@ function setNightMode(enabled) {
 }
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
+controls.enableDamping = !reduceMotion;
 controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI * 0.47;
 controls.minDistance = 60;
@@ -142,6 +143,13 @@ function flyTo(target, offset, ms = 1700) {
   const fromTgt = controls.target.clone();
   const toTgt = target.clone();
   const toPos = target.clone().add(offset);
+  if (reduceMotion) {
+    camera.position.copy(toPos);
+    controls.target.copy(toTgt);
+    controls.update();
+    tween = null;
+    return;
+  }
   tween = { t0: performance.now(), ms, fromPos, fromTgt, toPos, toTgt };
 }
 function stepTween(now) {
@@ -1169,6 +1177,17 @@ function placeTabInd() {
 }
 const searchInput = $("#flight-search");
 searchInput?.addEventListener("input", () => { state.search = searchInput.value.trim(); renderList(); });
+searchInput?.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") { searchInput.value = ""; state.search = ""; renderList(); searchInput.blur(); }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "/" || event.altKey || event.ctrlKey || event.metaKey) return;
+  const target = event.target;
+  if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+  if (card && !card.hidden) return;
+  event.preventDefault();
+  searchInput?.focus();
+});
 document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
   state.tab = b.dataset.tab;
   state.tabChosen = true;
