@@ -11,6 +11,7 @@ import { matchesFlightSearch } from "./flight-search.js";
 import { summarizeTraffic } from "./traffic-summary.js";
 import { describeFeedHealth } from "./feed-health.js";
 import { createWeather, describeWeather, isDarkInMumbai } from "./weather.js";
+import { describeWeatherFreshness } from "./weather-freshness.js";
 import { loadAircraftModels, onAircraftModel, setAircraftEnvironment, setAircraftNight } from "./aircraft.js";
 
 window.__tinyBomStarted = true;
@@ -1735,9 +1736,11 @@ function renderWeather() {
   const rw = fleet.airport?.defaultEnd()?.name;
   airportInfo?.setActiveRunway?.(rw);
   const text = describeWeather(wx);
+  const freshness = describeWeatherFreshness(wx);
+  const reportLabel = freshness.stale ? `weather report stale · ${freshness.label}` : `weather report ${freshness.label}`;
   el.hidden = false;
-  el.textContent = rw ? `${text} · runway ${rw} in use` : text;
-  el.title = wx.raw ? `Airport weather report: ${wx.raw}` : "";
+  el.textContent = [text, reportLabel, rw ? `runway ${rw} in use` : ""].filter(Boolean).join(" · ");
+  el.title = wx.raw ? `Airport weather report: ${wx.raw}` : reportLabel;
 }
 setInterval(renderWeather, 60 * 1000);
 
