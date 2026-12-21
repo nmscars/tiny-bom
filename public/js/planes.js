@@ -584,6 +584,7 @@ export class Fleet {
       const separated = hasWakeSeparation(this.lastRunwayMovement, classifyWakeCategory(p.ac || {}), now);
       m.arrivalHold = nearHoldPoint && (occupied || !separated);
       p.runwayHoldReason = m.arrivalHold ? (occupied ? "occupied" : "wake-separation") : null;
+      p.runwayHoldInfo = m.arrivalHold ? { previousMovement: this.lastRunwayMovement, followerCategory: classifyWakeCategory(p.ac || {}) } : null;
     }
     for (const p of ground) {
       const m = p.mover;
@@ -592,6 +593,7 @@ export class Fleet {
       if (p.departing && m.s > 150 && this.airport) this.airport.release(p.hex);
       let hold = reservationBlocked.has(p.hex), stuck = false, rwyHold = false;
       p.runwayHoldReason = null;
+      p.runwayHoldInfo = null;
       if (m.depart && m.phase === "lineup" && runwayBusy(p)) {
         hold = rwyHold = true;
         p.runwayHoldReason = "occupied";
@@ -600,6 +602,7 @@ export class Fleet {
         !hasWakeSeparation(this.lastRunwayMovement, classifyWakeCategory(p.ac || {}), Date.now())) {
         hold = rwyHold = true;
         p.runwayHoldReason = "wake-separation";
+        p.runwayHoldInfo = { previousMovement: this.lastRunwayMovement, followerCategory: classifyWakeCategory(p.ac || {}) };
       }
       if (m.depart && m.phase === "taxi") {
         // Stop short of the runway entry while another aircraft occupies it.
@@ -610,6 +613,7 @@ export class Fleet {
           (runwayBusy(p) || !hasWakeSeparation(this.lastRunwayMovement, classifyWakeCategory(p.ac || {}), Date.now()))) {
           hold = rwyHold = true;
           p.runwayHoldReason = runwayBusy(p) ? "occupied" : "wake-separation";
+          if (p.runwayHoldReason === "wake-separation") p.runwayHoldInfo = { previousMovement: this.lastRunwayMovement, followerCategory: classifyWakeCategory(p.ac || {}) };
         }
       }
       // Head-on: two planes about to use the same stretch of taxiway in opposite
