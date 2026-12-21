@@ -13,6 +13,7 @@ import { describeFeedHealth } from "./feed-health.js";
 import { nextTabIndex } from "./tab-navigation.js";
 import { createWeather, describeWeather, isDarkInMumbai } from "./weather.js";
 import { describeWeatherFreshness } from "./weather-freshness.js";
+import { describeAircraftData } from "./aircraft-data.js";
 import { loadAircraftModels, onAircraftModel, setAircraftEnvironment, setAircraftNight } from "./aircraft.js";
 
 window.__tinyBomStarted = true;
@@ -1055,6 +1056,8 @@ function renderCard() {
   $("#c-grid").innerHTML = [
     ["Aircraft", typeName(ac.t)],
     ["Registration", registration || "—"],
+    ["Position update", describeAircraftData(ac, p.fix).positionLabel],
+    ["Identity data", describeAircraftData(ac, p.fix).identityLabel],
     ["Recent flight legs", recentLegs],
     ["Altitude", p.onGround ? t("On the ground") : `${altNow.toLocaleString("en-IN")} ft${p.mover ? " (est.)" : ""}`],
     ["Speed", `${kmh.toLocaleString("en-IN")} km/h (${Math.round(kt)} kt)${p.mover ? " est." : ""}`],
