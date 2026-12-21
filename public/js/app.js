@@ -9,7 +9,7 @@ import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
 import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, normalizeAircraftIdentifier, pairedReturnLeg, sameAircraftIdentity } from "./flight-identity.js";
 import { matchesFlightSearch } from "./flight-search.js";
 import { summarizeTraffic } from "./traffic-summary.js";
-import { describeFeedHealth } from "./feed-health.js";
+import { describeFeedHealth, describeFeedFailure } from "./feed-health.js";
 import { nextTabIndex } from "./tab-navigation.js";
 import { createWeather, describeWeather, isDarkInMumbai } from "./weather.js";
 import { describeWeatherFreshness } from "./weather-freshness.js";
@@ -1501,8 +1501,12 @@ async function poll() {
     renderCard();
     if (state.selected && !fleet.planes.has(state.selected)) closeCard();
   } catch (e) {
+    const failure = describeFeedFailure(state.lastOk);
     pill.className = "warn";
-    pill.innerHTML = `<i></i>${state.lastOk ? "Feed hiccup — retrying" : "Connecting…"}`;
+    const lastCount = state.lastData?.ac?.length;
+    const suffix = Number.isFinite(lastCount) ? ` · ${lastCount} aircraft in last snapshot` : "";
+    pill.title = state.lastOk ? `Last successful position snapshot ${failure.ageSeconds}s ago. Live positions may be outdated.` : "Waiting for the first successful aircraft position snapshot.";
+    pill.innerHTML = `<i></i>${failure.statusLabel}${failure.ageSeconds == null ? "" : ` · ${failure.ageSeconds}s since update`}${suffix}`;
   }
 }
 setInterval(poll, POLL_MS);
