@@ -44,7 +44,7 @@ console.log("Turnaround audit passed: staged progression, pause, ready state and
 
   const boarding = scheduledTurnaround({ arrivedAt: now - 76 * M, departsAt: now + 12 * M, now, span: 60 });
   assert.equal(boarding.id, "boarding");
-  assert.equal(boarding.nextEventSeconds, 17 * 60, "Boarding should count down to the ready-for-departure milestone");
+  assert.equal(boarding.nextEventSeconds, 7 * 60, "Boarding should count down to the ready-for-departure milestone");
 
   const ready = scheduledTurnaround({ arrivedAt: now - 76 * M, departsAt: now + 3 * M, now });
   assert.equal(ready.id, "ready");
