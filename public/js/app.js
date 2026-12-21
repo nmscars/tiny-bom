@@ -1123,6 +1123,8 @@ function statusLine(p, route) {
   }
   if (p.departing && p.mover) {
     const rw = p.plan?.runway ? `runway ${p.plan.runway}` : "the runway";
+    const stand = describeStandAssignment(p.plan?.gate);
+    const departureStand = stand?.label || "the gate";
     const t = p.board?.time && !p.nextUnknown ? new Date(p.board.time).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : null;
     const source = p.plan?.runwaySource === "departure board" ? "The departure board specifies this runway." :
       p.plan?.runwaySource === "recent departure board traffic" ? "The runway is inferred from recent departures on the airport board." :
@@ -1131,7 +1133,7 @@ function statusLine(p, route) {
     const why = !p.scheduled ? `Its transponder went quiet while it was taxiing out, so we're finishing the trip for it. ${source}` :
       `The airport's departure board lists ${p.board?.label || "this flight"}${t ? ` at ${t}` : ""}. ${source}`;
     return {
-      pushback: `Pushing back from the gate (estimated). ${why}`,
+      pushback: `Pushing back from ${departureStand} (estimated). ${why}`,
       taxi: `Taxiing to ${rw} (estimated). ${why}`,
       lineup: `Lined up on ${rw}, holding briefly before departure (estimated). ${why}`,
       takeoff: `Take-off roll on ${rw} (estimated).`,
