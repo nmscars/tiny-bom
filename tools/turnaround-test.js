@@ -36,5 +36,27 @@ console.log("Turnaround audit passed: staged progression, pause, ready state and
   assert.equal(wide(now - 90 * M, now + 600 * M), "idle", "Long wait: parked, no service");
   assert.equal(wide(now - 10 * M, null), "baggage");
   assert.equal(wide(now - 120 * M, null), "idle");
-  console.log("Turnaround audit passed: stages follow the real arrival and departure times.");
+
+  const baggage = scheduledTurnaround({ arrivedAt: now - 10 * M, departsAt: now + 4 * 60 * M, now, span: 36 });
+  assert.equal(baggage.id, "baggage");
+  assert.equal(baggage.nextEventSeconds, 20 * 60, "Baggage stage should count down to its scheduled end");
+  assert.equal(baggage.nextEventAt, now + 20 * M);
+
+  const boarding = scheduledTurnaround({ arrivedAt: now - 76 * M, departsAt: now + 12 * M, now, span: 60 });
+  assert.equal(boarding.id, "boarding");
+  assert.equal(boarding.nextEventSeconds, 17 * 60, "Boarding should count down to the ready-for-departure milestone");
+
+  const ready = scheduledTurnaround({ arrivedAt: now - 76 * M, departsAt: now + 3 * M, now });
+  assert.equal(ready.id, "ready");
+  assert.equal(ready.nextEventSeconds, 3 * 60, "Ready stage should count down to scheduled pushback");
+
+  const due = scheduledTurnaround({ arrivedAt: now - 76 * M, departsAt: now - 1 * M, now });
+  assert.equal(due.id, "ready");
+  assert.equal(due.nextEventSeconds, 0, "Past scheduled pushback must not produce a negative countdown");
+
+  const idle = scheduledTurnaround({ arrivedAt: now - 120 * M, departsAt: now + 600 * M, now });
+  assert.equal(idle.id, "idle");
+  assert.equal(idle.nextEventSeconds, undefined, "Idle parking has no invented countdown");
+
+  console.log("Turnaround audit passed: stages follow the real arrival and departure times, with next-event countdowns.");
 }
