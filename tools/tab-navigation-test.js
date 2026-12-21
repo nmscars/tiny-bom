@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import { nextTabIndex } from "../public/js/tab-navigation.js";
+assert.equal(nextTabIndex(0, "ArrowRight", 5), 1);
+assert.equal(nextTabIndex(4, "ArrowRight", 5), 0);
+assert.equal(nextTabIndex(0, "ArrowLeft", 5), 4);
+assert.equal(nextTabIndex(3, "ArrowLeft", 5), 2);
+assert.equal(nextTabIndex(3, "Home", 5), 0);
+assert.equal(nextTabIndex(1, "End", 5), 4);
+assert.equal(nextTabIndex(2, "Enter", 5), 2);
+assert.equal(nextTabIndex(0, "ArrowRight", 0), -1);
+console.log("Tab navigation tests passed");
