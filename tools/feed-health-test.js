@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describeFeedHealth } from "../public/js/feed-health.js";
+import { describeFeedHealth, describeFeedFailure } from "../public/js/feed-health.js";
 
 const now = 1_800_000_000_000;
 let health = describeFeedHealth({ now, source: "adsb.lol+adsb.fi", sources: { "adsb.lol": 24, "adsb.fi": 18, OpenSky: "off" } }, now + 5_000);
@@ -23,7 +23,6 @@ assert.equal(health.ageMs, null);
 assert.equal(health.ageLabel, "timestamp unavailable");
 console.log("Feed health tests passed");
 
-const { describeFeedFailure } = await import("../public/js/feed-health.js");
 assert.deepEqual(describeFeedFailure(0, now), { level: "connecting", ageSeconds: null, statusLabel: "Connecting…" });
 assert.deepEqual(describeFeedFailure(now - 8_000, now), { level: "retrying", ageSeconds: 8, statusLabel: "Feed hiccup · retrying" });
 assert.deepEqual(describeFeedFailure(now - 30_000, now), { level: "delayed", ageSeconds: 30, statusLabel: "Feed delayed" });
