@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, sameAircraftIdentity } from "../public/js/flight-identity.js";
+import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, flightRecordMatchesLiveAircraft, sameAircraftIdentity } from "../public/js/flight-identity.js";
 
 assert.equal(sameAircraftIdentity({ hex: "4ca87c", r: "9V-SKT" }, { hex: "4CA87C", r: "9V-SKT" }), true);
 assert.equal(sameAircraftIdentity({ r: "9V-SKT" }, { r: "9v skt" }), true);
@@ -12,7 +12,28 @@ assert.equal(flightRecordMatchesAircraft(inbound, outboundLive, "abc123"), true,
   "same tail must link an inbound flight to its next outbound callsign");
 assert.equal(flightRecordMatchesAircraft({ cs: "SIA423" }, { flight: "SIA423" }, "abc123"), true);
 assert.equal(flightRecordMatchesAircraft({ cs: "SIA424" }, { flight: "SIA423" }, "abc123"), false);
-console.log("Flight identity audit passed: callsigns identify legs; registration and ICAO hex link airframes.");
+assert.equal(flightRecordMatchesAircraft({ cs: "AHY59" }, { flight: "AHY059" }, "abc123"), true,
+  "callsign matching should tolerate carrier-added leading zeroes");
+assert.equal(flightRecordMatchesAircraft({ label: "J2 59" }, { flightNumber: "J259" }, "abc123"), true,
+  "the published flight label should match an FR24 marketed flight number");
+const sparseLivePlane = {
+  hex: "abc123",
+  ac: { hex: "abc123", flight: "OTHER59" },
+  fr24: { flight: "J259" },
+};
+const boardArrival = { dir: "arr", reg: "4K-AZ84", label: "J2 59", cs: null, num: null };
+assert.equal(flightRecordMatchesLiveAircraft(boardArrival, sparseLivePlane, "4K-AZ84"), true,
+  "a remembered registration must link a live plane to a board record when ADS-B omits its tail");
+assert.equal(flightRecordMatchesLiveAircraft(
+  { dir: "arr", label: "J2 59", cs: null, num: null },
+  sparseLivePlane,
+), true, "an FR24 flight-number alias should suppress a duplicate board stand-in");
+assert.equal(flightRecordMatchesLiveAircraft(
+  { dir: "arr", label: "J2 60", cs: null, num: null },
+  sparseLivePlane,
+), false, "different marketed flight numbers must remain distinct");
+
+console.log("Flight identity audit passed: callsigns, FR24 flight aliases, remembered registrations and ICAO hex link live aircraft to board legs.");
 
 const inboundRecord = { dir: "arr", hex: "abc123", reg: "9V-SKT", cs: "SIA424", num: "SIA424", label: "SQ 424", time: 100 };
 const outboundRecord = { dir: "dep", hex: "abc123", reg: "9V-SKT", cs: "SIA423", num: "SIA423", label: "SQ 423", time: 200 };
