@@ -22,3 +22,10 @@ assert.equal(health.level, "unknown");
 assert.equal(health.ageMs, null);
 assert.equal(health.ageLabel, "timestamp unavailable");
 console.log("Feed health tests passed");
+
+const { describeFeedFailure } = await import("../public/js/feed-health.js");
+assert.deepEqual(describeFeedFailure(0, now), { level: "connecting", ageSeconds: null, statusLabel: "Connecting…" });
+assert.deepEqual(describeFeedFailure(now - 8_000, now), { level: "retrying", ageSeconds: 8, statusLabel: "Feed hiccup · retrying" });
+assert.deepEqual(describeFeedFailure(now - 30_000, now), { level: "delayed", ageSeconds: 30, statusLabel: "Feed delayed" });
+assert.deepEqual(describeFeedFailure(now - 61_000, now), { level: "stale", ageSeconds: 61, statusLabel: "Feed stale" });
+console.log("Feed outage transparency tests passed");
