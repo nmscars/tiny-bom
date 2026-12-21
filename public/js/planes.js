@@ -2,6 +2,7 @@ import { createTurnaround, scheduledTurnaround } from "./turnaround.js";
 import { buildServiceVehicles, updateServiceVehicles } from "./service-vehicles.js";
 import { resolveTaxiwayReservations, taxiwayEdgeKey, taxiwayNodeKey } from "./taxiway-control.js";
 import { aircraftConflict, aircraftFootprintsOverlap } from "./ground-conflict.js";
+import { isImplausibleFixJump } from "./motion-sanity.js";
 import { classifyWakeCategory, hasWakeSeparation, shouldHoldArrival } from "./runway-sequencing.js";
 import { rankGateCandidates } from "./gate-allocation.js";
 // Little aircraft models and the bookkeeping that moves them smoothly
@@ -164,12 +165,17 @@ class Plane {
     this.trackDeg = ac.track ?? this.trackDeg ?? 0;
     const vs = onGround ? 0 : ((ac.baro_rate ?? ac.geom_rate ?? 0) * FT) / 60;
     const fixTime = receivedAt - (ac.seen_pos ?? 0) * 1000;
-    const before = this.first ? null : this.pos.clone();
-    this.fix = { x: w.x, y, z: w.z, vx: Math.sin(tr) * gs, vz: -Math.cos(tr) * gs, vy: vs, t: fixTime };
+    const nextFix = { x: w.x, y, z: w.z, vx: Math.sin(tr) * gs, vz: -Math.cos(tr) * gs, vy: vs, t: fixTime };
+    const impossibleJump = isImplausibleFixJump(this.fix, nextFix, { ground: onGround });
+    const before = this.first || impossibleJump ? null : this.pos.clone();
+    this.fix = nextFix;
     this.targetPitch = onGround || gs < 20 ? 0 : attitude(vs, gs);
     const now = Date.now();
     const p = this.extrapolate(now);
-    if (before && !(this.fleet.snapUntil > Date.now())) this.offset.copy(before).sub(p);
+    if (impossibleJump) {
+      this.offset.set(0, 0, 0);
+      this.pos.copy(p);
+    } else if (before && !(this.fleet.snapUntil > Date.now())) this.offset.copy(before).sub(p);
     else if (before) { this.offset.set(0, 0, 0); this.pos.copy(p); }
     else { this.pos.copy(p); this.heading = this.targetHeading(); this.first = false; }
     this.applyLivery(ac);

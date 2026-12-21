@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import { isImplausibleFixJump } from "../public/js/motion-sanity.js";
+const a = { x: 0, y: 1000, z: 0, t: 100_000 };
+assert.equal(isImplausibleFixJump(a, { x: 500, y: 1050, z: 0, t: 105_000 }), false);
+assert.equal(isImplausibleFixJump(a, { x: 10_000, y: 1050, z: 0, t: 105_000 }), true);
+assert.equal(isImplausibleFixJump(a, { x: 100, y: 2000, z: 0, t: 105_000 }), true);
+assert.equal(isImplausibleFixJump(a, { x: 100, y: 1000, z: 0, t: 99_000 }), false);
+assert.equal(isImplausibleFixJump(a, { x: 500, y: 0, z: 0, t: 105_000 }, { ground: true }), true);
+assert.equal(isImplausibleFixJump(null, { x: 0, y: 0, z: 0, t: 1 }), false);
+console.log("Aircraft motion sanity tests passed");
