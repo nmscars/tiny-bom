@@ -669,6 +669,9 @@ export class Fleet {
         }
       }
       m.hold = hold;
+      // Track total simulated time held, including runway waits that the
+      // deadlock/give-up timer below intentionally excludes.
+      p.holdElapsed = hold ? Math.max(0, Number.isFinite(p.holdElapsed) ? p.holdElapsed : 0) + Math.max(0, dt) : 0;
       if (!hold || rwyHold) {
         p.groundHoldReason = null;
         p.groundHoldWith = null;
