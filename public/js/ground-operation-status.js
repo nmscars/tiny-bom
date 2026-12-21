@@ -55,3 +55,20 @@ export function describeGroundOperation(plane, now = Date.now()) {
 
   return { label: "Ground position", kind: "unknown", simulated: false };
 }
+
+export const GROUND_OPERATION_FILTERS = Object.freeze([
+  { id: "all", label: "All" },
+  { id: "moving", label: "Moving" },
+  { id: "holding", label: "Holding" },
+  { id: "parked", label: "Parked" },
+  { id: "reported", label: "Reported" },
+]);
+
+export function matchesGroundOperationFilter(plane, filter = "all", now = Date.now()) {
+  if (!plane?.onGround) return false;
+  if (filter === "all") return true;
+  const status = describeGroundOperation(plane, now);
+  if (!status) return false;
+  if (filter === "reported") return status.kind === "live" || status.kind === "stale";
+  return status.kind === filter || (filter === "holding" && status.kind === "held");
+}
