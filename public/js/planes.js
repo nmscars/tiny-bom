@@ -594,6 +594,16 @@ export class Fleet {
       let hold = reservationBlocked.has(p.hex), stuck = false, rwyHold = false;
       p.runwayHoldReason = null;
       p.runwayHoldInfo = null;
+      p.groundHoldReason = null;
+      p.groundHoldWith = null;
+      const holdPriority = { "taxiway-reservation": 1, "aircraft-conflict": 2, "opposing-traffic": 3, "aircraft-overlap": 4 };
+      const noteGroundHold = (reason, other = null) => {
+        if (!p.groundHoldReason || holdPriority[reason] > holdPriority[p.groundHoldReason]) {
+          p.groundHoldReason = reason;
+          p.groundHoldWith = other?.ac?.flight || other?.ac?.r || other?.hex || null;
+        }
+      };
+      if (reservationBlocked.has(p.hex)) noteGroundHold("taxiway-reservation");
       if (m.depart && m.phase === "lineup" && runwayBusy(p)) {
         hold = rwyHold = true;
         p.runwayHoldReason = "occupied";
@@ -621,7 +631,10 @@ export class Fleet {
       for (const q of ground) {
         if (q === p) continue;
         const yieldTo = headOnYield(p, q);
-        if (yieldTo === p) hold = true;
+        if (yieldTo === p) {
+          hold = true;
+          noteGroundHold("opposing-traffic", q);
+        }
       }
       for (const q of ground) {
         if (q === p) continue;
@@ -632,15 +645,27 @@ export class Fleet {
           hold = true;
           stuck = true;
           m.speed = 0;
+          noteGroundHold("aircraft-overlap", q);
           continue;
         }
         if (!blocks(p, q)) continue;
         if (blocks(q, p)) {
           // blocking each other: the one that started later waits, the other goes
-          if ((p.moverStart || 0) >= (q.moverStart || 0)) { hold = true; stuck = true; }
-        } else hold = true;
+          if ((p.moverStart || 0) >= (q.moverStart || 0)) {
+            hold = true;
+            stuck = true;
+            noteGroundHold("aircraft-conflict", q);
+          }
+        } else {
+          hold = true;
+          noteGroundHold("aircraft-conflict", q);
+        }
       }
       m.hold = hold;
+      if (!hold || rwyHold) {
+        p.groundHoldReason = null;
+        p.groundHoldWith = null;
+      }
       // waiting for the runway is normal (landings have priority): only being stuck behind
       // another taxiing plane counts towards giving up
       p.waited = hold && !rwyHold ? (p.waited || 0) + dt : 0;
