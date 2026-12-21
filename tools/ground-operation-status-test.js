@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describeGroundOperation } from "../public/js/ground-operation-status.js";
+import { describeGroundOperation, matchesGroundOperationFilter } from "../public/js/ground-operation-status.js";
 
 const now = 1_800_000_000_000;
 assert.equal(describeGroundOperation(null, now), null);
@@ -67,6 +67,29 @@ assert.deepEqual(describeGroundOperation({
 }, now), {
   label: "Ready for departure", kind: "ready", simulated: true, progressPercent: 100, pushbackInSeconds: 240,
 });
+const pushbackWait = {
+  onGround: true,
+  mover: { phase: "parked", done: true },
+  turnaround: { id: "ready", label: "Ready for departure", progress: 1, ready: true, nextEventSeconds: 0 },
+  pushbackWaitReason: "pushback lane occupied",
+  pushbackWaitBlockedBy: "abc123",
+  pushbackWaitSince: now - 125_000,
+};
+assert.deepEqual(describeGroundOperation(pushbackWait, now), {
+  pushbackWaitLabel: "Pushback lane blocked by another aircraft",
+  pushbackWaitSeconds: 125,
+  label: "Ready for departure", kind: "ready", simulated: true, progressPercent: 100, pushbackInSeconds: 0,
+});
+assert.equal(matchesGroundOperationFilter(pushbackWait, "pushback", now), true);
+assert.equal(matchesGroundOperationFilter({
+  ...pushbackWait, pushbackWaitReason: null,
+}, "pushback", now), false);
+assert.equal(describeGroundOperation({
+  onGround: true,
+  mover: { phase: "parked", done: true },
+  turnaround: { id: "fuel", label: "Refuelling", progress: 0.5 },
+  pushbackWaitReason: "turnaround incomplete",
+}, now).pushbackWaitLabel, "Ground handling incomplete");
 assert.deepEqual(describeGroundOperation({
   onGround: true,
   mover: { phase: "parked", done: true },
