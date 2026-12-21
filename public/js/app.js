@@ -7,7 +7,6 @@ import { evaluatePushbackClearance, sortPushbackQueue } from "./departure-contro
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
 import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, normalizeAircraftIdentifier, pairedReturnLeg, sameAircraftIdentity } from "./flight-identity.js";
 import { createWeather, describeWeather, isDarkInMumbai } from "./weather.js";
-import { createReplay } from "./replay.js";
 import { loadAircraftModels, onAircraftModel, setAircraftEnvironment, setAircraftNight } from "./aircraft.js";
 
 window.__tinyBomStarted = true;
@@ -1329,46 +1328,6 @@ for (const b of document.querySelectorAll(".camctl button")) {
 $("#btn-turn").addEventListener("click", (e) => { controls.autoRotate = !controls.autoRotate; toggle(e.currentTarget, controls.autoRotate); });
 $("#btn-night").addEventListener("click", () => { nightChosen = true; setNightMode(!nightMode); });
 
-// ---------- replay of the last three hours ----------
-const rpClock = (ms) => new Date(ms).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" });
-let rpDragging = false;
-const replay = createReplay({
-  scene, fleet, camera,
-  ui: {
-    status: (text) => toast(text),
-    open() { document.body.classList.add("replaying"); $("#replay").hidden = false; $("#btn-replay").classList.add("on"); $("#rp-play").textContent = "❚❚"; $("#rp-play").setAttribute("aria-label", "Pause"); },
-    done() { document.body.classList.remove("replaying"); $("#replay").hidden = true; $("#btn-replay").classList.remove("on"); },
-    paused(p) { $("#rp-play").textContent = p ? "▶" : "❚❚"; $("#rp-play").setAttribute("aria-label", p ? "Play" : "Pause"); },
-    time(t, t0, t1) {
-      $("#rp-time").textContent = `${rpClock(t)} · ${Math.round((t1 - t) / 60000)} min ago`;
-      if (!rpDragging) $("#rp-seek").value = String(Math.round(((t - t0) / Math.max(1, t1 - t0)) * 1000));
-    },
-  },
-});
-window.__replay = replay;
-// Most recorded planes are on approach or climbing out, up to ~40 km away, so the
-// replay opens on a wide view of the whole approach area and returns afterwards.
-// The fog is pushed back meanwhile so the airport stays visible from up there.
-let replayFog = null;
-const replayWide = () => {
-  replayFog = { near: scene.fog.near, far: scene.fog.far };
-  scene.fog.near = 60000; scene.fog.far = 160000;
-  flyTo(new THREE.Vector3(0, 0, 0), new THREE.Vector3(-11000, 21000, 25000), 2200);
-};
-const stopReplay = () => {
-  replay.stop();
-  if (replayFog) { scene.fog.near = replayFog.near; scene.fog.far = replayFog.far; replayFog = null; }
-  VIEWS.overview();
-};
-$("#btn-replay").addEventListener("click", async () => {
-  if (replay.active) return stopReplay();
-  closeCard(); state.follow = null;
-  if (await replay.start()) replayWide();
-});
-$("#rp-play").addEventListener("click", () => replay.toggle());
-$("#rp-live").addEventListener("click", stopReplay);
-$("#rp-seek").addEventListener("input", (e) => { rpDragging = true; replay.seek(+e.target.value / 1000); });
-$("#rp-seek").addEventListener("change", () => { rpDragging = false; });
 $("#btn-reset").addEventListener("click", () => { closeCard(); VIEWS.overview(); });
 $("#card-close").addEventListener("click", closeCard);
 $("#btn-follow").addEventListener("click", (e) => {
@@ -1482,7 +1441,6 @@ function frame(now) {
   if (real > 1) fleet.fastForward(real - dt);
   fleet.tick(dt, camera, state.labels);
   airportTick(now, dt, fleet.planes);
-  replay.tick(dt);
   weather.tick(dt, controls.target, camera.position.distanceTo(controls.target));
 
   // follow mode: carry the camera along with the plane, but let the user orbit

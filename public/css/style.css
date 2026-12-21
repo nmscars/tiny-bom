@@ -55,7 +55,7 @@ body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
 @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
 
 /* ---------- panels ---------- */
-.brand, .tools, .camctl, #panel, #card, .views, #toast, .replay {
+.brand, .tools, .camctl, #panel, #card, .views, #toast {
   position: fixed; z-index: 10;
   background: var(--paper);
   backdrop-filter: blur(16px) saturate(1.15);
@@ -166,19 +166,7 @@ body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 #toast[hidden] { display: none; }
 
-/* ---------- replay bar ---------- */
-.replay { left: 50%; bottom: 72px; transform: translateX(-50%); padding: 6px 8px; display: flex; align-items: center; gap: 10px; width: min(560px, calc(100vw - 32px)); }
-.replay[hidden] { display: none; }
-.replay .rp-btn { width: 34px; height: 32px; border: 0; border-radius: 8px; background: var(--ink); color: #fff; font-size: 12px; }
-.replay input[type=range] { flex: 1; accent-color: var(--ink); }
-.replay .rp-time { font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; min-width: 92px; text-align: right; }
-.replay .rp-live { border: 0; border-radius: 8px; padding: 7px 10px; background: transparent; box-shadow: inset 0 0 0 1px var(--line); font-size: 12px; font-weight: 600; white-space: nowrap; }
-.replay .rp-live:hover { background: var(--hover); }
-body.replaying #labels { display: none; }
-#rp-labels { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
-#rp-labels .label { pointer-events: none; }
-body:not(.replaying) #rp-labels { display: none; }
-@media (max-width: 760px) { .replay { bottom: 120px; } }
+
 
 /* ---------- labels over planes ---------- */
 #labels { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
