@@ -1346,9 +1346,27 @@ const replay = createReplay({
   },
 });
 window.__replay = replay;
-$("#btn-replay").addEventListener("click", () => { if (replay.active) replay.stop(); else { closeCard(); replay.start(); } });
+// Most recorded planes are on approach or climbing out, up to ~40 km away, so the
+// replay opens on a wide view of the whole approach area and returns afterwards.
+// The fog is pushed back meanwhile so the airport stays visible from up there.
+let replayFog = null;
+const replayWide = () => {
+  replayFog = { near: scene.fog.near, far: scene.fog.far };
+  scene.fog.near = 60000; scene.fog.far = 160000;
+  flyTo(new THREE.Vector3(0, 0, 0), new THREE.Vector3(-11000, 21000, 25000), 2200);
+};
+const stopReplay = () => {
+  replay.stop();
+  if (replayFog) { scene.fog.near = replayFog.near; scene.fog.far = replayFog.far; replayFog = null; }
+  VIEWS.overview();
+};
+$("#btn-replay").addEventListener("click", async () => {
+  if (replay.active) return stopReplay();
+  closeCard(); state.follow = null;
+  if (await replay.start()) replayWide();
+});
 $("#rp-play").addEventListener("click", () => replay.toggle());
-$("#rp-live").addEventListener("click", () => replay.stop());
+$("#rp-live").addEventListener("click", stopReplay);
 $("#rp-seek").addEventListener("input", (e) => { rpDragging = true; replay.seek(+e.target.value / 1000); });
 $("#rp-seek").addEventListener("change", () => { rpDragging = false; });
 $("#btn-reset").addEventListener("click", () => { closeCard(); VIEWS.overview(); });

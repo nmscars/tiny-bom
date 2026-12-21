@@ -5,7 +5,7 @@
 
 import * as THREE from "three";
 import { buildAircraft } from "./aircraft.js";
-import { airlineFor } from "./info.js";
+import { airlineFor, prettyFlight } from "./info.js";
 import { toWorld } from "./planes.js";
 
 const FT = 0.3048;
@@ -21,6 +21,13 @@ export function createReplay({ scene, fleet, camera, ui }) {
   let snaps = [], t = 0, t0 = 0, t1 = 0, playing = false, active = false;
   const ghosts = new Map(); // hex -> { group, ac }
   const tracks = new Map(); // hex -> [{ t, ac }]
+  // Name tags and short trails, so the replayed planes can be picked out from
+  // the whole-airport view just like the live ones.
+  const tagLayer = document.createElement("div");
+  tagLayer.id = "rp-labels";
+  document.body.appendChild(tagLayer);
+  const v3 = new THREE.Vector3();
+  const TRAIL_MS = 4 * 60e3, TRAIL_PTS = 24;
 
   function ghostFor(ac) {
     let g = ghosts.get(ac.hex);
@@ -29,10 +36,32 @@ export function createReplay({ scene, fleet, camera, ui }) {
       const group = new THREE.Group(); group.add(m.group);
       if (m.gear) m.gear.visible = true;
       scene.add(group);
-      g = { group, model: m, ac };
+      const tag = document.createElement("div");
+      tag.className = "label";
+      const al = airlineFor(ac.flight);
+      tag.style.setProperty("--c", al?.color || "#6b7785");
+      tag.innerHTML = `<span></span><small></small>`;
+      tagLayer.appendChild(tag);
+      const trailGeo = new THREE.BufferGeometry();
+      trailGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(TRAIL_PTS * 3), 3));
+      const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: al?.color || "#6b7785", transparent: true, opacity: 0.55, depthWrite: false }));
+      trail.frustumCulled = false;
+      scene.add(trail);
+      g = { group, model: m, ac, tag, trail };
       ghosts.set(ac.hex, g);
     }
     return g;
+  }
+
+  // Interpolated world position of a plane at a moment, or null outside its record.
+  function posAt(list, time) {
+    if (!list.length || time < list[0].t || time > list[list.length - 1].t + 45e3) return null;
+    let i = list.findIndex((f) => f.t > time);
+    if (i < 0) i = list.length - 1;
+    const a = list[Math.max(0, i - 1)], b = list[i];
+    const k = b.t > a.t ? THREE.MathUtils.clamp((time - a.t) / (b.t - a.t), 0, 1) : 0;
+    const wa = toWorld(a.ac.lat, a.ac.lon), wb = toWorld(b.ac.lat, b.ac.lon);
+    return { x: wa.x + (wb.x - wa.x) * k, y: yOf(a.ac) + (yOf(b.ac) - yOf(a.ac)) * k, z: wa.z + (wb.z - wa.z) * k };
   }
 
   function place(time) {
@@ -55,8 +84,25 @@ export function createReplay({ scene, fleet, camera, ui }) {
       if (g.model.gear) g.model.gear.visible = g.group.position.y < 900;
       g.group.visible = true;
       seen.add(hex);
+      // trail: where this plane was over the last few minutes
+      const arr = g.trail.geometry.attributes.position.array;
+      for (let n = 0; n < TRAIL_PTS; n++) {
+        const at = posAt(list, time - TRAIL_MS * (n / (TRAIL_PTS - 1))) || g.group.position;
+        arr[n * 3] = at.x; arr[n * 3 + 1] = at.y + 2; arr[n * 3 + 2] = at.z;
+      }
+      g.trail.geometry.attributes.position.needsUpdate = true;
+      g.trail.visible = true;
+      // name tag above the plane
+      v3.copy(g.group.position); v3.y += 18 * g.group.scale.x;
+      v3.project(camera);
+      if (v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.1) { g.tag.style.display = "none"; continue; }
+      g.tag.style.display = "";
+      const ac = b.ac, alt = ac.alt_baro === "ground" ? "on ground" : `${Math.round(ac.alt_baro / 100) * 100} ft`;
+      const name = prettyFlight(ac.flight) || ac.r || ac.hex;
+      if (g.tagText !== name + alt) { g.tag.firstChild.textContent = name; g.tag.lastChild.textContent = alt; g.tagText = name + alt; }
+      g.tag.style.transform = `translate(${((v3.x + 1) / 2) * innerWidth}px, ${((1 - v3.y) / 2) * innerHeight}px) translate(-50%, -100%)`;
     }
-    for (const [hex, g] of ghosts) if (!seen.has(hex)) g.group.visible = false;
+    for (const [hex, g] of ghosts) if (!seen.has(hex)) { g.group.visible = false; g.trail.visible = false; g.tag.style.display = "none"; }
   }
 
   function hideLive(hidden) {
@@ -88,7 +134,10 @@ export function createReplay({ scene, fleet, camera, ui }) {
 
   function stop() {
     active = playing = false;
-    for (const g of ghosts.values()) { scene.remove(g.group); g.group.traverse((o) => o.geometry?.dispose?.()); }
+    for (const g of ghosts.values()) {
+      scene.remove(g.group); g.group.traverse((o) => o.geometry?.dispose?.());
+      scene.remove(g.trail); g.trail.geometry.dispose(); g.trail.material.dispose(); g.tag.remove();
+    }
     ghosts.clear(); tracks.clear();
     hideLive(false);
     ui.done();
