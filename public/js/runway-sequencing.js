@@ -39,3 +39,14 @@ export function arrivalHoldAlong(distanceAlongRunwayAxis) {
   if (!Number.isFinite(along) || along > -1000) return null;
   return Math.max(-1500, Math.min(-700, along + 300));
 }
+
+// Plain-language explanation for the simulation's runway queue state.
+export function describeRunwayHold(reason, direction = "arrival") {
+  if (reason === "occupied") return direction === "departure"
+    ? "Waiting short of the runway because another aircraft is using it (simulated)." 
+    : "Arrival is being held because the runway is occupied (simulated).";
+  if (reason === "wake-separation") return direction === "departure"
+    ? "Waiting for the simulated wake-separation interval after the previous runway movement."
+    : "Arrival is being held for the simulated wake-separation interval.";
+  return null;
+}
