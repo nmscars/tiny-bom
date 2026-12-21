@@ -299,7 +299,8 @@ function select(hex, fly) {
   $("#btn-details").textContent = t("Details");
   renderCard();
   if (fly) {
-    const scale = Math.max(1, p.size);
+    // small jets and turboprops get a closer camera, so they don't look like specks
+    const scale = Math.max(0.5, p.size);
     let off;
     if (p.onGround) {
       off = new THREE.Vector3(-Math.cos(p.heading), 0, Math.sin(p.heading)).multiplyScalar(180 * scale).add(new THREE.Vector3(0, 90 * scale, 0));

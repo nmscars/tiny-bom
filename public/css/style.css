@@ -86,7 +86,7 @@ body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
 .tools button.on { background: var(--ink); color: #fff; }
 
 /* ---------- flights panel ---------- */
-#panel { top: 70px; right: 16px; width: 318px; max-height: calc(100vh - 160px); display: flex; flex-direction: column; overflow: hidden; }
+#panel { top: 70px; right: 16px; width: 384px; max-height: calc(100vh - 160px); display: flex; flex-direction: column; overflow: hidden; }
 .panel-handle { display: none; }
 .tabs { position: relative; display: flex; gap: 0; margin: 6px; padding: 3px; background: var(--tray); border-radius: 11px; }
 .tabs-ind { position: absolute; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 8px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--line); transition: transform .32s var(--ease), width .32s var(--ease); }
@@ -95,6 +95,8 @@ body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
 .tabs button.on { color: var(--ink); }
 .tabs button span { margin-left: 2px; font-size: 10.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
 .tabs button.on span { color: var(--muted); }
+.tabs button span[data-i18n] { margin-left: 0; font-size: inherit; color: inherit; }
+.tabs button { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; padding-left: 4px; padding-right: 4px; }
 .flight-search { display: block; margin: 0 10px 7px; }
 .flight-search input { width: 100%; border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px; background: rgba(255,255,255,.72); color: var(--ink); font: inherit; font-size: 12px; outline: none; }
 .flight-search input:focus { border-color: var(--muted); box-shadow: 0 0 0 2px rgba(27,28,30,.08); }
