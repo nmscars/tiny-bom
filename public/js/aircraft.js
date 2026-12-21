@@ -1196,11 +1196,26 @@ function rand(seed) {
   return () => { x = (x * 16807) % 2147483647; return x / 2147483647; };
 }
 
+const FIN_RES = 2;
+// A brush stroke that swells and thins along a cubic curve: w(t) gives the
+// half-width at each point (0 = start, 1 = end).
+function brush(g, p0, p1, p2, p3, w) {
+  const n = 40;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, u = 1 - t;
+    const x = u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0];
+    const y = u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1];
+    g.beginPath(); g.arc(x, y, Math.max(0.3, w(t)), 0, Math.PI * 2); g.fill();
+  }
+}
+// The maple leaf of the Canadian flag (public-domain outline), about 4300 units across.
+const MAPLE = "m-90 2030 45-863a95 95 0 0 0-111-98l-859 151 116-320a65 65 0 0 0-20-73l-941-762 212-99a65 65 0 0 0 34-79l-186-572 542 115a65 65 0 0 0 73-38l105-247 423 454a65 65 0 0 0 111-57l-204-1052 327 189a65 65 0 0 0 91-27l332-652 332 652a65 65 0 0 0 91 27l327-189-204 1052a65 65 0 0 0 111 57l423-454 105 247a65 65 0 0 0 73 38l542-115-186 572a65 65 0 0 0 34 79l212 99-941 762a65 65 0 0 0-20 73l116 320-859-151a95 95 0 0 0-111 98l45 863z";
 function drawFin(liv, mirror = false) {
   const S = 256;
   const cv = document.createElement("canvas");
-  cv.width = cv.height = S;
+  cv.width = cv.height = S * FIN_RES; // drawn in 256 units, stored at double size so logos stay crisp
   const g = cv.getContext("2d");
+  g.scale(FIN_RES, FIN_RES);
   if (mirror) { g.translate(S, 0); g.scale(-1, 1); }
   const c = liv.fin.c;
   // canvas x: 0 = rear (trailing edge side), S = leading edge; canvas y: 0 = fin tip, S = root
@@ -1477,16 +1492,27 @@ function drawFin(liv, mirror = false) {
       break;
     }
     case "airchina": {
-      // White fin with the red phoenix: a stack of curling strokes.
+      // White fin with the red phoenix: head and crest at the top, a curling
+      // wing, and long tail feathers sweeping down towards the leading edge.
       g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
-      g.strokeStyle = c[1]; g.lineCap = "round"; g.lineWidth = S * 0.06;
-      g.translate(S * 0.55, S * 0.5); g.scale(1.35, 1.35); g.translate(-S * 0.55, -S * 0.5);
-      const cx = S * 0.55, cy = S * 0.5;
-      g.beginPath(); g.arc(cx, cy - S * 0.08, S * 0.1, Math.PI * 0.9, Math.PI * 2.2); g.stroke();
-      g.beginPath(); g.arc(cx - S * 0.02, cy + S * 0.04, S * 0.12, Math.PI * 1.1, Math.PI * 2.1); g.stroke();
-      g.beginPath(); g.moveTo(cx - S * 0.1, cy + S * 0.04); g.quadraticCurveTo(cx - S * 0.12, cy + S * 0.2, cx + S * 0.04, cy + S * 0.22); g.stroke();
-      g.beginPath(); g.moveTo(cx + S * 0.1, cy + S * 0.04); g.quadraticCurveTo(cx + S * 0.08, cy + S * 0.18, cx - S * 0.02, cy + S * 0.24); g.stroke();
-      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.fillStyle = c[1];
+      g.save(); g.translate(S * 0.45, S * 0.55); g.scale(S / 256 * 0.95, S / 256 * 0.95);
+      const taper = (a, b) => (t) => a + (b - a) * t;
+      // head and beak (facing the trailing edge, as on the real fin)
+      g.beginPath(); g.arc(-8, -62, 9, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.moveTo(-15, -66); g.lineTo(-30, -60); g.lineTo(-15, -57); g.closePath(); g.fill();
+      // crest plumes over the head
+      brush(g, [-4, -70], [6, -92], [24, -94], [30, -80], taper(5, 1.2));
+      brush(g, [0, -66], [14, -80], [32, -78], [38, -64], taper(4, 1));
+      // neck curving down into the body
+      brush(g, [-6, -54], [10, -36], [-14, -16], [-6, 4], taper(8, 13));
+      // the wing: a big curl opening towards the leading edge
+      brush(g, [-2, -10], [30, -36], [58, -10], [40, 14], taper(11, 5));
+      brush(g, [40, 14], [28, 30], [14, 14], [24, 4], taper(5, 1.5));
+      // tail feathers
+      brush(g, [-6, 4], [-22, 40], [6, 70], [40, 66], taper(12, 1.5));
+      brush(g, [-4, 10], [2, 30], [26, 40], [44, 30], taper(8, 1.2));
+      g.restore();
       break;
     }
     case "chinaeastern": {
@@ -1513,13 +1539,13 @@ function drawFin(liv, mirror = false) {
       break;
     }
     case "aircanada": {
-      // Black fin with a red disc, white ring and a white maple leaf.
+      // Black fin with a red disc, a white ring and the white maple leaf.
       g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
-      g.fillStyle = c[2]; g.beginPath(); g.arc(S * 0.55, S * 0.5, S * 0.16, 0, Math.PI * 2); g.fill();
-      g.fillStyle = c[1]; g.beginPath(); g.arc(S * 0.55, S * 0.5, S * 0.14, 0, Math.PI * 2); g.fill();
-      g.fillStyle = c[2]; g.beginPath();
-      const L = [[0,-0.1],[0.02,-0.05],[0.06,-0.07],[0.05,-0.01],[0.09,0],[0.05,0.03],[0.06,0.05],[0.01,0.04],[0.01,0.1],[-0.01,0.1],[-0.01,0.04],[-0.06,0.05],[-0.05,0.03],[-0.09,0],[-0.05,-0.01],[-0.06,-0.07],[-0.02,-0.05]];
-      L.forEach(([x, y], k) => (k ? g.lineTo : g.moveTo).call(g, S * (0.55 + x), S * (0.5 + y))); g.closePath(); g.fill();
+      g.fillStyle = c[2]; g.beginPath(); g.arc(S * 0.5, S * 0.5, S * 0.165, 0, Math.PI * 2); g.fill();
+      g.fillStyle = c[1]; g.beginPath(); g.arc(S * 0.5, S * 0.5, S * 0.145, 0, Math.PI * 2); g.fill();
+      g.save(); g.translate(S * 0.5, S * 0.505); g.scale(S * 0.215 / 4300, S * 0.215 / 4300);
+      g.fillStyle = c[2]; g.fill(new Path2D(MAPLE));
+      g.restore();
       break;
     }
     case "deltawidget": {
@@ -1531,15 +1557,19 @@ function drawFin(liv, mirror = false) {
       break;
     }
     case "ram": {
-      // White fin: a red crescent sweeping round a green outlined star.
+      // White fin: a red crescent sweep, thick in the middle and pointed at both
+      // ends, around the green outlined star of Morocco.
       g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
-      g.strokeStyle = c[1]; g.lineWidth = S * 0.05; g.lineCap = "round";
-      g.beginPath(); g.arc(S * 0.58, S * 0.5, S * 0.2, Math.PI * 1.05, Math.PI * 1.75); g.stroke();
-      g.beginPath(); g.arc(S * 0.58, S * 0.5, S * 0.2, Math.PI * 0.55, Math.PI * 0.95); g.stroke();
-      g.strokeStyle = c[2]; g.lineWidth = S * 0.025; g.lineJoin = "miter"; g.beginPath();
+      g.fillStyle = c[1];
+      const cx = S * 0.53, cy = S * 0.5, R = S * 0.21;
+      g.beginPath();
+      g.arc(cx, cy, R, Math.PI * 0.55, Math.PI * 1.75);
+      g.arc(cx + S * 0.035, cy - S * 0.01, R * 0.86, Math.PI * 1.75, Math.PI * 0.55, true);
+      g.closePath(); g.fill();
+      g.strokeStyle = c[2]; g.lineWidth = S * 0.028; g.lineJoin = "miter"; g.miterLimit = 10; g.beginPath();
       for (let k = 0; k <= 5; k++) {
         const an = -Math.PI / 2 + k * Math.PI * 4 / 5;
-        (k ? g.lineTo : g.moveTo).call(g, S * 0.6 + Math.cos(an) * S * 0.1, S * 0.56 + Math.sin(an) * S * 0.1);
+        (k ? g.lineTo : g.moveTo).call(g, S * 0.56 + Math.cos(an) * S * 0.11, S * 0.52 + Math.sin(an) * S * 0.11);
       }
       g.closePath(); g.stroke();
       break;
