@@ -28,6 +28,11 @@ function isPrivate(ac, al) {
 }
 import { Mover } from "./ground.js";
 
+// Phones draw full detail (flaps, cabin windows, doors…) only for planes close to
+// the camera: a busy apron at full detail is thousands of draw jobs a frame.
+const PHONE = typeof matchMedia === "function" && (matchMedia("(max-width: 760px)").matches || /Android|iPhone|iPad/i.test(navigator.userAgent));
+const LOD_NEAR = PHONE ? 2600 : 8500, LOD_MID = PHONE ? 14000 : 24000;
+
 const STALE_MS = 10000; // no fresh position for this long = transponder has gone quiet
 const PARKED_KEEP_MS = 5 * 60000;
 
@@ -255,7 +260,7 @@ class Plane {
     // Three-stage LOD: full detail close in, reduced cabin/engine detail at
     // medium range, and only silhouette, airline paint and lights at distance.
     const dist = camera.position.distanceTo(this.pos);
-    const lod = dist < 8500 ? 2 : dist < 24000 ? 1 : 0;
+    const lod = dist < LOD_NEAR ? 2 : dist < LOD_MID ? 1 : 0;
     const zoom = THREE.MathUtils.clamp(dist / 4500, 1, 3);
     this.zoom = zoom;
     this.group.scale.setScalar(zoom);

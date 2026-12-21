@@ -102,7 +102,7 @@ onAircraftModel((type) => {
 });
 const aircraftRegistry = new AircraftRegistry();
 window.__fleet = fleet; // handy for debugging in the browser console
-window.__camera = camera; window.__controls = controls; window.__scene = scene;
+window.__camera = camera; window.__controls = controls; window.__scene = scene; window.__renderer = renderer;
 
 // ---------------- camera moves ----------------
 let tween = null;
