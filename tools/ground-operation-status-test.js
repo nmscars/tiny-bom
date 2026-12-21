@@ -56,16 +56,16 @@ assert.equal(describeGroundOperation({ onGround: true, mover: { phase: "parked",
 assert.deepEqual(describeGroundOperation({
   onGround: true,
   mover: { phase: "parked", done: true },
-  turnaround: { id: "fuel", label: "Refuelling", progress: 0.427, ready: false },
+  turnaround: { id: "fuel", label: "Refuelling", progress: 0.427, ready: false, nextEventSeconds: 755 },
 }, now), {
-  label: "Refuelling", kind: "servicing", simulated: true, progressPercent: 43,
+  label: "Refuelling", kind: "servicing", simulated: true, progressPercent: 43, stageRemainingSeconds: 755,
 });
 assert.deepEqual(describeGroundOperation({
   onGround: true,
   mover: { phase: "parked", done: true },
-  turnaround: { id: "ready", label: "Ready for departure", progress: 1, ready: true },
+  turnaround: { id: "ready", label: "Ready for departure", progress: 1, ready: true, nextEventSeconds: 240 },
 }, now), {
-  label: "Ready for departure", kind: "ready", simulated: true, progressPercent: 100,
+  label: "Ready for departure", kind: "ready", simulated: true, progressPercent: 100, pushbackInSeconds: 240,
 });
 assert.deepEqual(describeGroundOperation({
   onGround: true,
@@ -84,6 +84,16 @@ assert.equal(describeGroundOperation({
   mover: { phase: "parked", done: true },
   turnaround: { id: "fuel", label: "Refuelling", progress: -1, ready: false },
 }, now).progressPercent, 0);
+assert.equal(describeGroundOperation({
+  onGround: true,
+  mover: { phase: "parked", done: true },
+  turnaround: { id: "ready", label: "Ready for departure", ready: true, nextEventSeconds: -20 },
+}, now).pushbackInSeconds, 0);
+assert.equal(describeGroundOperation({
+  onGround: true,
+  mover: { phase: "parked", done: true },
+  turnaround: { id: "boarding", label: "Boarding", progress: 0.9, nextEventSeconds: null },
+}, now).stageRemainingSeconds, undefined);
 assert.equal(describeGroundOperation({
   onGround: true,
   mover: { phase: "parked", done: true },
