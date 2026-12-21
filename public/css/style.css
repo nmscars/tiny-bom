@@ -124,7 +124,26 @@ body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
 #list .ground-state.moving { color: var(--muted); }
 #list .ground-state.parked { color: var(--ok); }
 #list .ground-state.stale { color: #a66b16; }
+#list .ground-state.servicing { color: var(--muted); }
+#list .ground-state.ready { color: var(--ok); }
 #list button.sel .ground-state { color: rgba(255,255,255,.72); }
+#list .ground-state-progress {
+  display: block;
+  width: min(100%, 140px);
+  height: 3px;
+  margin-top: 3px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--line);
+}
+#list .ground-state-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ok);
+}
+#list button.sel .ground-state-progress { background: rgba(255,255,255,.2); }
+#list button.sel .ground-state-progress > span { background: #fff; }
 #list .a { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
 /* the airport's board: time · direction · flight · city · status */
 #list button.brow { grid-template-columns: 44px 14px auto 1fr auto; gap: 8px; }
