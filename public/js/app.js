@@ -1289,7 +1289,7 @@ async function poll() {
     const traffic = summarizeTraffic(visiblePlanes(), classify);
     pill.className = "live";
     pill.title = `${traffic.arr} arrivals · ${traffic.dep} departures · ${traffic.ground} on ground · ${traffic.other} overhead`;
-    pill.innerHTML = `<i></i>Live · ${traffic.total} tracked · ${traffic.arr} arrivals · ${traffic.dep} departures`;
+    pill.innerHTML = `<i></i>Live · ${traffic.total} tracked · ${traffic.arr} arr · ${traffic.dep} dep`;
     for (const a of d.ac) lookupRoute(a.flight);
     if (!state.tabChosen) autoTab();
     renderList();
