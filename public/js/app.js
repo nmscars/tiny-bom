@@ -1296,6 +1296,17 @@ function renderBoard(ul) {
   state.boardShown = rows.map((r) => r.f);
 }
 
+function formatGroundCountdown(seconds) {
+  const value = Number(seconds);
+  if (!Number.isFinite(value) || value <= 0) return "now";
+  if (value < 60) return "under 1 min";
+  const minutes = Math.ceil(value / 60);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  return remainder ? `${hours}h ${remainder}m` : `${hours}h`;
+}
+
 function renderGroundTrafficPulse(summary) {
   const breakdown = summary.holding
     ? `<p class="ground-pulse-breakdown">${summary.runwayHolds} runway · ${summary.taxiwayHolds} taxiway · ${summary.otherHolds} other holds</p>`
@@ -1373,11 +1384,19 @@ function renderList() {
     const progressMeta = groundStatus?.progressPercent != null && groundStatus.kind === "servicing"
       ? ` · ${groundStatus.progressPercent}%`
       : "";
+    const stageTimeMeta = groundStatus?.kind === "servicing" && groundStatus.stageRemainingSeconds != null
+      ? ` · stage ends in ~${formatGroundCountdown(groundStatus.stageRemainingSeconds)}`
+      : "";
+    const pushbackMeta = groundStatus?.kind === "ready" && groundStatus.pushbackInSeconds != null
+      ? (groundStatus.pushbackInSeconds > 0
+        ? ` · scheduled pushback in ~${formatGroundCountdown(groundStatus.pushbackInSeconds)}`
+        : " · scheduled pushback time reached")
+      : "";
     const progressBar = groundStatus?.kind === "servicing" && groundStatus.progressPercent != null
       ? `<span class="ground-state-progress" role="progressbar" aria-label="${groundStatus.label} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${groundStatus.progressPercent}"><span style="width:${groundStatus.progressPercent}%"></span></span>`
       : "";
     const groundMeta = groundStatus
-      ? `<small class="ground-state ${groundStatus.kind}">${groundStatus.label}${waitMeta}${progressMeta}${groundStatus.simulated ? " · estimated" : ""}</small>${progressBar}`
+      ? `<small class="ground-state ${groundStatus.kind}">${groundStatus.label}${waitMeta}${progressMeta}${stageTimeMeta}${pushbackMeta}${groundStatus.simulated ? " · estimated" : ""}</small>${progressBar}`
       : "";
     return `<li><button data-hex="${p.hex}" class="${p.hex === state.selected ? "sel" : ""}" style="--c:${p.color}">
       <span class="dot"></span>

@@ -50,15 +50,28 @@ export function describeGroundOperation(plane, now = Date.now()) {
     if (phase === "parked" || plane.mover.done) {
       const turnaround = plane.turnaround;
       if (turnaround?.ready || turnaround?.id === "ready") {
-        return { label: "Ready for departure", kind: "ready", simulated: true, progressPercent: 100 };
+        const pushbackInSeconds = Number.isFinite(turnaround.nextEventSeconds)
+          ? Math.max(0, turnaround.nextEventSeconds)
+          : null;
+        return {
+          label: "Ready for departure",
+          kind: "ready",
+          simulated: true,
+          progressPercent: 100,
+          ...(pushbackInSeconds == null ? {} : { pushbackInSeconds }),
+        };
       }
       if (turnaround?.id && turnaround.id !== "idle") {
         const progress = Number(turnaround.progress);
+        const stageRemainingSeconds = Number.isFinite(turnaround.nextEventSeconds)
+          ? Math.max(0, turnaround.nextEventSeconds)
+          : null;
         return {
           label: turnaround.label || "Ground handling",
           kind: "servicing",
           simulated: true,
           ...(Number.isFinite(progress) ? { progressPercent: Math.round(Math.max(0, Math.min(1, progress)) * 100) } : {}),
+          ...(stageRemainingSeconds == null ? {} : { stageRemainingSeconds }),
         };
       }
       return {

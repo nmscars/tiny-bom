@@ -41,8 +41,12 @@ export function turnaroundSnapshot(state) {
 const MIN = 60000;
 export function scheduledTurnaround({ arrivedAt, departsAt, now = Date.now(), span = 36 } = {}) {
   const f = span >= 60 ? 1.35 : span >= 40 ? 1.15 : span < 25 ? 0.75 : 1;
-  const snap = (id, label, service, from, to) => ({ id, label, service, ready: id === "ready",
-    progress: to > from ? Math.max(0, Math.min(1, (now - from) / (to - from))) : 1 });
+  const snap = (id, label, service, from, to) => ({
+    id, label, service, ready: id === "ready",
+    progress: to > from ? Math.max(0, Math.min(1, (now - from) / (to - from))) : 1,
+    nextEventAt: Number.isFinite(to) ? to : null,
+    nextEventSeconds: Number.isFinite(to) ? Math.max(0, Math.ceil((to - now) / 1000)) : null,
+  });
   if (departsAt) {
     const ready = departsAt - 5 * MIN;
     const boarding = ready - 30 * f * MIN;
