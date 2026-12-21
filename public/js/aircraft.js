@@ -2707,6 +2707,32 @@ function slicePlanes(geo, planes) {
 // livery's own edges (belly line, cheatlines and where they start and stop),
 // then each triangle takes the colour at its middle, so the edges are crisp
 // whatever the model's mesh looks like.
+// The source models leave the top of the tail cone open where their own (wider)
+// fin used to sit. Our fin is slimmer, so that slot shows from above. This strip
+// lines the crown of the tail cone just inside the skin, closing the gap without
+// touching the rest of the body.
+function crownCap(meta, f) {
+  const xa = meta.profile[0][0] + 0.05, xb = (meta.xTail ?? xa + meta.L * 0.27) + 3.5;
+  const nx = Math.max(8, Math.round((xb - xa) / 0.25)), na = 10, A = 0.75, k = 0.985;
+  const pos = [], idx = [];
+  for (let i = 0; i <= nx; i++) {
+    const x = xa + (xb - xa) * i / nx, r = f.at(x);
+    for (let j = 0; j <= na; j++) {
+      const a = -A + 2 * A * j / na;
+      pos.push(x, r.cy + r.rTop * Math.cos(a) * k, r.rz * Math.sin(a) * k);
+    }
+  }
+  for (let i = 0; i < nx; i++) for (let j = 0; j < na; j++) {
+    const q = i * (na + 1) + j, w = q + na + 1;
+    idx.push(q, q + 1, w, q + 1, w + 1, w);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g.toNonIndexed();
+}
+
 const bodyPaintCache = new Map();
 function modelFuselage(model, liv) {
   // The livery is painted into an image (length x height, seen from the side) and
@@ -2717,8 +2743,8 @@ function modelFuselage(model, liv) {
   let y0 = -1.7, y1 = 1.2;
   for (const r of model.meta.profile) y1 = Math.max(y1, (r[1] + r[2]) / f.R + 0.1), y0 = Math.min(y0, (r[1] - r[3]) / f.R - 0.1);
   if (!geo) {
-    const geos = modelParts(model, "body");
-    geo = geos.length > 1 ? mergeGeometries(geos) : geos[0];
+    const geos = [...modelParts(model, "body"), crownCap(model.meta, f)];
+    geo = mergeGeometries(geos);
     const p = geo.attributes.position.array, n = p.length / 3, uv = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) {
       uv[i * 2] = (p[i * 3] + f.L / 2) / f.L;
