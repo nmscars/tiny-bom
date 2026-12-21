@@ -1,4 +1,5 @@
 import { createTurnaround, scheduledTurnaround } from "./turnaround.js";
+import { buildServiceVehicles, updateServiceVehicles } from "./service-vehicles.js";
 import { resolveTaxiwayReservations, taxiwayEdgeKey, taxiwayNodeKey } from "./taxiway-control.js";
 import { aircraftConflict, aircraftFootprintsOverlap } from "./ground-conflict.js";
 import { classifyWakeCategory, hasWakeSeparation, shouldHoldArrival } from "./runway-sequencing.js";
@@ -116,6 +117,8 @@ class Plane {
     this.reverserPanels = m.reverserPanels || [];
     this.pushbackTug = m.pushbackTug || null;
     this.stairTruck = m.stairTruck || null;
+    this.services = m.heli || this.priv ? null : buildServiceVehicles({ L: m.L, span: m.span, R: m.R, doorY: m.doorY });
+    if (this.services) this.model.add(this.services.group);
     this.gearExtension = 1;
     this.fanSpeed = 8;
     this.lodLevel = -1;
@@ -305,6 +308,16 @@ class Plane {
     for (const spoiler of this.spoilers || []) spoiler.rotation.z += ((spoilerTarget * -0.85) - spoiler.rotation.z) * smooth;
     const reverserOn = rolloutPhase && groundSpeed > 18;
     if (this.stairTruck) this.stairTruck.visible = parkedAtStand && !!this.plan.gate.remote && lod >= 1;
+    if (this.services && lod < 1) this.services.group.visible = false;
+    else if (this.services) {
+      const wanted = new Set();
+      const svc = parkedAtStand ? this.turnaround?.service : null;
+      if (svc === "baggage" || svc === "bus") wanted.add("baggage");
+      if (svc === "fuel") wanted.add("fuel");
+      if (svc === "catering") wanted.add("catering");
+      if (svc === "bus" && this.plan?.gate?.remote) wanted.add("bus");
+      updateServiceVehicles(this.services, wanted, dt);
+    }
     if (this.pushbackTug) {
       const pushing = movementPhase === "pushback";
       this.pushbackTug.visible = pushing;

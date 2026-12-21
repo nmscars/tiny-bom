@@ -3130,7 +3130,7 @@ export function buildAircraft(ac, airline) {
     return rotor;
   });
   group.traverse((o) => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
-  return { group, rotor: null, gear, pushbackTug, stairTruck, props, fanRotors, reverserPanels, flaps, slats, spoilers, strobeLights, beaconLights, landingLights, closeDetailMeshes, L: t.L, span: t.span, top: t.top, heli: false };
+  return { group, rotor: null, gear, pushbackTug, stairTruck, props, fanRotors, reverserPanels, flaps, slats, spoilers, strobeLights, beaconLights, landingLights, closeDetailMeshes, L: t.L, span: t.span, top: t.top, R: t.R, doorY: t.stairDoor ? t.stairDoor.y : null, heli: false };
 }
 
 // The soft sky reflection used by the aircraft, shared with the buildings.

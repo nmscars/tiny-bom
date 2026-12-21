@@ -1,0 +1,131 @@
+import * as THREE from "three";
+
+// Ground-handling vehicles that drive up to a parked plane for each stage of
+// its turnaround and leave again: a belt loader with baggage carts at the rear
+// hold, a fuel truck under the right wing, a catering truck whose box lifts to
+// the front right door, and an apron bus at remote stands. Coordinates are in
+// the plane's own frame: x towards the nose, +z its right side, y up.
+const mats = {};
+const mat = (k, c, r = 0.7) => mats[k] || (mats[k] = new THREE.MeshStandardMaterial({ color: c, roughness: r }));
+const box = (g, w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; };
+const wheels = (g, xs, half, r = 0.4) => {
+  const geo = new THREE.CylinderGeometry(r, r, 0.25, 10); geo.rotateX(Math.PI / 2);
+  for (const x of xs) for (const s of [-1, 1]) { const w = new THREE.Mesh(geo, mat("tyre", 0x22282d, 0.9)); w.position.set(x, r, s * half); g.add(w); }
+};
+const beacon = (g, x, y) => { const b = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa91e, toneMapped: false })); b.position.set(x, y, 0); g.add(b); };
+
+// Every vehicle is built facing +x (its front), centred on its own origin.
+function fuelTruck() {
+  const g = new THREE.Group(), white = mat("fw", 0xe8eaea), red = mat("fr", 0xc8332b), glass = mat("gl", 0x38515e, 0.25);
+  box(g, 2.2, 2.0, 2.4, white, 3.3, 1.5, 0);
+  box(g, 0.1, 0.8, 2.1, glass, 4.41, 1.9, 0);
+  const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 6.4, 14), white); tank.rotation.z = Math.PI / 2; tank.position.set(-0.8, 1.85, 0); g.add(tank);
+  box(g, 6.5, 0.18, 2.36, red, -0.8, 1.2, 0);
+  box(g, 9.2, 0.4, 2.2, mat("dk", 0x2d353b, 0.6), 0, 0.7, 0);
+  wheels(g, [3.2, -2.4, -3.6], 1.05, 0.5);
+  beacon(g, 3.3, 2.65);
+  return g;
+}
+function cateringTruck() {
+  const g = new THREE.Group(), white = mat("cw", 0xeef0f1), grey = mat("cg", 0x8b949b), glass = mat("gl", 0x38515e, 0.25);
+  box(g, 2.0, 2.0, 2.4, white, 3.4, 1.45, 0);
+  box(g, 0.1, 0.8, 2.1, glass, 4.41, 1.85, 0);
+  box(g, 8.6, 0.45, 2.3, mat("dk", 0x2d353b, 0.6), 0, 0.72, 0);
+  const lift = new THREE.Group(); g.add(lift);
+  box(lift, 5.6, 2.3, 2.5, white, -0.6, 1.15, 0);
+  box(lift, 5.62, 0.25, 2.52, mat("cb", 0x2f6fb5), -0.6, 1.6, 0);
+  box(lift, 1.2, 0.15, 2.6, grey, -3.9, 0, 0); // platform to the door
+  const scissor = box(g, 0.2, 1, 0.2, grey, -0.6, 1, 0);
+  wheels(g, [3.2, -2.8], 1.1, 0.45);
+  beacon(g, 3.4, 2.55);
+  g.userData.lift = lift; g.userData.scissor = scissor;
+  lift.position.y = 1.0;
+  return g;
+}
+function beltLoader(h) {
+  const g = new THREE.Group(), yellow = mat("by", 0xe4b530, 0.75), dark = mat("dk", 0x2d353b, 0.6);
+  box(g, 5.0, 0.5, 1.6, yellow, 0, 0.6, 0);
+  const run = Math.hypot(6.5, h - 0.9), belt = box(g, run, 0.15, 0.9, dark, -0.4, (h + 0.9) / 2, 0);
+  belt.rotation.z = -Math.atan2(h - 0.9, 6.5); // high end at the back (-x) where the hold door is
+  box(g, 1.2, 1.1, 1.4, yellow, 1.8, 1.4, 0);
+  wheels(g, [1.7, -1.6], 0.75, 0.38);
+  return g;
+}
+function cartTrain() {
+  const g = new THREE.Group(), blue = mat("cart", 0x3d6f9e), grey = mat("cartg", 0xb9c0c5), yellow = mat("by", 0xe4b530, 0.75);
+  box(g, 2.4, 1.1, 1.4, yellow, 4.6, 0.8, 0); // tug
+  for (let i = 0; i < 3; i++) {
+    const x = 1.8 - i * 3.0;
+    box(g, 2.5, 0.25, 1.5, grey, x, 0.55, 0);
+    box(g, 2.4, 1.2, 1.45, blue, x, 1.3, 0);
+  }
+  wheels(g, [4.6, 1.8, -1.2, -4.2], 0.65, 0.28);
+  return g;
+}
+function apronBus() {
+  const g = new THREE.Group(), white = mat("bus", 0xe6e9ec), glass = mat("gl", 0x38515e, 0.25);
+  box(g, 13.5, 2.6, 2.9, white, 0, 1.75, 0);
+  box(g, 13.0, 1.0, 2.94, glass, 0, 2.2, 0);
+  box(g, 13.6, 0.25, 2.95, mat("busb", 0x2f6fb5), 0, 0.6, 0);
+  wheels(g, [4.8, -4.8], 1.35, 0.5);
+  return g;
+}
+
+// park: where it stops ([x, z] in the plane's frame), face: its heading when
+// parked, from: the direction it drives in from (unit [x, z]).
+export function buildServiceVehicles({ L = 38, span = 36, R, doorY } = {}) {
+  const r = R || THREE.MathUtils.clamp(span * 0.055, 1.3, 3.5);
+  const sill = doorY || 1.8 + span * 0.045;
+  const holdY = Math.max(1.4, sill - r * 0.9);
+  const group = new THREE.Group();
+  group.visible = false;
+  const list = [];
+  const add = (key, mesh, park, face, from, dist = 45) => {
+    mesh.visible = false; group.add(mesh);
+    list.push({ key, mesh, park, face, from, dist, k: 0 });
+  };
+  const aftX = -L * 0.27, fwdX = L * 0.3;
+  // baggage: belt loader square to the fuselage at the aft hold, carts alongside
+  add("baggage", beltLoader(holdY), [aftX, r + 4.2], -Math.PI / 2, [0.3, 1]);
+  add("baggage", cartTrain(), [aftX - 2, r + 11], 0, [-1, 0.25], 50);
+  // fuel: truck parked parallel under the right wing, pointing to the nose
+  add("fuel", fuelTruck(), [L * 0.1, Math.max(r + 7, span * 0.3)], 0, [1, 0.4]);
+  // catering: box end against the front right door
+  const cat = cateringTruck();
+  cat.userData.sill = sill;
+  add("catering", cat, [fwdX, r + 5.0], -Math.PI / 2, [0.2, 1]);
+  // boarding at a remote stand: bus by the stairs on the left side
+  add("bus", apronBus(), [fwdX - 6, -(r + 14)], 0, [1, -0.3], 60);
+  return { group, list, init: false };
+}
+
+const ease = (t) => t * t * (3 - 2 * t);
+// wanted: set of keys that should be at the plane now.
+export function updateServiceVehicles(sv, wanted, dt) {
+  const first = !sv.init; sv.init = true;
+  let any = false;
+  for (const v of sv.list) {
+    const on = wanted.has(v.key);
+    const k0 = v.k;
+    v.k = first ? (on ? 1 : 0) : THREE.MathUtils.clamp(v.k + (on ? dt : -dt) / 9, 0, 1);
+    const m = v.mesh;
+    m.visible = v.k > 0.001;
+    if (!m.visible) continue;
+    any = true;
+    const off = (1 - ease(v.k)) * v.dist;
+    m.position.set(v.park[0] + v.from[0] * off, 0, v.park[1] + v.from[1] * off);
+    const moving = v.k > 0 && v.k < 1;
+    // drive in facing the way it travels, swing to its parked heading at the end
+    const travel = Math.atan2(v.from[1], -v.from[0]);
+    const leaving = v.k < k0;
+    m.rotation.y = !moving ? v.face : leaving ? travel + Math.PI : v.k > 0.85 ? v.face : travel;
+    const u = m.userData;
+    if (u.lift) {
+      const up = v.k >= 1 ? Math.min(1, (u.liftT = (u.liftT || 0) + dt / 6)) : (u.liftT = Math.max(0, (u.liftT || 0) - dt / 3));
+      const y = 1.0 + (Math.max(1, u.sill - 1.2) - 1.0) * ease(up);
+      u.lift.position.y = y;
+      u.scissor.scale.y = Math.max(0.1, y - 0.9); u.scissor.position.y = 0.9 + (y - 0.9) / 2;
+    }
+  }
+  sv.group.visible = any;
+}
