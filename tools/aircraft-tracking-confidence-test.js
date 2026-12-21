@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import { describeTrackingConfidence } from "../public/js/aircraft-tracking-confidence.js";
+const now = 1_800_000_000_000;
+let state = describeTrackingConfidence({ t: now - 4_000 }, null, false, now);
+assert.equal(state.level, "live");
+assert.equal(state.ageSeconds, 4);
+state = describeTrackingConfidence({ t: now - 18_000 }, null, false, now);
+assert.equal(state.level, "delayed");
+state = describeTrackingConfidence({ t: now - 40_000 }, null, false, now);
+assert.equal(state.level, "stale");
+state = describeTrackingConfidence({ t: now - 20_000 }, {}, false, now);
+assert.equal(state.level, "estimated");
+state = describeTrackingConfidence({ t: now - 20_000 }, null, true, now);
+assert.equal(state.level, "held");
+state = describeTrackingConfidence(null, null, false, now);
+assert.equal(state.level, "unknown");
+console.log("Aircraft tracking confidence tests passed");
