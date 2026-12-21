@@ -4,7 +4,7 @@ import { OrbitControls } from "three/addons/OrbitControls.js";
 import { buildScene } from "./scene.js";
 import { Fleet, toWorld } from "./planes.js";
 import { Airport, Mover } from "./ground.js";
-import { evaluatePushbackClearance, sortPushbackQueue } from "./departure-control.js";
+import { describePushbackWait, evaluatePushbackClearance, sortPushbackQueue } from "./departure-control.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
 import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, flightRecordMatchesLiveAircraft, normalizeAircraftIdentifier, pairedReturnLeg, sameAircraftIdentity } from "./flight-identity.js";
 import { matchesFlightSearch } from "./flight-search.js";
@@ -784,9 +784,14 @@ function syncScheduled() {
       }
       continue;
     }
-    if (want.has(hex)) { p.nextDep = want.get(hex).d || null; p.holdForLive = !!want.get(hex).holding; continue; }
+    if (want.has(hex)) {
+      p.nextDep = want.get(hex).d || null;
+      p.holdForLive = !!want.get(hex).holding;
+      setPushbackWait(p, null);
+      continue;
+    }
     if (leave.has(hex)) {
-      if (!p.pushbackWaitReason) p.pushbackWaitReason = "pushback queue";
+      if (!p.pushbackWaitReason) setPushbackWait(p, "pushback queue");
       continue;
     }
     ap.release(hex); fleet.remove(hex); if (state.selected === hex) closeCard();
@@ -850,6 +855,21 @@ function pumpRegTypes() {
 }
 
 let lastPushbackStartedAt = 0;
+function setPushbackWait(p, reason, blockedBy = null) {
+  if (!reason) {
+    p.pushbackWaitReason = null;
+    p.pushbackWaitBlockedBy = null;
+    p.pushbackWaitSince = null;
+    return;
+  }
+  const blocker = blockedBy || null;
+  if (p.pushbackWaitReason !== reason || p.pushbackWaitBlockedBy !== blocker) {
+    p.pushbackWaitSince = Date.now();
+  }
+  p.pushbackWaitReason = reason;
+  p.pushbackWaitBlockedBy = blocker;
+}
+
 function startDeparture(p, d) {
   const ap = fleet.airport;
   const gate = p.plan?.gate;
@@ -861,15 +881,15 @@ function startDeparture(p, d) {
     Date.now(),
   );
   if (!clearance.allowed) {
-    p.pushbackWaitReason = clearance.reason;
+    setPushbackWait(p, clearance.reason, clearance.blockedBy || null);
     return false;
   }
   const selectedRunway = ap.chooseDepartureRunway(d.runway, state.boardList || []);
   const plan = gate && selectedRunway && ap.planTaxiOut(gate, selectedRunway.name, selectedRunway.source);
   // No taxi route from this stand: keep it parked rather than making it vanish.
-  if (!plan) { p.pushbackWaitReason = "no taxi route"; return false; }
+  if (!plan) { setPushbackWait(p, "no taxi route"); return false; }
   lastPushbackStartedAt = Date.now();
-  p.pushbackWaitReason = null;
+  setPushbackWait(p, null);
   p.departing = true; // only a listed departure with a clear pushback lane can start
   p.board = d;
   p.boardRunway = d.runway || null;
@@ -1131,7 +1151,13 @@ function statusLine(p, route) {
     const hold = p.holdForLive && state.boardFetchedAt
       ? ` That time has passed, but the board (last read at ${hm(state.boardFetchedAt)}) doesn't say it's boarding yet, so it may be delayed. It stays here until its transponder shows it moving.`
       : "";
-    return `At the gate. The airport's board says it landed${t ? ` at ${t}` : ""}.${next}${fa}${hold} Its transponder is off, so the gate is our guess.${service}`;
+    const pushbackWaitSeconds = Number.isFinite(p.pushbackWaitSince)
+      ? Math.max(0, Math.floor((Date.now() - p.pushbackWaitSince) / 1000))
+      : null;
+    const pushbackWait = p.pushbackWaitReason
+      ? ` Pushback is waiting: ${describePushbackWait(p.pushbackWaitReason, !!p.pushbackWaitBlockedBy)}${pushbackWaitSeconds == null ? "" : ` for ~${formatGroundCountdown(pushbackWaitSeconds)}`}.`
+      : "";
+    return `At the gate. The airport's board says it landed${t ? ` at ${t}` : ""}.${next}${fa}${hold}${pushbackWait} Its transponder is off, so the gate is our guess.${service}`;
   }
   if (p.mover) {
     const rw = p.plan?.runway ? `runway ${p.plan.runway}` : "the runway";
@@ -1401,11 +1427,14 @@ function renderList() {
         ? ` · scheduled pushback in ~${formatGroundCountdown(groundStatus.pushbackInSeconds)}`
         : " · scheduled pushback time reached")
       : "";
+    const pushbackWaitMeta = groundStatus?.pushbackWaitLabel
+      ? ` · ${groundStatus.pushbackWaitLabel}${groundStatus.pushbackWaitSeconds == null ? "" : ` · waiting ~${formatGroundCountdown(groundStatus.pushbackWaitSeconds)}`}`
+      : "";
     const progressBar = groundStatus?.kind === "servicing" && groundStatus.progressPercent != null
       ? `<span class="ground-state-progress" role="progressbar" aria-label="${groundStatus.label} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${groundStatus.progressPercent}"><span style="width:${groundStatus.progressPercent}%"></span></span>`
       : "";
     const groundMeta = groundStatus
-      ? `<small class="ground-state ${groundStatus.kind}">${groundStatus.label}${waitMeta}${progressMeta}${stageTimeMeta}${pushbackMeta}${groundStatus.simulated ? " · estimated" : ""}</small>${progressBar}`
+      ? `<small class="ground-state ${groundStatus.kind}">${groundStatus.label}${waitMeta}${progressMeta}${stageTimeMeta}${pushbackMeta}${pushbackWaitMeta}${groundStatus.simulated ? " · estimated" : ""}</small>${progressBar}`
       : "";
     return `<li><button data-hex="${p.hex}" class="${p.hex === state.selected ? "sel" : ""}" style="--c:${p.color}">
       <span class="dot"></span>

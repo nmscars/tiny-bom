@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { evaluatePushbackClearance, pushbackCorridor, sortPushbackQueue } from "../public/js/departure-control.js";
+import { describePushbackWait, evaluatePushbackClearance, pushbackCorridor, sortPushbackQueue } from "../public/js/departure-control.js";
 
 const gate = { busy: "A", door: { x: 0, y: 0 }, out: { x: 1, y: 0 } };
 const corridor = pushbackCorridor(gate);
@@ -13,7 +13,14 @@ assert.equal(evaluatePushbackClearance(candidate, [{ hex: "B", onGround: true, s
 assert.equal(evaluatePushbackClearance(candidate, [{ hex: "A", onGround: true, span: 36, pos: { x: 35, z: 0 } }], 0, 100000).allowed, true, "Ignore the candidate aircraft itself");
 assert.equal(evaluatePushbackClearance({ ...candidate, gate: { ...gate, busy: "B" } }, [], 0, 100000).reason, "stand occupied");
 assert.equal(evaluatePushbackClearance({ ...candidate, gate: null }, [], 0, 100000).allowed, false);
-console.log("Departure control audit passed: tug corridor, turnaround readiness, queue spacing and stand-side clearance.");
+assert.equal(describePushbackWait("turnaround incomplete"), "Ground handling incomplete");
+assert.equal(describePushbackWait("pushback queue"), "Waiting in pushback queue");
+assert.equal(describePushbackWait("pushback lane occupied"), "Pushback lane occupied");
+assert.equal(describePushbackWait("pushback lane occupied", true), "Pushback lane blocked by another aircraft");
+assert.equal(describePushbackWait("no taxi route"), "No taxi route to runway");
+assert.equal(describePushbackWait("unknown reason"), "Awaiting pushback");
+assert.equal(describePushbackWait(null), null);
+console.log("Departure control audit passed: tug corridor, turnaround readiness, queue spacing, stand-side clearance and wait explanations.");
 
 const ordered = sortPushbackQueue([
   { hex: "B", pushbackAt: 300 },

@@ -1,6 +1,23 @@
 // Gate-side departure control for estimated pushback operations.
 // This is a visual simulation safeguard, not an operational clearance system.
 
+const PUSHBACK_WAIT_LABELS = Object.freeze({
+  "stand unavailable": "Stand unavailable",
+  "stand occupied": "Stand occupied",
+  "turnaround incomplete": "Ground handling incomplete",
+  "pushback queue": "Waiting in pushback queue",
+  "pushback lane occupied": "Pushback lane occupied",
+  "invalid stand geometry": "Stand geometry unavailable",
+  "no taxi route": "No taxi route to runway",
+});
+
+export function describePushbackWait(reason, blockedByAircraft = false) {
+  if (reason === "pushback lane occupied" && blockedByAircraft) {
+    return "Pushback lane blocked by another aircraft";
+  }
+  return PUSHBACK_WAIT_LABELS[reason] || (reason ? "Awaiting pushback" : null);
+}
+
 function distanceToSegment(point, start, end) {
   const dx = end.x - start.x, dz = end.z - start.z;
   const length2 = dx * dx + dz * dz || 1;

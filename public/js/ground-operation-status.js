@@ -1,5 +1,6 @@
 // Concise status for aircraft shown in the ground-traffic list.
 // Simulated movement is explicitly labelled so it is not mistaken for a live report.
+import { describePushbackWait } from "./departure-control.js";
 const RUNWAY_HOLDS = Object.freeze({
   occupied: "Runway occupied",
   "wake-separation": "Wake separation",
@@ -20,6 +21,18 @@ const MOVEMENT_PHASES = Object.freeze({
   rollout: "Landing rollout",
   parked: "At stand",
 });
+
+function pushbackWaitDetails(plane, now) {
+  if (!plane?.pushbackWaitReason) return {};
+  const since = Number(plane.pushbackWaitSince);
+  const pushbackWaitSeconds = Number.isFinite(since) && since > 0
+    ? Math.floor(Math.max(0, now - since) / 1000)
+    : null;
+  return {
+    pushbackWaitLabel: describePushbackWait(plane.pushbackWaitReason, !!plane.pushbackWaitBlockedBy),
+    ...(pushbackWaitSeconds == null ? {} : { pushbackWaitSeconds }),
+  };
+}
 
 function heldStatus(plane, label) {
   const elapsed = Number(plane?.holdElapsed);
@@ -54,6 +67,7 @@ export function describeGroundOperation(plane, now = Date.now()) {
           ? Math.max(0, turnaround.nextEventSeconds)
           : null;
         return {
+          ...pushbackWaitDetails(plane, now),
           label: "Ready for departure",
           kind: "ready",
           simulated: true,
@@ -67,6 +81,7 @@ export function describeGroundOperation(plane, now = Date.now()) {
           ? Math.max(0, turnaround.nextEventSeconds)
           : null;
         return {
+          ...pushbackWaitDetails(plane, now),
           label: turnaround.label || "Ground handling",
           kind: "servicing",
           simulated: true,
@@ -75,6 +90,7 @@ export function describeGroundOperation(plane, now = Date.now()) {
         };
       }
       return {
+        ...pushbackWaitDetails(plane, now),
         label: turnaround?.label || "At stand",
         kind: "parked",
         simulated: true,
@@ -105,6 +121,7 @@ export const GROUND_OPERATION_FILTERS = Object.freeze([
   { id: "holding", label: "Holding" },
   { id: "servicing", label: "Servicing" },
   { id: "ready", label: "Ready" },
+  { id: "pushback", label: "Awaiting pushback" },
   { id: "parked", label: "Parked" },
   { id: "reported", label: "Reported" },
 ]);
@@ -115,5 +132,6 @@ export function matchesGroundOperationFilter(plane, filter = "all", now = Date.n
   const status = describeGroundOperation(plane, now);
   if (!status) return false;
   if (filter === "reported") return status.kind === "live" || status.kind === "stale";
+  if (filter === "pushback") return !!status.pushbackWaitLabel;
   return status.kind === filter || (filter === "holding" && status.kind === "held");
 }
