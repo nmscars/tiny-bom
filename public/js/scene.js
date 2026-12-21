@@ -569,6 +569,54 @@ export function buildScene(data, renderer) {
       for (let d = 40; d < length; d += 130) taxiGreen.push(a.clone().addScaledVector(dir, d).setY(0.82));
     }
   }
+  // Runway centre lines, green threshold bars, and approach lights that lead
+  // in to whichever runway end is in use (switched by info.setActiveRunway).
+  const rwCentreMat = glowMat(0xfff7e6, 3.5), thresholdMat = glowMat(0x34ff7a, 6), endMat = glowMat(0xff3b30, 6);
+  const approachMat = glowMat(0xfff4d8, 6.5), rabbitMat = glowMat(0xffffff, 13);
+  const approaches = new Map(); // runway end name -> { group, path: [Vector3] }
+  for (const rw of data.runways) {
+    const a = new THREE.Vector3(rw.a[0], 0, -rw.a[1]), b = new THREE.Vector3(rw.b[0], 0, -rw.b[1]);
+    const dir = b.clone().sub(a), length = dir.length(); dir.normalize();
+    const side = new THREE.Vector3(-dir.z, 0, dir.x);
+    const centre = [];
+    for (let d = 30; d < length - 30; d += 30) centre.push(a.clone().addScaledVector(dir, d).setY(1.1));
+    makeLightStrip(centre, rwCentreMat, 400);
+    rw.ends.forEach((name, k) => {
+      const thr = k === 0 ? a : b, out = k === 0 ? dir.clone().negate() : dir.clone();
+      const g = new THREE.Group(), pts = [], bar = [], path = [];
+      for (let d = 30; d <= 900; d += 30) {
+        const c = thr.clone().addScaledVector(out, d).setY(1.4);
+        path.unshift(c.clone().setY(2));
+        for (const o of [-1.5, 0, 1.5]) pts.push(c.clone().addScaledVector(side, o * 1.2)); // a short bar of 3
+      }
+      for (let o = -15; o <= 15; o += 3) bar.push(thr.clone().addScaledVector(out, 300).addScaledVector(side, o).setY(1.4)); // the 300 m crossbar
+      const thrPts = [], endPts = [];
+      for (let o = -rw.w / 2 + 2; o <= rw.w / 2 - 2; o += 4) {
+        thrPts.push(thr.clone().addScaledVector(out, 2).addScaledVector(side, o).setY(1.2));
+        const far = k === 0 ? b : a;
+        endPts.push(far.clone().addScaledVector(out, -2).addScaledVector(side, o).setY(1.2));
+      }
+      for (const [list, mat] of [[pts, approachMat], [bar, approachMat], [thrPts, thresholdMat], [endPts, endMat]]) {
+        const m = new THREE.Points(new THREE.BufferGeometry().setFromPoints(list), mat); m.renderOrder = 3; g.add(m);
+      }
+      const rabbit = new THREE.Points(new THREE.BufferGeometry().setFromPoints([path[0].clone()]), rabbitMat); rabbit.renderOrder = 4; g.add(rabbit);
+      g.visible = false; nightLights.add(g);
+      approaches.set(String(name), { group: g, path, rabbit });
+    });
+  }
+  let activeEnd = null;
+  info.setActiveRunway = (name) => {
+    activeEnd = name ? String(name) : null;
+    for (const [k, v] of approaches) v.group.visible = k === activeEnd;
+  };
+  const stepRabbit = (now) => {
+    const ap = activeEnd && approaches.get(activeEnd);
+    if (!ap || !nightLights.visible) return;
+    // the "running rabbit": a bright flash sweeping in towards the runway twice a second
+    const f = ((now / 1000) * 2) % 1, i = Math.min(ap.path.length - 1, Math.floor(f * ap.path.length));
+    ap.rabbit.geometry.attributes.position.setXYZ(0, ap.path[i].x, ap.path[i].y, ap.path[i].z);
+    ap.rabbit.geometry.attributes.position.needsUpdate = true;
+  };
   makeLightStrip(taxiBlue, taxiLightMat, 1600);
   makeLightStrip(taxiGreen, centreLightMat, 1000);
   // Floodlights: warm pools of light across the aprons.
@@ -703,6 +751,7 @@ export function buildScene(data, renderer) {
   info.setNight = (night) => { nightLights.visible = !!night; nightNow = !!night; city?.setNight(nightNow); for (const m of detailed) m.setNight(nightNow); for (const m of landmarks) m.setNight(nightNow); };
   info.modelsReady = Promise.all(waits);
   const tick = (now, dt, planes = new Map()) => {
+    stepRabbit(now);
     // Assign only compatible vehicles to active tasks and require a safe stand approach.
     const active = [...(planes?.values?.() || [])].filter((plane) =>
       plane.turnaround?.service && plane.plan?.gate && !plane.departing && plane.onGround && plane.mover?.done);

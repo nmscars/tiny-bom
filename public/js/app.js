@@ -1473,6 +1473,7 @@ function renderWeather() {
   const wx = state.weather;
   if (!el || !wx) return;
   const rw = fleet.airport?.defaultEnd()?.name;
+  airportInfo?.setActiveRunway?.(rw);
   const text = describeWeather(wx);
   el.hidden = false;
   el.textContent = rw ? `${text} · runway ${rw} in use` : text;
