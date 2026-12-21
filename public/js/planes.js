@@ -580,9 +580,10 @@ export class Fleet {
       const m = p.mover;
       if (!m || m.done || m.depart || m.arrivalHoldS === Infinity || m.arrivalHoldS === undefined || m.arrivalHoldComplete) continue;
       const nearHoldPoint = m.arrivalHoldS - m.s <= 260 && m.arrivalHoldS - m.s >= -0.05;
-      m.arrivalHold = nearHoldPoint && shouldHoldArrival(
-        runwayBusy(p), this.lastRunwayMovement, classifyWakeCategory(p.ac || {}), now,
-      );
+      const occupied = runwayBusy(p);
+      const separated = hasWakeSeparation(this.lastRunwayMovement, classifyWakeCategory(p.ac || {}), now);
+      m.arrivalHold = nearHoldPoint && (occupied || !separated);
+      p.runwayHoldReason = m.arrivalHold ? (occupied ? "occupied" : "wake-separation") : null;
     }
     for (const p of ground) {
       const m = p.mover;
@@ -590,16 +591,26 @@ export class Fleet {
       // leaving the stand frees the gate for the next arrival
       if (p.departing && m.s > 150 && this.airport) this.airport.release(p.hex);
       let hold = reservationBlocked.has(p.hex), stuck = false, rwyHold = false;
-      if (m.depart && m.phase === "lineup" && runwayBusy(p)) hold = rwyHold = true;
+      p.runwayHoldReason = null;
+      if (m.depart && m.phase === "lineup" && runwayBusy(p)) {
+        hold = rwyHold = true;
+        p.runwayHoldReason = "occupied";
+      }
       if (m.depart && m.phase === "lineup" && !runwayBusy(p) &&
-        !hasWakeSeparation(this.lastRunwayMovement, classifyWakeCategory(p.ac || {}), Date.now())) hold = rwyHold = true;
+        !hasWakeSeparation(this.lastRunwayMovement, classifyWakeCategory(p.ac || {}), Date.now())) {
+        hold = rwyHold = true;
+        p.runwayHoldReason = "wake-separation";
+      }
       if (m.depart && m.phase === "taxi") {
         // Stop short of the runway entry while another aircraft occupies it.
         const i = m.seg();
         let next = -1;
         for (let j = i; j < m.v.length; j++) if (m.v[j] >= 30) { next = j; break; }
         if (next > 0 && m.cum[next - 1] - m.s < 120 && m.cum[next - 1] - m.s > 3 &&
-          (runwayBusy(p) || !hasWakeSeparation(this.lastRunwayMovement, classifyWakeCategory(p.ac || {}), Date.now()))) hold = rwyHold = true;
+          (runwayBusy(p) || !hasWakeSeparation(this.lastRunwayMovement, classifyWakeCategory(p.ac || {}), Date.now()))) {
+          hold = rwyHold = true;
+          p.runwayHoldReason = runwayBusy(p) ? "occupied" : "wake-separation";
+        }
       }
       // Head-on: two planes about to use the same stretch of taxiway in opposite
       // directions. The one not yet on that stretch waits short of it.
