@@ -20,9 +20,9 @@ function merge(a, b) {
 }
 
 export async function getHistory() {
-  if (!snaps || Date.now() - loadedAt > 60e3) {
+  if (!snaps || Date.now() - loadedAt > 5e3) {
     const cache = await store();
-    const saved = await cache?.get(KEY).catch(() => null);
+    const saved = await cache?.get(KEY).catch((e) => { console.warn("history read failed", e?.message); return null; });
     snaps = merge(saved, snaps);
     loadedAt = Date.now();
   }
@@ -43,11 +43,12 @@ export async function recordHistory(acList, now = Date.now()) {
       Math.round(x.track ?? 0), Math.round(x.gs ?? 0), x.flight || "", x.t || "", x.r || ""]);
   list.push({ t: now, a });
   snaps = merge(list, []);
-  if (now - savedAt > 60e3) {
-    savedAt = now;
-    const cache = await store();
-    const saved = await cache?.get(KEY).catch(() => null);
-    snaps = merge(saved, snaps);
-    await cache?.set(KEY, snaps, { ttl: 2 * 3600, name: "position-history" }).catch(() => {});
-  }
+  // Save every snapshot straight away: visits can be a minute apart (the
+  // outside recorder), and each may land on a different server instance.
+  savedAt = now;
+  const cache = await store();
+  if (!cache) { console.warn("history: no runtime cache"); return; }
+  const saved = await cache.get(KEY).catch((e) => { console.warn("history read failed", e?.message); return null; });
+  snaps = merge(saved, snaps);
+  await cache.set(KEY, snaps, { ttl: 2 * 3600, name: "position-history" }).catch((e) => console.warn("history save failed", e?.message));
 }

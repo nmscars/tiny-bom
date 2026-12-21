@@ -151,7 +151,7 @@ export default async function handler(req, res) {
   try {
     const body = await getFlights();
     await learnGates(body.ac);
-    try { await recordHistory(body.ac); } catch { /* best-effort */ }
+    try { await recordHistory(body.ac); } catch (e) { console.warn("history record failed", e?.message); }
     res.setHeader("Cache-Control", "public, s-maxage=4, stale-while-revalidate=10");
     res.setHeader("Content-Type", "application/json");
     res.status(200).send(JSON.stringify(body));
