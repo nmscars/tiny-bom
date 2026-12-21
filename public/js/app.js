@@ -1117,10 +1117,11 @@ function renderList() {
   $("#count-arr").textContent = visiblePlanes().filter((p) => classify(p) === "arr").length;
   $("#count-dep").textContent = visiblePlanes().filter((p) => classify(p) === "dep").length;
   $("#count-ground").textContent = visiblePlanes().filter((p) => classify(p) === "ground").length;
+  $("#count-other").textContent = visiblePlanes().filter((p) => classify(p) === "other").length;
   placeTabInd();
   if (!items.length) {
     if (state.search.trim()) { setListHTML(ul, `<li class="empty">No flights match “${state.search.replace(/[&<>"]/g, "")}”. Try a flight number, registration, airline or destination.</li>`); return; }
-    const msg = { arr: "Nobody within 10 km of landing right now. The sky is having a quiet moment.", dep: "No departures climbing out right now. We wave them off at 5,000 ft.", ground: "Nothing on the ground is broadcasting right now." }[state.tab];
+    const msg = { arr: "Nobody within 10 km of landing right now. The sky is having a quiet moment.", dep: "No departures climbing out right now. We wave them off at 5,000 ft.", ground: "Nothing on the ground is broadcasting right now.", other: "No other aircraft are passing overhead right now." }[state.tab];
     setListHTML(ul, `<li class="empty">${state.lastOk ? msg : "Looking for planes…"}</li>`);
     return;
   }
@@ -1234,7 +1235,7 @@ function pruneDepartures() {
 // open on whichever list has something in it, until the visitor picks a tab
 function autoTab() {
   const n = (k) => visiblePlanes().filter((p) => classify(p) === k).length;
-  const pick = n("arr") ? "arr" : n("dep") ? "dep" : n("ground") ? "ground" : "arr";
+  const pick = n("arr") ? "arr" : n("dep") ? "dep" : n("ground") ? "ground" : n("other") ? "other" : "arr";
   if (pick !== state.tab) {
     state.tab = pick;
     document.querySelectorAll(".tabs button").forEach((x) => { x.classList.toggle("on", x.dataset.tab === pick); x.setAttribute("aria-selected", x.dataset.tab === pick); });
