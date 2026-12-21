@@ -16,6 +16,8 @@ import { describeWeatherFreshness } from "./weather-freshness.js";
 import { describeAircraftData } from "./aircraft-data.js";
 import { describeTrackingConfidence } from "./aircraft-tracking-confidence.js";
 import { describeRunwayHold } from "./runway-sequencing.js";
+import { describeGroundHold } from "./ground-hold.js";
+import { summarizeGroundTraffic } from "./ground-traffic-summary.js";
 import { loadAircraftModels, onAircraftModel, setAircraftEnvironment, setAircraftNight } from "./aircraft.js";
 
 window.__tinyBomStarted = true;
@@ -1078,6 +1080,9 @@ function statusLine(p, route) {
     const direction = p.departing ? "departure" : "arrival";
     return describeRunwayHold(p.runwayHoldReason, direction, p.runwayHoldInfo?.previousMovement, p.runwayHoldInfo?.followerCategory);
   }
+  if (p.groundHoldReason) {
+    return describeGroundHold(p.groundHoldReason, p.waited, p.groundHoldWith);
+  }
   if (!p.mover && !p.scheduled && p.onGround && p.fix && Date.now() - p.fix.t > GROUND_POSITION_STALE_MS) {
     const seconds = Math.round((Date.now() - p.fix.t) / 1000);
     return `No fresh ground position for ${seconds} seconds. The aircraft is held at its last confirmed location rather than being moved on an invented taxi route. It will update when a new position report arrives.`;
@@ -1287,11 +1292,24 @@ function renderBoard(ul) {
   state.boardShown = rows.map((r) => r.f);
 }
 
+function renderGroundTrafficPulse(summary) {
+  const breakdown = summary.holding
+    ? `<p class="ground-pulse-breakdown">${summary.runwayHolds} runway · ${summary.taxiwayHolds} taxiway · ${summary.otherHolds} other holds</p>`
+    : `<p class="ground-pulse-breakdown">No simulated ground holds detected.</p>`;
+  return `<li class="ground-pulse" aria-label="Estimated airport ground movement summary">
+    <div class="ground-pulse-heading"><strong>Estimated ground movements</strong><span>SIMULATION</span></div>
+    <div class="ground-pulse-counts"><span><b>${summary.moving}</b> moving</span><span><b>${summary.holding}</b> holding</span></div>
+    ${breakdown}
+    <p class="ground-pulse-note">Modelled movements only. Live ADS-B ground traffic is not included.</p>
+  </li>`;
+}
+
 function renderList() {
   const ul = $("#list");
   if (state.tab === "board") { placeTabInd(); renderBoard(ul); return; }
+  const visible = visiblePlanes();
   const items = [];
-  for (const p of visiblePlanes()) {
+  for (const p of visible) {
     const k = classify(p);
     if (k !== state.tab) continue;
     const ac = p.ac || {};
@@ -1301,19 +1319,20 @@ function renderList() {
     items.push(p);
   }
   items.sort((a, b) => (state.tab === "dep" ? kmFromBom(a) - kmFromBom(b) : kmFromBom(a) - kmFromBom(b)));
-  const traffic = summarizeTraffic(visiblePlanes(), classify);
+  const traffic = summarizeTraffic(visible, classify);
   $("#count-arr").textContent = traffic.arr;
   $("#count-dep").textContent = traffic.dep;
   $("#count-ground").textContent = traffic.ground;
   $("#count-other").textContent = traffic.other;
+  const groundPulse = state.tab === "ground" ? renderGroundTrafficPulse(summarizeGroundTraffic(visible)) : "";
   placeTabInd();
   if (!items.length) {
-    if (state.search.trim()) { setListHTML(ul, `<li class="empty">No flights match “${state.search.replace(/[&<>"]/g, "")}”. Try a flight number, registration, airline or destination.</li>`); return; }
+    if (state.search.trim()) { setListHTML(ul, groundPulse + `<li class="empty">No flights match “${state.search.replace(/[&<>"]/g, "")}”. Try a flight number, registration, airline or destination.</li>`); return; }
     const msg = { arr: "Nobody within 10 km of landing right now. The sky is having a quiet moment.", dep: "No departures climbing out right now. We wave them off at 5,000 ft.", ground: "Nothing on the ground is broadcasting right now.", other: "No other aircraft are passing overhead right now." }[state.tab];
-    setListHTML(ul, `<li class="empty">${state.lastOk ? t(msg) : t("Looking for planes…")}</li>`);
+    setListHTML(ul, groundPulse + `<li class="empty">${state.lastOk ? t(msg) : t("Looking for planes…")}</li>`);
     return;
   }
-  setListHTML(ul, items.map((p) => {
+  setListHTML(ul, groundPulse + items.map((p) => {
     const ac = p.ac || {};
     const remembered = aircraftRegistry.get(ac.hex);
     const registration = ac.r || remembered?.registration || null;
