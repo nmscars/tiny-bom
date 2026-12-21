@@ -195,6 +195,23 @@ body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
 .ground-pulse-counts b { margin-right: 4px; color: var(--ink); font-size: 17px; font-variant-numeric: tabular-nums; }
 .ground-pulse-breakdown { margin: 7px 0 0; color: var(--muted); font-size: 11px; }
 .ground-pulse-note { margin: 5px 0 0; color: var(--faint); font-size: 10px; line-height: 1.35; }
+
+#list li.stand-availability {
+  margin: 0 6px 8px;
+  padding: 10px 11px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255,255,255,.68);
+}
+.stand-availability-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.stand-availability-heading strong { font-size: 12px; font-weight: 650; }
+.stand-availability-heading b { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.stand-availability-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 9px; }
+.stand-availability-row { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: baseline; gap: 3px 6px; }
+.stand-availability-row > span:first-child { overflow: hidden; color: var(--muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.stand-availability-row > strong { color: var(--ink); font-size: 10px; font-variant-numeric: tabular-nums; }
+.stand-availability-track { grid-column: 1 / -1; display: block; height: 4px; overflow: hidden; border-radius: 99px; background: var(--line); }
+.stand-availability-track > span { display: block; height: 100%; border-radius: inherit; background: var(--ok); }
 .tabs button.warn::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 50%; background: var(--warn); vertical-align: middle; }
 
 /* ---------- plane card ---------- */
