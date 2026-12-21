@@ -149,19 +149,19 @@ export const LIVERIES = {
   SWR: { top: W, belly: W, fin: { style: "solid", signature: "swiss", c: ["#e2101b"] }, engine: W, name: "SWISS", nameColor: "#e2101b", font: "800" },
   UAL: { top: W, belly: "#c9ced3", bellyLine: -0.36, cheat: [{ c: "#0b2c5d", y0: -0.39, y1: -0.35, t0: 0.04, t1: 0.97 }], fin: { style: "united", signature: "united", c: ["#0b2f8c", "#5cb8f0", "#1f6fd0"] }, engine: "#1043b0", winglet: "#1043b0", name: "UNITED", nameColor: "#1f4fb0", font: "800" },
   AAL: { top: "#c9ced3", belly: "#c9ced3", fin: { style: "stripes", c: ["#9fb3c8", "#c8102e", "#0b3d91"] }, engine: "#c9ced3", name: "American", nameColor: "#0b3d91", font: "700" },
-  DAL: { top: W, belly: "#0b3366", bellyLine: -0.4, cheat: [{ c: "#0b3366", y0: -0.28, y1: -0.18, t0: 0.18, t1: 0.96 }], fin: { style: "delta", signature: "delta", c: ["#003366", "#c8102e", "#ffffff"], mark: "DAL", markColor: "#ffffff" }, engine: "#0b3366", name: "DELTA", nameColor: "#0b3366", font: "800" },
+  DAL: { top: W, belly: W, wedges: [{ c: "#1b2a5e", t0: 0, t1: 0.95, y0: -0.6 - 20, y1: -0.6 - 20, width: 40 }], fin: { style: "deltawidget", c: ["#1b2a5e", "#e01933", "#a8152c", "#c4102a"] }, engine: "#1b2a5e", winglet: "#1b2a5e", nameParts: [{ t: "▲ ", c: "#e01933" }, { t: "DELTA", c: "#1b2a5e" }], name: "▲ DELTA", nameColor: "#1b2a5e", font: "700" },
   THY: { top: W, belly: W, fin: { style: "turkish", signature: "turkish", c: ["#c8102e", "#ffffff"] }, engine: W, winglet: "#c8102e", name: "TURKISH AIRLINES", nameColor: "#1f3a8a", font: "700" },
   ALK: { top: W, belly: W, fin: { style: "solid", signature: "srilankan", c: ["#ffffff", "#e0242f", "#1aa34a", "#f08a1c"] }, engine: W, winglet: "#e0242f", name: "SriLankan", nameColor: "#2a6f8f", font: "500", fontFamily: "Georgia, 'Times New Roman', serif" },
   ETH: { top: W, belly: W, fin: { style: "solid", signature: "ethiopian", c: ["#ffffff", "#3a9a35", "#f7d417", "#e5262a"] }, engine: W, winglet: "#3a9a35", name: "Ethiopian", nameColor: "#e5262a", font: "600", fontFamily: "Georgia, 'Times New Roman', serif" },
   KQA: { top: W, belly: "#d9dcdc", bellyLine: -0.55, wedges: [{ c: "#d8232a", t0: 0.1, t1: 0.34, y0: 0.75, y1: -1.0, width: 0.5 }, { c: "#0a8a4a", t0: 0.02, t1: 0.26, y0: 0.55, y1: -1.25, width: 0.48 }], fin: { style: "solid", signature: "kenya", c: ["#d8232a", "#0a8a4a", "#ffffff"] }, engine: "#d8232a", winglet: "#d8232a", name: "Kenya Airways", tagline: "The Pride of Africa", nameColor: "#d8232a", font: "700" },
-  MSR: { top: W, belly: W, fin: { style: "solid", c: ["#00265d"] }, engine: W, name: "EGYPTAIR", nameColor: "#00265d", font: "700" },
+  MSR: { top: W, belly: W, wedges: [{ c: "#12306b", t0: 0.81, t1: 0.91, y0: -0.7, y1: 0.6, width0: 0.153, width1: 0.34 }, { c: "#2aa6d6", t0: 0.79, t1: 0.89, y0: -0.7, y1: 0.6, width0: 0.099, width1: 0.22 }, { c: "#1f6fb5", t0: 0.77, t1: 0.87, y0: -0.7, y1: 0.6, width0: 0.117, width1: 0.26 }, { c: "#8fd3ef", t0: 0.75, t1: 0.85, y0: -0.7, y1: 0.6, width0: 0.072, width1: 0.16 }, { c: "#12306b", t0: 0.73, t1: 0.83, y0: -0.7, y1: 0.6, width0: 0.099, width1: 0.22 }], fin: { style: "egyptair", c: ["#12306b", "#2aa6d6", "#8fd3ef", "#ffffff"] }, engine: W, winglet: "#12306b", name: "EGYPTAIR", nameColor: "#12306b", font: "italic 800", title: { fromNose: 0.27, len: 0.26, a0: 0.35, a1: 1.2, h: 300, size: 200 } },
   RJA: { top: "#2c3936", belly: "#ece4d2", bellyLine: -0.5, cheat: [{ c: "#c9a24a", y0: -0.53, y1: -0.47, t0: 0.02, t1: 0.97 }], wedges: [{ c: "#d4202f", t0: 0.72, t1: 0.92, y0: -0.62, y1: -0.85, width0: 0.04, width1: 0.18 }, { c: "#2f8a4a", t0: 0.7, t1: 0.88, y0: -0.72, y1: -0.95, width0: 0.02, width1: 0.05 }], fin: { style: "solid", signature: "jordanian", c: ["#2c3936", "#c9a24a", "#d4202f"] }, engine: "#2c3936", winglet: "#d4202f", name: "ROYAL JORDANIAN", nameArabic: "الملكية الأردنية", nameColor: "#c9a24a", font: "500", fontFamily: "Georgia, 'Times New Roman', serif" },
   JZR: { top: W, belly: W, rear: { t: 0.24, slant: 0.05, c: ["#1aa7e0", "#47bfee", "#0d6fc4", "#1c4fa8", "#7fd3f5"] }, fin: { style: "mosaic", c: ["#1aa7e0", "#47bfee", "#0d6fc4", "#1c4fa8", "#7fd3f5"] }, engine: "#1a8fd6", winglet: "#47bfee", name: "Jazeera", nameColor: "#1a8fd6", font: "700" },
   UBG: { top: W, belly: "#1f5aa6", bellyLine: -0.5, fin: { style: "diag", c: ["#1f5aa6", "#e2231a", "#ffffff"] }, engine: W, name: "US-BANGLA", nameColor: "#1f5aa6", font: "700" },
   BBC: { top: W, belly: W, wedges: [{ c: "#d4202a", t0: 0.08, t1: 0.92, y0: -0.3, y1: -0.85, width: 0.1 }, { c: "#00704a", t0: 0.02, t1: 0.85, y0: -0.08, y1: -0.68, width: 0.12 }], fin: { style: "solid", signature: "biman", c: ["#ffffff", "#d4202a", "#00704a"] }, engine: W, winglet: "#d4202a", name: "BANGLADESH AIRLINES", nameColor: "#00704a", font: "700" },
   QFA: { top: W, belly: "#e2e3e2", bellyLine: -0.58, cheat: [{ c: "#e0001b", y0: -0.25, y1: -0.17, t0: 0.18, t1: 0.97 }], fin: { style: "qantas", signature: "qantas", c: ["#d71920", "#ffffff"], mark: "QFA", markColor: "#ffffff" }, engine: "#f4f3f0", winglet: "#d71920", name: "QANTAS", nameColor: "#d71920", font: "700" },
-  ACA: { top: W, belly: "#111111", bellyLine: -0.5, fin: { style: "solid", c: ["#111111"] }, engine: "#111111", name: "AIR CANADA", nameColor: "#111111", font: "700" },
-  AFL: { top: "#e8eaed", belly: "#e8eaed", cheat: [{ c: "#0b3d91", y0: -0.25, y1: -0.15 }], fin: { style: "bands", c: ["#ffffff", "#0b3d91", "#d4202a", "#ffffff"] }, engine: W, name: "AEROFLOT", nameColor: "#0b3d91", font: "700" },
+  ACA: { top: "#eef0f2", belly: "#eef0f2", wedges: [{ c: "#1a1a1a", t0: 0, t1: 0.95, y0: -0.62 - 20, y1: -0.62 - 20, width: 40 }], fin: { style: "aircanada", c: ["#111111", "#d52b1e", "#ffffff"] }, engine: "#1a1a1a", winglet: "#111111", name: "AIR CANADA", nameColor: "#111111", font: "800" },
+  AFL: { top: W, belly: W, wedges: [{ c: "#d9262e", t0: 0, t1: 0.33, y0: 0.62, y1: -0.62, width: 0.12 }, { c: "#1b2f7a", t0: 0, t1: 0.32, y0: 0.48 - 20, y1: -0.75 - 20, width: 40 }], fin: { style: "aeroflot", c: ["#1b2f7a", "#ffffff", "#2a62c9", "#d9262e"] }, engine: "#1b2f7a", winglet: "#1b2f7a", name: "AEROFLOT", nameColor: "#1b2f7a", font: "800" },
   FDX: { top: W, belly: "#c2c4c6", bellyLine: -0.55, fin: { style: "fedex", signature: "fedex", c: ["#4d148c", "#ffffff", "#ff6200"] }, engine: "#4d148c", winglet: "#4d148c", name: "FedEx", nameParts: [{ t: "Fed", c: "#4d148c" }, { t: "Ex", c: "#ff6200" }], nameColor: "#4d148c", font: "800" },
   UPS: { top: W, belly: "#3b2415", bellyLine: -1.25, sweep: [0.62, 4.4], bellyEdge: { c: "#f5b21b", w: 0.16 }, fin: { style: "solid", signature: "ups", c: ["#3b2415", "#f5b21b"] }, engine: W, winglet: "#3b2415", name: "Worldwide Services", nameColor: "#4a4a4c", font: "500", title: { fromNose: 0.13, len: 0.3, a0: 0.45, a1: 1.12, h: 176, size: 110 } },
   DHK: { top: "#ffcc00", belly: "#ffcc00", cheat: [{ c: "#d40511", y0: -0.22, y1: -0.1 }], fin: { style: "dhl", signature: "dhl", c: ["#ffcc00", "#d40511"] }, engine: "#ffcc00", winglet: "#d40511", name: "DHL", nameColor: "#d40511", font: "italic 900" },
@@ -172,14 +172,14 @@ export const LIVERIES = {
   ANA: { top: W, belly: "#d8dde1", bellyLine: -0.55, cheat: [{ c: "#173d78", y0: 0.02, y1: 0.15, t0: 0.05, t1: 0.94 }, { c: "#36a9d6", y0: -0.05, y1: 0.02, t0: 0.05, t1: 0.94 }], fin: { style: "ana", c: ["#173d78", "#2f5fc0", "#7fc7ef", "#ffffff"] }, engine: "#e5e8ec", winglet: "#173d78", name: "ANA", nameColor: "#173d78", font: "italic 800", title: { fromNose: 0.1, len: 0.1, a0: 0.3, a1: 0.9, h: 180, size: 160 } },
   JAL: { top: W, belly: "#ececea", bellyLine: -0.55, cheat: [{ c: "#c8102e", y0: -0.25, y1: -0.17, t0: 0.18, t1: 0.98 }], fin: { style: "jal", signature: "jal", c: ["#ffffff", "#c8102e"], mark: "JAL", markColor: "#ffffff" }, engine: W, winglet: "#c8102e", name: "JAPAN AIRLINES", nameColor: "#222222", font: "700" },
   KAL: { top: "#f3f3ef", belly: "#e8e8e5", bellyLine: -0.55, cheat: [{ c: "#173b74", y0: -0.25, y1: -0.17, t0: 0.18, t1: 0.96 }], fin: { style: "korean", signature: "korean", c: ["#f8fafb", "#173b74", "#e04c55"], mark: "KAL", markColor: "#173b74" }, engine: W, winglet: "#173b74", name: "KOREAN AIR", nameColor: "#173b74", font: "700" },
-  CCA: { top: W, belly: W, cheat: [{ c: "#a91d2a", y0: -0.28, y1: -0.2 }], fin: { style: "solid", c: ["#b51f2e"] }, engine: W, winglet: "#b51f2e", name: "AIR CHINA", nameColor: "#b51f2e", font: "700" },
-  CSN: { top: W, belly: W, fin: { style: "bands", c: ["#1768a8", "#65a9d6", "#ffffff", "#1768a8"] }, engine: W, winglet: "#1768a8", name: "CHINA SOUTHERN", nameColor: "#1768a8", font: "700" },
-  CES: { top: W, belly: W, fin: { style: "bands", c: ["#1f3f87", "#e04b3f", "#ffffff", "#1f3f87"] }, engine: W, winglet: "#1f3f87", name: "CHINA EASTERN", nameColor: "#1f3f87", font: "700" },
+  CCA: { top: W, belly: W, cheat: [{ c: "#1f4e9e", y0: -0.3, y1: -0.22 }, { c: "#1f4e9e", y0: -0.19, y1: -0.165 }], fin: { style: "airchina", c: ["#ffffff", "#d7192b"] }, engine: W, winglet: W, name: "AIR CHINA", nameColor: "#111111", font: "800" },
+  CSN: { top: W, belly: W, cheat: [{ c: "#0b5aa8", y0: -0.3, y1: -0.2 }], fin: { style: "csn", c: ["#2a7fd0", "#e0262f"] }, engine: W, winglet: "#2a7fd0", nameParts: [{ t: "中國南方航空  ", c: "#0b5aa8" }, { t: "CHINA SOUTHERN", c: "#0b5aa8" }], name: "中國南方航空  CHINA SOUTHERN", nameColor: "#0b5aa8", font: "700" },
+  CES: { top: W, belly: W, fin: { style: "chinaeastern", c: ["#ffffff", "#e0262f", "#1f3f87"] }, engine: W, winglet: W, nameParts: [{ t: "中國東方航空  ", c: "#e0262f" }, { t: "CHINA EASTERN", c: "#1f3f87" }], name: "中國東方航空  CHINA EASTERN", nameColor: "#1f3f87", font: "700" },
   AAR: { top: W, belly: W, fin: { style: "checker", c: ["#7a5f43", "#b49a75", "#f3eee5"] }, engine: W, winglet: "#7a5f43", name: "ASIANA", nameColor: "#7a5f43", font: "700" },
   AUA: { top: W, belly: W, cheat: [{ c: "#d81e05", y0: -0.26, y1: -0.18 }], fin: { style: "solid", c: ["#d81e05"] }, engine: W, winglet: "#d81e05", name: "AUSTRIAN", nameColor: "#d81e05", font: "700" },
   FIN: { top: W, belly: W, fin: { style: "solid", c: ["#0b1560"] }, engine: W, winglet: "#0b1560", name: "FINNAIR", nameColor: "#0b1560", font: "700" },
   AZG: { top: W, belly: "#e9eceb", bellyLine: -0.52, fin: { style: "diag", c: ["#00804a", "#b9c9c0", "#ffffff"] }, engine: W, name: "SILK WAY WEST", nameColor: "#00804a", font: "700" },
-  IAW: { top: W, belly: W, fin: { style: "bands", c: ["#0c6f3b", "#ffffff", "#c8102e", "#0c6f3b"] }, engine: W, name: "IRAQI AIRWAYS", nameColor: "#0c6f3b", font: "700" },
+  IAW: { top: W, belly: W, wedges: [{ c: "#1d7a3c", t0: 0, t1: 0.46, y0: 0.05, y1: 0.18, width0: 0.75, width1: 0.02 }, { c: "#62b843", t0: 0, t1: 0.42, y0: 0.5, y1: 0.28, width0: 0.18, width1: 0.01 }, { c: "#1d7a3c", t0: 0.55, t1: 0.8, y0: -0.82, y1: -0.4, width0: 0.38, width1: 0.03 }, { c: "#62b843", t0: 0.57, t1: 0.78, y0: -0.56, y1: -0.33, width0: 0.12, width1: 0.01 }], fin: { style: "iraqi", c: ["#1d7a3c", "#62b843", "#ffffff"] }, engine: W, winglet: "#1d7a3c", name: "Iraqi airways", nameColor: "#1d7a3c", font: "700", title: { fromNose: 0.08, len: 0.3, a0: 0.3, a1: 1.15, h: 300, size: 200 } },
   IRA: { top: W, belly: W, fin: { style: "bands", c: ["#0b4ea2", "#ffffff", "#0b6b3a"] }, engine: W, name: "IRAN AIR", nameColor: "#0b4ea2", font: "700" },
   PIA: { top: W, belly: "#0b6b3a", bellyLine: -0.5, fin: { style: "solid", c: ["#0b6b3a"] }, engine: "#0b6b3a", name: "PIA", nameColor: "#0b6b3a", font: "800" },
   MDV: { top: W, belly: W, fin: { style: "bands", c: ["#e85a1d", "#ffffff", "#008b83"] }, engine: W, winglet: "#e85a1d", name: "MALDIVIAN", nameColor: "#e85a1d", font: "700" },
@@ -209,7 +209,7 @@ export const LIVERIES = {
   MAU: { top: W, belly: W, wedges: [{ c: "#c8102e", t0: 0, t1: 0.25, y0: 0.1, y1: -0.8, width0: 2.0, width1: 0.3 }, { c: W, t0: 0.02, t1: 0.24, y0: -0.62, y1: -0.92, width: 0.07 }], fin: { style: "solid", signature: "mauritius", c: ["#c8102e", "#ffffff"] }, engine: W, winglet: "#c8102e", name: "AIR MAURITIUS", nameColor: "#c8102e", font: "800" },
   SEY: { top: W, belly: W, wedges: [{ c: "#1d4f9c", t0: 0, t1: 0.26, y0: -0.1, y1: -0.7, width0: 1.6, width1: 0.25 }, { c: "#14a3a5", t0: 0, t1: 0.2, y0: 0.45, y1: 0.0, width0: 0.6, width1: 0.1 }, { c: "#3bb33a", t0: 0, t1: 0.12, y0: 0.75, y1: 0.5, width0: 0.3, width1: 0.06 }], fin: { style: "solid", signature: "seychelles", c: ["#e2263b", "#8cc63f", "#f2d12e", "#1d4f9c", "#ffffff"] }, engine: W, winglet: "#e2263b", name: "airseychelles", nameColor: "#1d4f9c", font: "600" },
   ATC: { top: W, belly: W, wedges: [{ c: "#1a9a3a", t0: 0, t1: 0.32, y0: -15.94, y1: -21.29, width: 40 }, { c: "#ffffff", t0: 0, t1: 0.32, y0: -16.14, y1: -21.48, width: 40 }, { c: "#2a8fd6", t0: 0, t1: 0.32, y0: -16.49, y1: -21.84, width: 40 }], fin: { style: "tanzania", c: ["#4fb0ea", "#8fd0f5", "#ffffff", "#e8962e", "#7a4a14"] }, engine: "#2a7fd0", winglet: "#2a8fd6", name: "Air Tanzania", tagline: "The Wings of Kilimanjaro", taglineColor: "#2e9e46", taglineSize: 46, nameColor: "#2a8fd6", font: "800", title: { fromNose: 0.08, len: 0.32, a0: 0.3, a1: 1.55, h: 260, size: 140 } },
-  UZB: { top: W, belly: W, cheat: [{ c: "#0099b5", y0: -0.26, y1: -0.2 }, { c: "#1eb53a", y0: -0.32, y1: -0.26 }], fin: { style: "bands", c: ["#0099b5", "#ffffff", "#1eb53a"] }, engine: W, winglet: "#0099b5", name: "UZBEKISTAN", nameColor: "#0b4a8f", font: "700" },
+  UZB: { top: W, belly: W, wedges: [{ c: "#1f9ad6", t0: 0, t1: 0.84, y0: 20.93, y1: 20.93, width: 40 }, { c: "#1f9ad6", t0: 0.84, t1: 0.9, y0: 20.93, y1: 21.2, width: 40 }, { c: "#2e9e3f", t0: 0.03, t1: 0.82, y0: -0.7, y1: -0.62, width: 0.08 }], fin: { style: "uzbek", c: ["#1f9ad6", "#f2d22e", "#2e9e3f"] }, engine: "#1f9ad6", winglet: "#1f9ad6", name: "UZBEKISTAN", nameColor: "#1a4d9e", font: "700" },
   DRK: { top: W, belly: W, cheat: [{ c: "#f7a21b", y0: -0.28, y1: -0.2 }], fin: { style: "diag", c: ["#f7c51b", "#e8641c", "#ffffff"] }, engine: W, winglet: "#e8641c", name: "DRUKAIR", nameColor: "#b0331a", font: "700" },
   BTN: { top: W, belly: W, fin: { style: "diag", c: ["#e86f1c", "#f7c51b", "#ffffff"] }, engine: W, winglet: "#e86f1c", name: "BHUTAN AIRLINES", nameColor: "#e86f1c", font: "700" },
   ELY: { top: W, belly: W, cheat: [{ c: "#0a3a8c", y0: -0.24, y1: -0.18 }], fin: { style: "solid", c: ["#0a3a8c"] }, engine: W, winglet: "#0a3a8c", name: "EL AL", nameColor: "#0a3a8c", font: "700" },
@@ -220,7 +220,7 @@ export const LIVERIES = {
   ITY: { top: W, belly: W, fin: { style: "solid", c: ["#0a4fa3"] }, engine: W, winglet: "#0a4fa3", name: "ITA AIRWAYS", nameColor: "#0a4fa3", font: "600" },
   IBE: { top: W, belly: W, fin: { style: "bands", c: ["#d7192d", "#f8b500", "#d7192d"] }, engine: W, winglet: "#d7192d", name: "IBERIA", nameColor: "#d7192d", font: "700" },
   SAS: { top: "#1f2fbf", belly: "#1f2fbf", wedges: [{ c: "#e8402a", t0: 0.40, t1: 0.415, y0: 0.4, y1: 0.4, width: 1.2 }, { c: "#ffffff", t0: 0.416, t1: 0.421, y0: 0.4, y1: 0.4, width: 1.2 }, { c: "#e8402a", t0: 0.425, t1: 0.44, y0: 0.4, y1: 0.4, width: 1.2 }, { c: "#ffd200", t0: 0.455, t1: 0.465, y0: 0.4, y1: 0.4, width: 1.2 }, { c: "#e8402a", t0: 0.48, t1: 0.495, y0: 0.4, y1: 0.4, width: 1.2 }, { c: "#ffffff", t0: 0.496, t1: 0.501, y0: 0.4, y1: 0.4, width: 1.2 }], fin: { style: "sas80", c: ["#1f2fbf", "#ffffff"] }, engine: "#1f2fbf", winglet: "#1f2fbf", name: "SAS", nameColor: "#ffffff", font: "italic 800", fontFamily: "Georgia, 'Times New Roman', serif", title: { fromNose: 0.08, len: 0.25, a0: 0.2, a1: 1.6, h: 320, size: 300 } },
-  KZR: { top: W, belly: W, fin: { style: "solid", c: ["#7a2132"] }, engine: W, winglet: "#c9a35a", name: "AIR ASTANA", nameColor: "#7a2132", font: "600" },
+  KZR: { top: W, belly: W, fin: { style: "astana", c: ["#1b2a6b", "#e0b53a"] }, engine: W, winglet: "#1b2a6b", name: "air astana", nameColor: "#1b2a6b", font: "700" },
   MGL: { top: W, belly: W, fin: { style: "bands", c: ["#c4272f", "#0066b3", "#c4272f"] }, engine: W, name: "MIAT", nameColor: "#0066b3", font: "700" },
   // cargo
   SQC: { top: W, belly: W, fin: { style: "bands", c: ["#f0a800", "#1d3c78", "#1d3c78", "#1d3c78"] }, engine: W, winglet: "#1d3c78", name: "SINGAPORE AIRLINES CARGO", nameColor: "#1d3c78", font: "500" },
@@ -250,7 +250,7 @@ export const LIVERIES = {
   EVA: { top: W, belly: W, cheat: [{ c: "#0b6b50", y0: -0.24, y1: -0.17, t0: 0.18, t1: 0.96 }], fin: { style: "bands", c: ["#007b50", "#ffffff", "#007b50"], mark: "EVA", markColor: "#ffffff" }, engine: "#007b50", winglet: "#007b50", name: "EVA AIR", nameColor: "#007b50", font: "700" },
   CAL: { top: W, belly: W, cheat: [{ c: "#b21e23", y0: -0.25, y1: -0.17, t0: 0.18, t1: 0.96 }], fin: { style: "bands", c: ["#b21e23", "#ffffff", "#0b4d8c"], mark: "CAL", markColor: "#ffffff" }, engine: W, winglet: "#b21e23", name: "CHINA AIRLINES", nameColor: "#b21e23", font: "700" },
   ANZ: { top: W, belly: "#25282c", bellyLine: -0.56, cheat: [{ c: "#22272d", y0: -0.24, y1: -0.17 }], fin: { style: "solid", signature: "airnewzealand", c: ["#101214", "#e7e8e8"], mark: "ANZ", markColor: "#ffffff" }, engine: "#e5e7e8", winglet: "#101214", name: "AIR NEW ZEALAND", nameColor: "#24282d", font: "700" },
-  RAM: { top: W, belly: "#c8102e", bellyLine: -0.5, cheat: [{ c: "#0b6b3a", y0: -0.26, y1: -0.2 }], fin: { style: "solid", signature: "royalmaroc", c: ["#c8102e", "#0b6b3a"], mark: "RAM", markColor: "#ffffff" }, engine: W, winglet: "#0b6b3a", name: "ROYAL AIR MAROC", nameColor: "#c8102e", font: "700" },
+  RAM: { top: W, belly: W, cheat: [{ c: "#1d8a4e", y0: -0.24, y1: -0.205 }, { c: "#d22630", y0: -0.3, y1: -0.265 }], fin: { style: "ram", c: ["#ffffff", "#d22630", "#1d8a4e"] }, engine: W, winglet: W, name: "royal air maroc", nameColor: "#d22630", font: "700" },
   RWD: { top: W, belly: "#0c3975", bellyLine: -0.5, cheat: [{ c: "#e6b52d", y0: -0.25, y1: -0.19 }, { c: "#178b58", y0: -0.32, y1: -0.27 }], fin: { style: "bands", c: ["#0c3975", "#f1c232", "#178b58"] }, engine: "#0c3975", winglet: "#178b58", name: "RWANDAIR", nameColor: "#0c3975", font: "700" },
   SFR: { top: W, belly: "#0b2c4d", bellyLine: -0.54, cheat: [{ c: "#d7e1e7", y0: -0.25, y1: -0.18 }], fin: { style: "diag", c: ["#0b2c4d", "#d7e1e7", "#0b2c4d"] }, engine: W, winglet: "#0b2c4d", name: "flySafair", nameColor: "#0b2c4d", font: "700" },
   BEL: { top: W, belly: "#162c55", bellyLine: -0.53, cheat: [{ c: "#e36c35", y0: -0.25, y1: -0.19 }], fin: { style: "solid", signature: "brussels", c: ["#142c57", "#e86d35"], mark: "BEL", markColor: "#ffffff" }, engine: W, winglet: "#e36c35", name: "brussels airlines", nameColor: "#142c57", font: "700" },
@@ -1439,6 +1439,133 @@ function drawFin(liv, mirror = false) {
       }
       g.fillStyle = c[1]; g.beginPath(); g.arc(ox, oy, S * 0.2, 0, Math.PI * 2); g.fill();
       g.fillStyle = c[2]; g.beginPath(); g.moveTo(0, S * 0.78); g.lineTo(S * 0.55, S); g.lineTo(0, S); g.closePath(); g.fill();
+      break;
+    }
+    case "iraqi": {
+      // Green fin, lighter at the root, with white arcs and the white bird.
+      const gr = g.createLinearGradient(0, 0, 0, S); gr.addColorStop(0, c[0]); gr.addColorStop(1, c[1]);
+      g.fillStyle = gr; g.fillRect(0, 0, S, S);
+      g.strokeStyle = c[2]; g.lineWidth = 4;
+      g.beginPath(); g.arc(S * 1.25, S * 0.55, S * 0.9, Math.PI * 0.78, Math.PI * 1.3); g.stroke();
+      g.beginPath(); g.arc(S * 1.4, S * 0.65, S * 0.85, Math.PI * 0.8, Math.PI * 1.25); g.stroke();
+      g.fillStyle = c[2]; g.beginPath();
+      g.moveTo(S * 0.72, S * 0.55); g.quadraticCurveTo(S * 0.5, S * 0.42, S * 0.22, S * 0.5);
+      g.quadraticCurveTo(S * 0.42, S * 0.52, S * 0.5, S * 0.58); g.quadraticCurveTo(S * 0.38, S * 0.6, S * 0.3, S * 0.68);
+      g.quadraticCurveTo(S * 0.55, S * 0.64, S * 0.72, S * 0.55); g.closePath(); g.fill();
+      break;
+    }
+    case "astana": {
+      // Navy fin with a gold diamond and a navy curl inside it.
+      g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
+      const cx = S * 0.52, cy = S * 0.5, r = S * 0.17;
+      g.fillStyle = c[1]; g.beginPath();
+      g.moveTo(cx, cy - r); g.lineTo(cx + r, cy); g.lineTo(cx, cy + r); g.lineTo(cx - r, cy); g.closePath(); g.fill();
+      g.strokeStyle = c[0]; g.lineWidth = S * 0.03; g.lineCap = "round";
+      g.beginPath(); g.arc(cx - r * 0.18, cy - r * 0.2, r * 0.28, Math.PI * 0.2, Math.PI * 1.7); g.stroke();
+      g.beginPath(); g.arc(cx + r * 0.18, cy + r * 0.2, r * 0.28, Math.PI * 1.2, Math.PI * 0.7); g.stroke();
+      break;
+    }
+    case "aeroflot": {
+      // Navy fin crossed by white, blue and red diagonal stripes.
+      g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
+      const stripe = (col, o, w) => {
+        g.fillStyle = col; g.beginPath();
+        g.moveTo(-S * 0.2 + o, 0); g.lineTo(-S * 0.2 + o + w, 0);
+        g.lineTo(S * 0.9 + o + w, S); g.lineTo(S * 0.9 + o, S); g.closePath(); g.fill();
+      };
+      stripe(c[1], -S * 0.2, S * 0.13); stripe(c[2], -S * 0.07, S * 0.11); stripe(c[3], S * 0.04, S * 0.13);
+      break;
+    }
+    case "airchina": {
+      // White fin with the red phoenix: a stack of curling strokes.
+      g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
+      g.strokeStyle = c[1]; g.lineCap = "round"; g.lineWidth = S * 0.06;
+      g.translate(S * 0.55, S * 0.5); g.scale(1.35, 1.35); g.translate(-S * 0.55, -S * 0.5);
+      const cx = S * 0.55, cy = S * 0.5;
+      g.beginPath(); g.arc(cx, cy - S * 0.08, S * 0.1, Math.PI * 0.9, Math.PI * 2.2); g.stroke();
+      g.beginPath(); g.arc(cx - S * 0.02, cy + S * 0.04, S * 0.12, Math.PI * 1.1, Math.PI * 2.1); g.stroke();
+      g.beginPath(); g.moveTo(cx - S * 0.1, cy + S * 0.04); g.quadraticCurveTo(cx - S * 0.12, cy + S * 0.2, cx + S * 0.04, cy + S * 0.22); g.stroke();
+      g.beginPath(); g.moveTo(cx + S * 0.1, cy + S * 0.04); g.quadraticCurveTo(cx + S * 0.08, cy + S * 0.18, cx - S * 0.02, cy + S * 0.24); g.stroke();
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      break;
+    }
+    case "chinaeastern": {
+      // White fin with a red swallow wing and a blue tail stroke.
+      g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
+      g.fillStyle = c[1]; g.beginPath();
+      g.moveTo(S * 0.85, S * 0.3); g.lineTo(S * 0.4, S * 0.33);
+      g.quadraticCurveTo(S * 0.18, S * 0.5, S * 0.42, S * 0.72);
+      g.quadraticCurveTo(S * 0.32, S * 0.5, S * 0.5, S * 0.4); g.closePath(); g.fill();
+      g.fillStyle = c[2]; g.beginPath();
+      g.moveTo(S * 0.9, S * 0.5); g.quadraticCurveTo(S * 0.55, S * 0.44, S * 0.42, S * 0.62);
+      g.quadraticCurveTo(S * 0.6, S * 0.54, S * 0.88, S * 0.56); g.closePath(); g.fill();
+      break;
+    }
+    case "csn": {
+      // Sky-blue fin with the red kapok flower: five rounded petals.
+      g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
+      g.fillStyle = c[1];
+      for (let k = 0; k < 5; k++) {
+        const an = -Math.PI / 2 + k * Math.PI * 2 / 5;
+        g.beginPath(); g.ellipse(S * 0.55 + Math.cos(an) * S * 0.08, S * 0.5 + Math.sin(an) * S * 0.08, S * 0.07, S * 0.045, an, 0, Math.PI * 2); g.fill();
+      }
+      g.beginPath(); g.arc(S * 0.55, S * 0.5, S * 0.04, 0, Math.PI * 2); g.fill();
+      break;
+    }
+    case "aircanada": {
+      // Black fin with a red disc, white ring and a white maple leaf.
+      g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
+      g.fillStyle = c[2]; g.beginPath(); g.arc(S * 0.55, S * 0.5, S * 0.16, 0, Math.PI * 2); g.fill();
+      g.fillStyle = c[1]; g.beginPath(); g.arc(S * 0.55, S * 0.5, S * 0.14, 0, Math.PI * 2); g.fill();
+      g.fillStyle = c[2]; g.beginPath();
+      const L = [[0,-0.1],[0.02,-0.05],[0.06,-0.07],[0.05,-0.01],[0.09,0],[0.05,0.03],[0.06,0.05],[0.01,0.04],[0.01,0.1],[-0.01,0.1],[-0.01,0.04],[-0.06,0.05],[-0.05,0.03],[-0.09,0],[-0.05,-0.01],[-0.06,-0.07],[-0.02,-0.05]];
+      L.forEach(([x, y], k) => (k ? g.lineTo : g.moveTo).call(g, S * (0.55 + x), S * (0.5 + y))); g.closePath(); g.fill();
+      break;
+    }
+    case "deltawidget": {
+      // Navy fin with the red widget: a big triangle in three red facets.
+      g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
+      const A = [S * 0.15, S * 0.1], B = [S * 0.75, S * 0.1], C = [S * 0.3, S * 0.9], M = [S * 0.42, S * 0.4];
+      const tri = (col, p, q, r) => { g.fillStyle = col; g.beginPath(); g.moveTo(...p); g.lineTo(...q); g.lineTo(...r); g.closePath(); g.fill(); };
+      tri(c[1], A, B, M); tri(c[2], A, M, C); tri(c[3], B, M, C);
+      break;
+    }
+    case "ram": {
+      // White fin: a red crescent sweeping round a green outlined star.
+      g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
+      g.strokeStyle = c[1]; g.lineWidth = S * 0.05; g.lineCap = "round";
+      g.beginPath(); g.arc(S * 0.58, S * 0.5, S * 0.2, Math.PI * 1.05, Math.PI * 1.75); g.stroke();
+      g.beginPath(); g.arc(S * 0.58, S * 0.5, S * 0.2, Math.PI * 0.55, Math.PI * 0.95); g.stroke();
+      g.strokeStyle = c[2]; g.lineWidth = S * 0.025; g.lineJoin = "miter"; g.beginPath();
+      for (let k = 0; k <= 5; k++) {
+        const an = -Math.PI / 2 + k * Math.PI * 4 / 5;
+        (k ? g.lineTo : g.moveTo).call(g, S * 0.6 + Math.cos(an) * S * 0.1, S * 0.56 + Math.sin(an) * S * 0.1);
+      }
+      g.closePath(); g.stroke();
+      break;
+    }
+    case "uzbek": {
+      // Sky-blue fin with a yellow disc and a green bird in flight.
+      g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
+      g.fillStyle = c[1]; g.beginPath(); g.arc(S * 0.55, S * 0.5, S * 0.17, 0, Math.PI * 2); g.fill();
+      g.fillStyle = c[2]; g.beginPath();
+      g.moveTo(S * 0.66, S * 0.44); g.quadraticCurveTo(S * 0.52, S * 0.36, S * 0.44, S * 0.5);
+      g.quadraticCurveTo(S * 0.56, S * 0.48, S * 0.58, S * 0.58); g.quadraticCurveTo(S * 0.64, S * 0.5, S * 0.66, S * 0.44); g.closePath(); g.fill();
+      break;
+    }
+    case "egyptair": {
+      // Navy fin with Horus: blue and turquoise feather stripes sweeping back
+      // from the leading edge, and a white falcon head with its eye.
+      g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
+      const cols = [c[1], c[2], c[1], c[2], c[1]];
+      cols.forEach((col, k) => {
+        g.strokeStyle = col; g.lineWidth = 9 - k;
+        g.beginPath(); g.moveTo(S * 1.02, S * (0.3 + k * 0.1)); g.quadraticCurveTo(S * 0.5, S * (0.36 + k * 0.1), S * 0.02, S * (0.18 + k * 0.13)); g.stroke();
+      });
+      g.fillStyle = c[3]; g.beginPath();
+      g.moveTo(S * 0.9, S * 0.5); g.quadraticCurveTo(S * 0.55, S * 0.3, S * 0.3, S * 0.48);
+      g.quadraticCurveTo(S * 0.55, S * 0.6, S * 0.85, S * 0.62); g.closePath(); g.fill();
+      g.fillStyle = c[0]; g.beginPath(); g.arc(S * 0.6, S * 0.5, S * 0.045, 0, Math.PI * 2); g.fill();
       break;
     }
     case "flyadeal": {
