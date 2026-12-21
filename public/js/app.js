@@ -5,6 +5,7 @@ import { buildScene } from "./scene.js";
 import { Fleet, toWorld } from "./planes.js";
 import { Airport, Mover } from "./ground.js";
 import { describePushbackWait, evaluatePushbackClearance, sortPushbackQueue } from "./departure-control.js";
+import { describeStandAssignment, summarizeStandAvailability } from "./stand-availability.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
 import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, flightRecordMatchesLiveAircraft, normalizeAircraftIdentifier, pairedReturnLeg, sameAircraftIdentity } from "./flight-identity.js";
 import { matchesFlightSearch } from "./flight-search.js";
@@ -1122,6 +1123,8 @@ function statusLine(p, route) {
   }
   if (p.departing && p.mover) {
     const rw = p.plan?.runway ? `runway ${p.plan.runway}` : "the runway";
+    const stand = describeStandAssignment(p.plan?.gate);
+    const departureStand = stand?.label || "the gate";
     const t = p.board?.time && !p.nextUnknown ? new Date(p.board.time).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : null;
     const source = p.plan?.runwaySource === "departure board" ? "The departure board specifies this runway." :
       p.plan?.runwaySource === "recent departure board traffic" ? "The runway is inferred from recent departures on the airport board." :
@@ -1130,7 +1133,7 @@ function statusLine(p, route) {
     const why = !p.scheduled ? `Its transponder went quiet while it was taxiing out, so we're finishing the trip for it. ${source}` :
       `The airport's departure board lists ${p.board?.label || "this flight"}${t ? ` at ${t}` : ""}. ${source}`;
     return {
-      pushback: `Pushing back from the gate (estimated). ${why}`,
+      pushback: `Pushing back from ${departureStand} (estimated). ${why}`,
       taxi: `Taxiing to ${rw} (estimated). ${why}`,
       lineup: `Lined up on ${rw}, holding briefly before departure (estimated). ${why}`,
       takeoff: `Take-off roll on ${rw} (estimated).`,
@@ -1157,11 +1160,14 @@ function statusLine(p, route) {
     const pushbackWait = p.pushbackWaitReason
       ? ` Pushback is waiting: ${describePushbackWait(p.pushbackWaitReason, !!p.pushbackWaitBlockedBy)}${pushbackWaitSeconds == null ? "" : ` for ~${formatGroundCountdown(pushbackWaitSeconds)}`}.`
       : "";
-    return `At the gate. The airport's board says it landed${t ? ` at ${t}` : ""}.${next}${fa}${hold}${pushbackWait} Its transponder is off, so the gate is our guess.${service}`;
+    const stand = describeStandAssignment(p.plan?.gate);
+    const standNote = stand ? ` Its modelled allocation is ${stand.label}.` : "";
+    return `At the gate. The airport's board says it landed${t ? ` at ${t}` : ""}.${next}${fa}${hold}${pushbackWait}${standNote} Its transponder is off, so the gate is our guess.${service}`;
   }
   if (p.mover) {
     const rw = p.plan?.runway ? `runway ${p.plan.runway}` : "the runway";
-    const term = p.plan?.gate?.term === "GA" ? "the private-jet apron by the hangars" : p.plan?.gate ? "the gate" : "the apron";
+    const stand = describeStandAssignment(p.plan?.gate);
+    const term = stand?.label || (p.plan?.gate?.term === "GA" ? "the private-jet apron by the hangars" : p.plan?.gate ? "the gate" : "the apron");
     return {
       holding: `Following one simulated holding circuit before joining final for ${rw}.`,
       approach: `Transponder's gone quiet, so we're estimating: lining up for ${rw}`,
@@ -1354,6 +1360,22 @@ function renderGroundTrafficPulse(summary) {
   </li>`;
 }
 
+function renderStandAvailability(summary) {
+  const groups = summary.groups.map((group) => {
+    const freePercent = group.total ? Math.round(group.available / group.total * 100) : 0;
+    return `<div class="stand-availability-row">
+      <span>${group.label}</span>
+      <strong>${group.available}/${group.total} free</strong>
+      <span class="stand-availability-track" role="img" aria-label="${group.label}: ${group.available} of ${group.total} stands available"><span style="width:${freePercent}%"></span></span>
+    </div>`;
+  }).join("");
+  return `<li class="stand-availability" aria-label="Modelled stand availability">
+    <div class="stand-availability-heading"><strong>Modelled stand availability</strong><b>${summary.available} / ${summary.total} free</b></div>
+    <div class="stand-availability-grid">${groups || '<p class="ground-pulse-note">No modelled stands available.</p>'}</div>
+    <p class="ground-pulse-note">Based on Tiny BOM's stand reservations only. This is not the airport's live gate plan.</p>
+  </li>`;
+}
+
 function renderGroundOperationFilters(planes) {
   const counts = Object.fromEntries(GROUND_OPERATION_FILTERS.map(({ id }) => [
     id,
@@ -1392,7 +1414,10 @@ function renderList() {
   $("#count-other").textContent = traffic.other;
   const groundFilters = state.tab === "ground" ? renderGroundOperationFilters(visible) : "";
   const groundPulse = state.tab === "ground" ? renderGroundTrafficPulse(summarizeGroundTraffic(visible)) : "";
-  const groundIntro = groundFilters + groundPulse;
+  const standAvailability = state.tab === "ground"
+    ? renderStandAvailability(summarizeStandAvailability(fleet.airport?.gates || []))
+    : "";
+  const groundIntro = groundFilters + groundPulse + standAvailability;
   placeTabInd();
   if (!items.length) {
     if (state.search.trim()) { setListHTML(ul, groundIntro + `<li class="empty">No flights match “${state.search.replace(/[&<>"]/g, "")}”. Try a flight number, registration, airline or destination.</li>`); return; }
@@ -1430,11 +1455,13 @@ function renderList() {
     const pushbackWaitMeta = groundStatus?.pushbackWaitLabel
       ? ` · ${groundStatus.pushbackWaitLabel}${groundStatus.pushbackWaitSeconds == null ? "" : ` · waiting ~${formatGroundCountdown(groundStatus.pushbackWaitSeconds)}`}`
       : "";
+    const standAssignment = state.tab === "ground" ? describeStandAssignment(p.plan?.gate) : null;
+    const standMeta = standAssignment ? ` · ${standAssignment.label}` : "";
     const progressBar = groundStatus?.kind === "servicing" && groundStatus.progressPercent != null
       ? `<span class="ground-state-progress" role="progressbar" aria-label="${groundStatus.label} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${groundStatus.progressPercent}"><span style="width:${groundStatus.progressPercent}%"></span></span>`
       : "";
     const groundMeta = groundStatus
-      ? `<small class="ground-state ${groundStatus.kind}">${groundStatus.label}${waitMeta}${progressMeta}${stageTimeMeta}${pushbackMeta}${pushbackWaitMeta}${groundStatus.simulated ? " · estimated" : ""}</small>${progressBar}`
+      ? `<small class="ground-state ${groundStatus.kind}">${groundStatus.label}${standMeta}${waitMeta}${progressMeta}${stageTimeMeta}${pushbackMeta}${pushbackWaitMeta}${groundStatus.simulated ? " · estimated" : ""}</small>${progressBar}`
       : "";
     return `<li><button data-hex="${p.hex}" class="${p.hex === state.selected ? "sel" : ""}" style="--c:${p.color}">
       <span class="dot"></span>
