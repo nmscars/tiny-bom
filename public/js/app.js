@@ -1462,7 +1462,8 @@ async function loadWeather() {
     const force = new URLSearchParams(location.search).get("wx"); // testing aid: ?wx=RA or ?wx=BKN
     if (force) Object.assign(d.wx, /^(FEW|SCT|BKN|OVC)$/.test(force) ? { cover: ["", "FEW", "SCT", "BKN", "OVC"].indexOf(force) } : { wx: force, cover: 3, visKm: 4 });
     state.weather = d.wx;
-    weather.apply(d.wx, nightMode);
+    const wxNow = weather.apply(d.wx, nightMode);
+    airportInfo?.setWet?.(wxNow.kind === "rain" || wxNow.kind === "storm");
     setNightMode(nightMode); // re-light for the new sky
     fleet.airport?.setWind(d.wx);
     renderWeather();

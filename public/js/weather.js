@@ -75,6 +75,9 @@ export function createWeather(scene, { mobile = false } = {}) {
 
   let current = null;
   const state = { fogNear: 14000, fogFar: 60000, sunScale: 1, kind: "clear" };
+  // lightning in a thunderstorm: a brief bluish-white flash now and then
+  const flash = new THREE.AmbientLight(0xdfe8ff, 0); scene.add(flash);
+  let nextFlash = 4, flashT = 0;
 
   function apply(wx, night) {
     current = wx || current;
@@ -104,6 +107,15 @@ export function createWeather(scene, { mobile = false } = {}) {
   }
 
   function tick(dt, target, camDist) {
+    if (state.kind === "storm") {
+      nextFlash -= dt;
+      if (nextFlash <= 0) { flashT = 0.35; nextFlash = 5 + Math.random() * 12; }
+    }
+    if (flashT > 0) {
+      flashT = Math.max(0, flashT - dt);
+      // a double flicker, as real lightning does
+      flash.intensity = flashT > 0.22 ? 2.2 : flashT > 0.15 ? 0.3 : flashT > 0.05 ? 1.6 : 0;
+    } else flash.intensity = 0;
     if (!rain.visible) return;
     const size = Math.min(6000, Math.max(260, camDist * 1.1));
     const h = size * 0.6, len = size * 0.025;
