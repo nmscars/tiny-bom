@@ -202,9 +202,9 @@ export const LIVERIES = {
   OMS: { top: W, belly: W, wedges: [{ c: "#c8d400", t0: 0, t1: 0.3, y0: -0.1, y1: -0.6, width0: 2.0, width1: 0.6 }, { c: "#3bb33a", t0: 0, t1: 0.22, y0: 0.55, y1: 0.25, width0: 0.7, width1: 0.1 }, { c: "#1497a8", t0: 0.02, t1: 0.32, y0: -0.25, y1: -0.95, width: 0.1 }], fin: { style: "solid", signature: "salamair", c: ["#ffffff", "#3bb33a", "#1a6f9c"] }, engine: W, winglet: "#c8d400", name: "SalamAir", nameArabic: "السلام", nameColor: "#3bb33a", font: "700" },
   ADY: { top: W, belly: W, fin: { style: "stripes", c: ["#e2001a", "#ffffff", "#00843d"] }, engine: W, winglet: "#e2001a", name: "Air Arabia", nameColor: "#e2001a", font: "700" },
   TGW: { top: W, belly: W, fin: { style: "solid", c: ["#ffd400"] }, engine: "#ffd400", winglet: "#ffd400", name: "scoot", nameColor: "#111111", font: "800" },
-  AXM: { top: W, belly: W, cheat: [{ c: "#e3000f", y0: -0.4, y1: -0.3 }], fin: { style: "solid", c: ["#e3000f"] }, engine: "#e3000f", winglet: "#e3000f", name: "airasia", nameColor: "#e3000f", font: "800 italic" },
+  AXM: { top: W, belly: W, wedges: [{ c: "#e3000f", t0: 0, t1: 0.8, y0: 0, y1: 0, width: 40 }, { c: W, t0: 0.17, t1: 0.33, y0: -1.5, y1: 1.5, width: 1.1 }], fin: { style: "airasia", c: ["#e3000f", "#ffffff"] }, engine: W, winglet: "#e3000f", name: "airasia.com", nameColor: "#ffffff", titleBg: "#e3000f", font: "800", title: { fromNose: 0.2, len: 0.36, a0: 0.42, a1: 1.2, h: 260, size: 190 } },
   XAX: { top: W, belly: W, cheat: [{ c: "#e3000f", y0: -0.4, y1: -0.3 }], fin: { style: "solid", c: ["#e3000f"] }, engine: "#e3000f", winglet: "#e3000f", name: "airasia X", nameColor: "#e3000f", font: "800 italic" },
-  AIQ: { top: W, belly: W, cheat: [{ c: "#e3000f", y0: -0.4, y1: -0.3 }], fin: { style: "solid", c: ["#e3000f"] }, engine: "#e3000f", winglet: "#e3000f", name: "airasia", nameColor: "#e3000f", font: "800 italic" },
+  AIQ: { top: W, belly: W, wedges: [{ c: "#e3000f", t0: 0, t1: 0.8, y0: 0, y1: 0, width: 40 }, { c: W, t0: 0.17, t1: 0.33, y0: -1.5, y1: 1.5, width: 1.1 }], fin: { style: "airasia", c: ["#e3000f", "#ffffff"] }, engine: W, winglet: "#e3000f", name: "airasia.com", nameColor: "#ffffff", titleBg: "#e3000f", font: "800", title: { fromNose: 0.2, len: 0.36, a0: 0.42, a1: 1.2, h: 260, size: 190 } },
   TLM: { top: W, belly: W, cheat: [{ c: "#d5172a", y0: -0.3, y1: -0.22 }], fin: { style: "diag", c: ["#d5172a", "#ffffff", "#d5172a"] }, engine: W, winglet: "#d5172a", name: "THAI LION AIR", nameColor: "#d5172a", font: "700" },
   MAU: { top: W, belly: W, wedges: [{ c: "#c8102e", t0: 0, t1: 0.25, y0: 0.1, y1: -0.8, width0: 2.0, width1: 0.3 }, { c: W, t0: 0.02, t1: 0.24, y0: -0.62, y1: -0.92, width: 0.07 }], fin: { style: "solid", signature: "mauritius", c: ["#c8102e", "#ffffff"] }, engine: W, winglet: "#c8102e", name: "AIR MAURITIUS", nameColor: "#c8102e", font: "800" },
   SEY: { top: W, belly: W, wedges: [{ c: "#1d4f9c", t0: 0, t1: 0.26, y0: -0.1, y1: -0.7, width0: 1.6, width1: 0.25 }, { c: "#14a3a5", t0: 0, t1: 0.2, y0: 0.45, y1: 0.0, width0: 0.6, width1: 0.1 }, { c: "#3bb33a", t0: 0, t1: 0.12, y0: 0.75, y1: 0.5, width0: 0.3, width1: 0.06 }], fin: { style: "solid", signature: "seychelles", c: ["#e2263b", "#8cc63f", "#f2d12e", "#1d4f9c", "#ffffff"] }, engine: W, winglet: "#e2263b", name: "airseychelles", nameColor: "#1d4f9c", font: "600" },
@@ -1542,6 +1542,15 @@ function drawFin(liv, mirror = false) {
         (k ? g.lineTo : g.moveTo).call(g, S * 0.6 + Math.cos(an) * S * 0.1, S * 0.56 + Math.sin(an) * S * 0.1);
       }
       g.closePath(); g.stroke();
+      break;
+    }
+    case "airasia": {
+      // Red fin with "AirAsia" in white script running up the fin.
+      g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
+      g.save(); g.translate(S * 0.4, S * 0.55); g.rotate(-1.15);
+      g.fillStyle = c[1]; g.font = "italic 800 " + Math.round(S * 0.2) + "px 'Brush Script MT', 'Segoe Script', cursive, sans-serif";
+      g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("AirAsia", 0, 0);
+      g.restore();
       break;
     }
     case "uzbek": {
