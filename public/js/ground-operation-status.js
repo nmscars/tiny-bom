@@ -21,17 +21,28 @@ const MOVEMENT_PHASES = Object.freeze({
   parked: "At stand",
 });
 
+function heldStatus(plane, label) {
+  const elapsed = Number(plane?.holdElapsed);
+  const waitSeconds = Number.isFinite(elapsed) && elapsed >= 3 ? Math.floor(elapsed) : null;
+  return {
+    label,
+    kind: "held",
+    simulated: true,
+    ...(waitSeconds == null ? {} : { waitSeconds }),
+  };
+}
+
 export function describeGroundOperation(plane, now = Date.now()) {
   if (!plane || !plane.onGround) return null;
 
   if (plane.runwayHoldReason) {
-    return { label: RUNWAY_HOLDS[plane.runwayHoldReason] || "Runway hold", kind: "held", simulated: true };
+    return heldStatus(plane, RUNWAY_HOLDS[plane.runwayHoldReason] || "Runway hold");
   }
   if (plane.groundHoldReason) {
-    return { label: TAXIWAY_HOLDS[plane.groundHoldReason] || "Taxiway hold", kind: "held", simulated: true };
+    return heldStatus(plane, TAXIWAY_HOLDS[plane.groundHoldReason] || "Taxiway hold");
   }
   if (plane.mover?.hold) {
-    return { label: "Holding position", kind: "held", simulated: true };
+    return heldStatus(plane, "Holding position");
   }
 
   if (plane.mover) {
