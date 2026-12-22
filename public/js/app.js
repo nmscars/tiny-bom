@@ -13,6 +13,7 @@ import { matchesFlightSearch } from "./flight-search.js";
 import { summarizeTraffic } from "./traffic-summary.js";
 import { describeFeedHealth, describeFeedFailure } from "./feed-health.js";
 import { nextTabIndex } from "./tab-navigation.js";
+import { createAtmosphere } from "./atmosphere.js";
 import { createWeather, describeWeather, isDarkInMumbai } from "./weather.js";
 import { describeWeatherFreshness } from "./weather-freshness.js";
 import { summarizeGroundTraffic } from "./ground-traffic-summary.js";
@@ -36,7 +37,8 @@ const canvasWrap = $("#stage");
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, logarithmicDepthBuffer: true });
 const isMobileDevice = matchMedia('(max-width: 760px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.35 : 1.75));
+let sharpest = isMobileDevice ? 1.35 : 1.75; // stepped down by watchSpeed() on slower devices
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, sharpest));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -46,7 +48,7 @@ canvasWrap.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xe7e3da, 14000, 60000);
-const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 5, 400000);
+const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 5, 160000);
 
 const hemi = new THREE.HemisphereLight(0xfdfbf6, 0xc9c2b2, 1.7);
 scene.add(hemi);
@@ -62,22 +64,19 @@ sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 1.5;
 scene.add(sun, sun.target);
 const weather = createWeather(scene, { mobile: isMobileDevice });
+const atmosphere = createAtmosphere(scene, { sun, hemi, ambient });
+const sunDir = new THREE.Vector3();
 // Night follows the real sky over Mumbai until someone presses Night/Day themselves.
-let nightMode = isDarkInMumbai();
+const sunTest = new URLSearchParams(location.search).get("sun"); // testing aid, see atmosphere.js
+let nightMode = sunTest ? +sunTest < -4 : isDarkInMumbai();
 let nightChosen = false;
-setInterval(() => { if (!nightChosen && isDarkInMumbai() !== nightMode) setNightMode(!nightMode); }, 60 * 1000);
+setInterval(() => { if (!nightChosen && !sunTest) setNightMode(isDarkInMumbai()); }, 60 * 1000); // the light changes through the day
 let airportInfo = null;
 let airportTick = () => {};
 function setNightMode(enabled) {
   nightMode = !!enabled;
-  const wxState = weather.apply(null, nightMode); // sky colour, haze, cloud and rain
-  hemi.color.setHex(nightMode ? 0x7f95c8 : 0xfdfbf6);
-  hemi.groundColor.setHex(nightMode ? 0x172235 : 0xc9c2b2);
-  hemi.intensity = nightMode ? 0.48 : 1.7;
-  ambient.intensity = nightMode ? 0.2 : 0.55;
-  sun.color.setHex(nightMode ? 0x8fa7d5 : 0xfff4e6);
-  sun.intensity = (nightMode ? 0.12 : 1.9) * wxState.sunScale;
-  hemi.intensity *= 0.75 + 0.25 * wxState.sunScale;
+  const wxState = weather.apply(null, nightMode); // haze, cloud and rain
+  atmosphere.apply({ night: nightMode, chosen: nightChosen, wx: state.weather, state: wxState }); // sky, sun and sea
   setAircraftNight(nightMode);
   if (airportInfo?.setNight) airportInfo.setNight(nightMode);
   const button = $("#btn-night");
@@ -93,7 +92,7 @@ controls.enableDamping = !reduceMotion;
 controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI * 0.47;
 controls.minDistance = 60;
-controls.maxDistance = 60000;
+controls.maxDistance = 26000;
 controls.autoRotateSpeed = 0.5;
 controls.screenSpacePanning = false;
 
@@ -181,7 +180,7 @@ function setupViews(info) {
   VIEWS = {
     // Phones open close enough to see the planes at Terminal 2; bigger screens show it all.
     home: () => (phoneLayout.matches ? flyTo(t2.clone().setY(10), new THREE.Vector3(-760, 900, 1180)) : VIEWS.overview()),
-    overview: () => flyTo(new THREE.Vector3(-300, 0, 200), new THREE.Vector3(-3600, 4200, 5600)),
+    overview: () => flyTo(new THREE.Vector3(-300, 0, 200), new THREE.Vector3(-4300, 1800, 4700)),
     t2: () => flyTo(t2.clone().setY(10), new THREE.Vector3(-520, 380, 640)),
     t1: () => flyTo(t1.clone().setY(8), new THREE.Vector3(420, 300, 520)),
     runway: () => {
@@ -1894,8 +1893,43 @@ window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.35 : 1.75));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, sharpest));
 });
+
+// Heading strip at the top: which way you are looking.
+const compassCanvas = $("#compass canvas");
+let compassShown = null;
+function drawCompass() {
+  if (!compassCanvas || window.innerWidth <= 1080) return;
+  const dx = controls.target.x - camera.position.x, dz = controls.target.z - camera.position.z;
+  const deg = Math.round(((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360) % 360;
+  if (deg === compassShown) return;
+  compassShown = deg;
+  const g = compassCanvas.getContext("2d"), W = 520, px = 5.2;
+  const names = { 0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270: "W", 315: "NW" };
+  g.clearRect(0, 0, W, 92); g.textAlign = "center"; g.font = '500 22px "JetBrains Mono", monospace';
+  for (let o = -50; o <= 50; o++) {
+    const d = (deg + o + 360) % 360; if (d % 5) continue;
+    const x = W / 2 + o * px, big = d % 15 === 0;
+    g.fillStyle = `rgba(241,243,246,${(1 - Math.abs(o) / 52) * (big ? 0.95 : 0.55)})`;
+    g.fillRect(x - 1, big ? 62 : 68, 2, big ? 16 : 10);
+    if (big && Math.abs(o) > 10) g.fillText(names[d] || String(d).padStart(3, "0"), x, 48);
+  }
+  g.fillStyle = "rgba(13,17,25,.88)"; g.strokeStyle = "#ffbf5f"; g.lineWidth = 2;
+  g.beginPath(); g.roundRect(W / 2 - 48, 12, 96, 46, 7); g.fill(); g.stroke();
+  g.fillStyle = "#ffbf5f"; g.font = '700 27px "JetBrains Mono", monospace'; g.fillText(String(deg).padStart(3, "0") + "°", W / 2 + 4, 45);
+}
+
+// If the picture is struggling to keep up, draw it a little less sharply.
+let slowMs = 0, slowN = 0;
+function watchSpeed(ms) {
+  if (ms > 1000) return; // back from another tab, not a slow device
+  slowMs += ms;
+  if (++slowN < 60) return;
+  const avg = slowMs / slowN; slowMs = slowN = 0;
+  const now = renderer.getPixelRatio();
+  if (avg > 48 && now > 0.85) { sharpest = Math.max(0.85, now * 0.8); renderer.setPixelRatio(sharpest); }
+}
 
 let last = performance.now();
 let lastFollowPos = null;
@@ -1907,6 +1941,7 @@ function frame(now) {
   if (document.hidden) { requestAnimationFrame(frame); return; }
   if (MIN_FRAME_MS && now - last < MIN_FRAME_MS) { requestAnimationFrame(frame); return; }
   const real = (now - last) / 1000;
+  if (document.body.classList.contains("ready")) watchSpeed(now - last);
   const dt = Math.min(0.1, real);
   last = now;
   // Back from another tab (or the page stalled): the browser paused us, so move the
@@ -1956,9 +1991,14 @@ function frame(now) {
   keepPlaneInView(now);
   // shadow camera follows the view target so shadows stay crisp where you look
   sun.target.position.set(controls.target.x * 0.5, 0, controls.target.z * 0.5);
-  sun.position.set(sun.target.position.x - 3500, 5200, sun.target.position.z + 2600);
+  sun.position.copy(sun.target.position).addScaledVector(sunDir.copy(atmosphere.light), 7500);
+  atmosphere.tick(now);
+  // keep fine ground markings steady when looking from far away
+  const near = THREE.MathUtils.clamp(camera.position.y * 0.05, 5, 220);
+  if (Math.abs(near - camera.near) > camera.near * 0.15) { camera.near = near; camera.updateProjectionMatrix(); }
   renderer.render(scene, camera);
   updateLabels();
+  drawCompass();
   requestAnimationFrame(frame);
 }
 
@@ -2022,7 +2062,7 @@ async function boot() {
   // The airport layout first: it works out where each plane parks and adds the
   // jet-bridge arms that reach out to them, which the scene then draws.
   fleet.airport = new Airport(data);
-  const { group, info, tick } = buildScene(data, renderer);
+  const { group, info, tick } = buildScene(data, renderer, { mobile: isMobileDevice });
   scene.add(group);
   airportInfo = info;
   airportTick = tick || (() => {});

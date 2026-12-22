@@ -2,28 +2,29 @@
 // World axes: x = east (metres), y = up, z = south (so north is -z).
 import * as THREE from "three";
 import { loadTerminal2, loadTerminal1, loadTower, loadHangars, buildCity, buildLandmark } from "./buildings.js";
+import { surface, waterMaterial, buildSurroundings } from "./atmosphere.js";
 import { mergeGeometries } from "three/addons/BufferGeometryUtils.js";
 import { buildApronRouteNetwork, routeServiceVehicle, isServiceStandClear, hasVehicleClearance } from "./service-routing.js";
 
 export const COLORS = {
   base: 0xeeeae0,
   baseSide: 0xc9bfa9,
-  ground: 0xe6e2d6,
-  grass: 0xbccb98,
-  park: 0xa9c189,
-  water: 0x8db6c6,
-  road: 0xf4efe4,
-  apron: 0xcac7bf,
-  taxiway: 0xa8a7a1,
-  runway: 0x4b4e54,
+  ground: 0x98938a,
+  grass: 0x6f7c40,
+  park: 0x55692f,
+  water: 0x35463c,
+  road: 0x6b6864,
+  apron: 0xa3a19b,
+  taxiway: 0x6f7072,
+  runway: 0x45474c,
   mark: 0xffffff,
-  yellow: 0xf2c94c,
+  yellow: 0xd9ab32,
   terminal: 0xf8f6f0,
   terminalRoof: 0xd9e4e2,
   hangar: 0xe3ddd0,
   bridge: 0xd8d8d2,
-  tree: 0x7f9f62,
-  treeDark: 0x6a8a52,
+  tree: 0x86a354,
+  treeDark: 0x5b763b,
 };
 
 // Small helpers ------------------------------------------------------------
@@ -104,7 +105,7 @@ function blocks(items, colorFn) {
     // roof
     const tris = THREE.ShapeUtils.triangulateShape(pts, []);
     for (const t of tris) {
-      for (const k of [t[0], t[2], t[1]]) {
+      for (const k of t) {
         pos.push(pts[k].x, h, -pts[k].y);
         nor.push(0, 1, 0);
         col.push(c.r * 1.03, c.g * 1.03, c.b * 1.03);
@@ -172,9 +173,23 @@ function buildRunway(group, rw, y) {
   const strip = new THREE.Group();
   strip.position.copy(mid);
   strip.rotation.y = angle;
-  const surface = mk(rw.w, len + 60, COLORS.runway, 0, 0, y);
-  surface.receiveShadow = true;
-  strip.add(surface);
+  const tarmac = mk(rw.w, len + 60, COLORS.runway, 0, 0, y);
+  surface(tarmac.material, "asphalt");
+  tarmac.receiveShadow = true;
+  strip.add(tarmac);
+  // black tyre marks where the wheels touch down, streaked along the runway
+  const rubber = document.createElement("canvas"); rubber.width = 512; rubber.height = 64;
+  const rg = rubber.getContext("2d");
+  for (let i = 0; i < 260; i++) {
+    const lane = (Math.random() < 0.5 ? 0.38 : 0.62) + (Math.random() - 0.5) * 0.16, x = Math.random() * 380;
+    rg.fillStyle = `rgba(14,14,16,${0.05 + Math.random() * 0.13})`; rg.fillRect(x, lane * 64, 40 + Math.random() * 90, 1 + Math.random() * 1.6);
+  }
+  const rubberTex = new THREE.CanvasTexture(rubber); rubberTex.colorSpace = THREE.SRGBColorSpace; rubberTex.anisotropy = 8;
+  for (const end of [-1, 1]) {
+    const g = new THREE.PlaneGeometry(900, rw.w * 0.8); g.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: rubberTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    m.position.set(end * (len / 2 - 520), y + 0.32, 0); m.receiveShadow = true; strip.add(m);
+  }
 
   const marks = [];
   // centreline dashes
@@ -312,9 +327,9 @@ function addTerminalWindows(group, terminal) {
   }
 }
 
-export function buildScene(data, renderer) {
+export function buildScene(data, renderer, { mobile = false } = {}) {
   const group = new THREE.Group();
-  const info = { runways: {}, places: {} };
+  const info = { runways: {}, places: {}, mobile };
 
   // extents from buildings
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
@@ -337,7 +352,7 @@ export function buildScene(data, renderer) {
     [
       new THREE.MeshLambertMaterial({ color: COLORS.baseSide }),
       new THREE.MeshLambertMaterial({ color: COLORS.baseSide }),
-      new THREE.MeshLambertMaterial({ color: COLORS.ground }),
+      surface(new THREE.MeshLambertMaterial({ color: COLORS.ground }), "land"),
       new THREE.MeshLambertMaterial({ color: COLORS.baseSide }),
       new THREE.MeshLambertMaterial({ color: COLORS.baseSide }),
       new THREE.MeshLambertMaterial({ color: COLORS.baseSide }),
@@ -347,9 +362,15 @@ export function buildScene(data, renderer) {
   slab.receiveShadow = true;
   group.add(slab);
 
+  const around = buildSurroundings(info.extent, { mobile: !!info.mobile });
+  group.add(around.group);
+
+  const LOOK = { [COLORS.grass]: "grass", [COLORS.park]: "grass", [COLORS.apron]: "concrete", [COLORS.taxiway]: "asphalt", [COLORS.road]: "asphalt" };
+  const murky = waterMaterial(COLORS.water); // creeks and tanks are browner than the sea
   const add = (geom, color, opts = {}) => {
     if (!geom) return null;
-    const mat = new THREE.MeshLambertMaterial({ color, ...opts });
+    const mat = color === COLORS.water ? murky : new THREE.MeshLambertMaterial({ color, ...opts });
+    if (LOOK[color]) surface(mat, LOOK[color]);
     const m = new THREE.Mesh(geom, mat);
     m.receiveShadow = true;
     group.add(m);
@@ -364,8 +385,10 @@ export function buildScene(data, renderer) {
   const gy0 = Math.min(...allY) - 300, gy1 = Math.max(...allY) + 250;
   grassPts.push(gx0, gy0, gx1, gy0, gx1, gy1, gx0, gy1);
   // Only paint grass under runway strips (wide bands) so the city around stays city-coloured
-  const strips = data.runways.map((rw) => ({ p: [...rw.a, ...rw.b], w: rw.w + 260 }));
+  const strips = data.runways.map((rw) => ({ p: [...rw.a, ...rw.b], w: rw.w + 330 }));
   add(ribbons(strips, 0.15), COLORS.grass);
+  // and beside every taxiway, so the airfield is green right up to its edges
+  add(ribbons(data.taxiways.map(({ p, w }) => ({ p, w: w + 150 })), 0.12), COLORS.grass);
 
   add(flatPolys(data.parks, 0.2), COLORS.park);
   add(flatPolys(data.water, 0.25), COLORS.water);
@@ -380,6 +403,17 @@ export function buildScene(data, renderer) {
     return [x0 + px, y0 + py, x1 + px, y1 + py, x1 - px, y1 - py, x0 - px, y0 - py];
   });
   add(flatPolys(bays, 0.44), COLORS.apron, { polygonOffset: true, polygonOffsetFactor: -1 });
+  // the stands around the terminals are one continuous sheet of concrete
+  const byTerminal = (x, y, m) => data.terminals.some((t) => {
+    for (let i = 0; i < t.p.length; i += 2) if (Math.hypot(t.p[i] - x, t.p[i + 1] - y) < m) return true;
+    return false;
+  });
+  const stands = data.taxiways.filter(({ p }) => { const k = Math.floor(p.length / 4) * 2; return byTerminal(p[k], p[k + 1], 230); }).map(({ p, w }) => ({ p, w: w + 62 }));
+  for (const b of data.bridges) {
+    const [x1, y1] = [b[b.length - 2], b[b.length - 1]], dx = x1 - b[0], dy = y1 - b[1], l = Math.hypot(dx, dy) || 1;
+    stands.push({ p: [b[0], b[1], x1 + (dx / l) * 60, y1 + (dy / l) * 60], w: 84 });
+  }
+  add(ribbons(stands, 0.42), COLORS.apron, { polygonOffset: true, polygonOffsetFactor: -1 });
   add(ribbons(data.taxiways, 0.55), COLORS.taxiway);
   // taxiway centrelines
   add(ribbons(data.taxiways.map((t) => ({ p: t.p, w: 0.9 })), 0.7), COLORS.yellow);
@@ -759,7 +793,7 @@ export function buildScene(data, renderer) {
   group.add(crowns, trunks);
 
   info.places.center = new THREE.Vector3(0, 0, 0);
-  info.setNight = (night) => { nightLights.visible = !!night; nightNow = !!night; city?.setNight(nightNow); for (const m of detailed) m.setNight(nightNow); for (const m of landmarks) m.setNight(nightNow); };
+  info.setNight = (night) => { nightLights.visible = !!night; nightNow = !!night; around.setNight(nightNow); city?.setNight(nightNow); for (const m of detailed) m.setNight(nightNow); for (const m of landmarks) m.setNight(nightNow); };
   info.modelsReady = Promise.all(waits);
   const under = new THREE.Vector3();
   const tick = (now, dt, planes = new Map()) => {

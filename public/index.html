@@ -14,7 +14,7 @@
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="A miniature 3D model of Mumbai airport with planes at Terminal 2" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="theme-color" content="#e6dcc6" />
+  <meta name="theme-color" content="#131a28" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -23,7 +23,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/img/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css" />
   <script type="importmap">
     { "imports": { "three": "/vendor/three/three.module.js", "three/addons/": "/vendor/three/addons/" } }
@@ -41,11 +41,13 @@
   <link rel="modulepreload" href="/js/buildings.js" />
   <link rel="modulepreload" href="/js/info.js" />
   <link rel="modulepreload" href="/js/weather.js" />
+  <link rel="modulepreload" href="/js/atmosphere.js" />
   <link rel="preload" href="/data/bom.json" as="fetch" crossorigin />
 </head>
 <body>
   <div id="stage" aria-label="3D model of Mumbai airport with live aircraft"></div>
   <div id="labels"></div>
+  <div id="compass" aria-hidden="true"><canvas width="520" height="92"></canvas></div>
   <div id="loading" role="status" aria-live="polite"><div class="load-card"><div class="load-title">Tiny BOM</div><div class="load-sub">A small live model of Mumbai airport</div><span class="load-text">Unrolling the runways…</span><span class="load-bar"><i></i></span><span class="load-step">Step 1 of 4</span></div></div>
 
   <header class="brand">

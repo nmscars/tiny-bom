@@ -190,7 +190,7 @@ export async function loadTerminal1(group) {
   const env = environmentMap();
   const glass = glassMaterial(env);
   const mats = {
-    roof: new THREE.MeshStandardMaterial({ map: solarRoofTexture(), roughness: 0.5, metalness: 0.25, envMap: env, envMapIntensity: 0.4 }),
+    roof: new THREE.MeshStandardMaterial({ map: solarRoofTexture(), roughness: 0.72, metalness: 0.1, envMap: env, envMapIntensity: 0.4 }),
     soffit: new THREE.MeshStandardMaterial({ color: 0xc9c3b8, roughness: 0.8 }),
     fascia: new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.35, metalness: 0.3, envMap: env, envMapIntensity: 0.5 }),
     glass, plinth: new THREE.MeshStandardMaterial({ map: plinthTexture(), roughness: 0.85 }),
@@ -268,8 +268,8 @@ function glowTexture(kind) {
   });
 }
 
-const WALLS = [0xf4efe6, 0xeee4d3, 0xf1e6c8, 0xe9dccc, 0xefd9cf, 0xd9d6cf, 0xcfd3d2, 0xe5e1d6, 0xd8cdb8, 0xf2ece3, 0xc9c2b4];
-const ROOFS = [0xb7b0a6, 0xa9a49c, 0xc2b9ab, 0x9e9a93, 0xbdb3a2, 0x8f8a83];
+const WALLS = [0xcfc6b6, 0xc2b49d, 0xc9b98f, 0xb9a893, 0xc0a294, 0xa9a69f, 0x9ea5a6, 0xb8b2a4, 0xa99c86, 0xd3cabb, 0x9a9184];
+const ROOFS = [0x8e877c, 0x807b73, 0x9a9080, 0x74716b, 0x968a78, 0x6a6660, 0x7d6455];
 
 function hash(i) { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); }
 
@@ -309,7 +309,7 @@ function facadeGeometry(items) {
       for (let q = 0; q < 6; q++) { nor.push(-nx, 0, -nz); col.push(c.r * shade, c.g * shade, c.b * shade); }
     }
     const tris = THREE.ShapeUtils.triangulateShape(pts, []);
-    for (const t of tris) for (const k of [t[0], t[2], t[1]]) {
+    for (const t of tris) for (const k of t) {
       pos.push(pts[k].x, h, -pts[k].y); nor.push(0, 1, 0); col.push(r.r, r.g, r.b);
       uv.push(0.02, 0.98);                                                       // plain wall texel
     }
@@ -334,8 +334,8 @@ export function buildCity(buildings, { mobile = false } = {}) {
     const list = items.filter((it) => (it.h > 40 || (it.h > 22 && hash(it.i + 9) > 0.6)) === (kind === "ribbon"));
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true, map: kind === "punched" ? punchedTexture() : ribbonTexture(),
-      roughness: kind === "ribbon" ? 0.35 : 0.85, metalness: kind === "ribbon" ? 0.2 : 0,
-      envMap: env, envMapIntensity: kind === "ribbon" ? 0.8 : 0.15,
+      roughness: kind === "ribbon" ? 0.68 : 0.9, metalness: 0,
+      envMap: env, envMapIntensity: kind === "ribbon" ? 0.4 : 0.15,
       emissiveMap: glowTexture(kind), emissive: 0xffffff, emissiveIntensity: 0,
     });
     mats.push(mat);
