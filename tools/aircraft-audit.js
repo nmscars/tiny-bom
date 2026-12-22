@@ -26,10 +26,10 @@ for (const code of phaseThreeTypes) {
   assert.ok(source.includes(code + ":"), "Missing Phase 3 aircraft geometry profile: " + code);
   assert.ok(airlineSource.includes(code + ":"), "Missing Phase 3 aircraft display name: " + code);
 }
-assert.ok(source.includes('String(ac.t || "").trim().toUpperCase()'), "Aircraft type codes should be normalised before geometry lookup");
+assert.ok(source.includes('const typeOf = (t) => { t = String(t || "").trim().toUpperCase(); return SIBLING[t] || t; };') && source.includes("const t = typeOf(ac.t);"), "Aircraft type codes should be normalised before geometry lookup");
 assert.ok(planesSource.includes('${ac.liveryVariant || ""}'), "Changing a special livery variant must invalidate the cached model");
 assert.ok(planesSource.includes('${String(ac.r || "").trim().toUpperCase()}'), "Registration arrival must invalidate the cached model so the tail number is painted");
-assert.ok(source.includes('const typeCode = String(ac.t || "").trim().toUpperCase()'), "Model template cache must use normalized aircraft type codes");
+assert.ok(source.includes("const typeCode = typeOf(ac.t);"), "Model template cache must use normalized aircraft type codes");
 
 
 // Full livery matrix check: each airline in the lookup must have a defined livery,

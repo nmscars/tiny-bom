@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/BufferGeometryUtils.js";
 import { softenHighlights, refineSkin, measureSkin, findIntakes, clearIntakes, intakeParts, fanGeometry, wingSkin } from "./aircraft-detail.js";
+import { cockpitFor, paneField, maskField } from "./cockpit-windows.js";
 
 // --------------------------------------------------------------------------
 // Aircraft types (approximate real dimensions)
@@ -13,7 +14,7 @@ const B737 = { ...NB, L: 39.5, D: 3.76, span: 35.8, sweep: 28, cr: 0.19, engR: 0
 const WB = { L: 58.8, D: 5.64, span: 60.3, sweep: 31, cr: 0.17, taper: 0.22, eng: 2, engPos: "wing", engR: 1.55, engL: 6.5, engZ: 0.33, wing: "low", tail: "conv", tip: "sharklet", finH: 0.17, nose: 1.25, windowPitch: 1.08, doors: [0.045, 0.27, 0.73, 0.955] };
 const B78 = { ...WB, L: 56.7, D: 5.77, span: 60.1, sweep: 32, engR: 1.48, engL: 7.0, tip: "raked", nose: 1.15 };
 const B77 = { ...WB, L: 73.9, D: 6.2, span: 64.8, sweep: 31.6, engR: 1.78, engL: 7.6, engZ: 0.31, tip: "raked", finH: 0.19, nose: 1.2 };
-const A35 = { ...WB, L: 66.8, D: 5.96, span: 64.75, sweep: 31.9, engR: 1.7, engL: 7.2, tip: "curved", nose: 1.5, noseTop: 0.8, noseTip: -0.28, noseShift: 0.25, mask: true };
+const A35 = { ...WB, L: 66.8, D: 5.96, span: 64.75, sweep: 31.9, engR: 1.7, engL: 7.2, tip: "curved", nose: 1.5, noseTop: 0.8, noseTip: -0.28, noseShift: 0.25 };
 const QUAD = { ...WB, L: 70.7, D: 6.5, span: 64.4, sweep: 37.5, eng: 4, engR: 1.3, engL: 5.6, engZ: 0.36, engZ2: 0.64, tip: "winglet", hump: 0.38, upperDeck: 0.42, nose: 1.15, finH: 0.14, windowPitch: 0.9 };
 const A380 = { ...QUAD, L: 72.7, D: 7.1, span: 79.75, sweep: 33.5, cr: 0.16, taper: 0.22, engR: 1.55, engL: 6.4, engZ: 0.3, engZ2: 0.55, tip: "fence", hump: 1, upperDeck: 0.72, nose: 1.05, finH: 0.19, windowPitch: 0.92 };
 const TPROP = { L: 27.2, D: 2.8, span: 27.05, sweep: 3, cr: 0.13, taper: 0.55, eng: 2, engPos: "prop", engR: 0.6, engL: 3.5, engZ: 0.3, wing: "high", tail: "conv", tip: "none", finH: 0.2, nose: 1.1, prop: 1.97, propBlades: 6, windowPitch: 0.72, doors: [0.07, 0.93] };
@@ -98,8 +99,12 @@ const HELI_SPECS = {
 };
 const HELI_TYPES = /^(B412|B429|B407|B206|AS65|AS50|AS55|AS35|EC35|EC45|EC30|EC55|EC75|H160|A109|A119|A139|A169|A189|AW09|S76|S92|MI8|MI17|MI26|R44|R66|ALH|DHRU)/;
 
+// types without a model of their own are drawn as their nearest sibling
+const SIBLING = { A318: "A319", A30B: "A306", B733: "B737", B734: "B738", B735: "B737", B736: "B737", B3XM: "B39M", B753: "B752", B762: "B763", B764: "B763", B773: "B77W", B778: "B779" };
+const typeOf = (t) => { t = String(t || "").trim().toUpperCase(); return SIBLING[t] || t; };
+
 export function specFor(ac) {
-  const t = String(ac.t || "").trim().toUpperCase();
+  const t = typeOf(ac.t);
   if (HELI_SPECS[t]) return HELI_SPECS[t];
   if (HELI_TYPES.test(t) || ac.category === "A7") return {heli:true,L:13,span:13,bodyL:6.2,bodyW:1.65,bodyH:1.7,boomL:5.4,rotorD:11.5,rotorBlades:4,tailRotorD:1.5};
   if (TYPE_SPECS[t]) return TYPE_SPECS[t];
@@ -499,13 +504,6 @@ function glassField(d, h, zr, s, ang, model) {
   if (s.noseShift) d -= s.noseShift; // longer, pointed radome (A350) puts the windscreen further back
   let sill = 0.25 + 0.1 * cl((d - 0.35) / 0.45);                 // bottom edge of the band
   let top = 0.55 + 0.07 * cl((d - 0.45) / 0.4);                  // top edge of the band
-  if (s.mask) {
-    // A350: the windows sit in one black "mask" that wraps round the nose and
-    // ends in a point behind the side windows.
-    const lo = sill - 0.05 - (model ? 0.03 : 0);
-    const hi = lo + (top + 0.07 - lo) * (1 - cl((d - 0.38) / 0.42)); // top edge slopes down to a point
-    return Math.min(h - lo, hi - h, d - 0.1, (74 - ang) / 40);
-  }
   if (model) {
     // Blender noses are rounder on top: keep the lower edge of the windscreen level
     // across the front, the band a little shallower, and the frames between panes bolder.
@@ -543,49 +541,66 @@ function clipTri(P, F, out) {
   for (let i = 1; i + 1 < poly.length; i++) out.push(...poly[0], ...poly[i], ...poly[i + 1]);
 }
 
-function cockpitGeometry(s, f) {
-  const D = f.R * 2;
-  const NX = 64, NA = 112;
-  const xa = f.L / 2 - D * 1.15;
+function cockpitGeometry(s, f, typeKey) {
+  const D = f.R * 2, win = cockpitFor(typeKey);
+  const NX = 88, NA = 144;
+  // just the stretch of nose that has glass on it
+  const xa = f.L / 2 - D * (win ? Math.max(...win.rear) + 0.08 : 1.15);
+  const xb = f.L / 2 - (win ? D * (win.sill[0][0] - 0.07) : 0);
+  const reach = win ? Math.PI * 0.56 : Math.PI; // how far round from the top the grid goes
   const xs = [];
-  for (let i = 0; i <= NX; i++) xs.push(Math.min(f.L / 2 - 0.02, xa + ((f.L / 2 - xa) * i) / NX));
-  const P = [], F = [];
+  for (let i = 0; i <= NX; i++) xs.push(Math.min(f.L / 2 - 0.02, xa + ((xb - xa) * i) / NX));
+  const P = [], F = [], M = [];
   for (const x of xs) {
-    const r = f.at(x), row = [], frow = [];
+    const r = f.at(x), row = [], frow = [], mrow = [];
     for (let j = 0; j <= NA; j++) {
-      const a = (j / NA) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      const a = win ? ((j / NA) * 2 - 1) * reach + (j < NA / 2 ? Math.PI * 2 : 0) : (j / NA) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
       const k = 1.012;
       const sk = f.skin ? f.skin(x, a) : 0;
       const y = sk ? r.cy + sk * ca : r.cy + (ca >= 0 ? r.rTop : r.rBot) * ca;
       const z = sk ? sk * sa : r.rz * sa;
       row.push([x, r.cy + (y - r.cy) * k + 0.003 * D, z * k]);
-      frow.push(glassField((f.L / 2 - x) / D, y / f.R, z / f.R, s, ((a <= Math.PI ? a : 2 * Math.PI - a) * 180) / Math.PI, f.model && !f.skin));
+      const d = (f.L / 2 - x) / D;
+      if (win?.mask) mrow.push(maskField(win, d, y / f.R));
+      frow.push(win ? paneField(win, d, y / f.R, z / f.R, f.R) : glassField((f.L / 2 - x) / D, y / f.R, z / f.R, s, ((a <= Math.PI ? a : 2 * Math.PI - a) * 180) / Math.PI, f.model && !f.skin));
     }
-    P.push(row); F.push(frow);
+    P.push(row); F.push(frow); M.push(mrow);
   }
   // each point also carries the direction the curved nose faces there, so the
   // glass reflects as one smooth pane instead of small flat tiles
   const U = new THREE.Vector3(), V = new THREE.Vector3();
   const Q = P.map((row, i) => row.map((q, j) => {
-    const l = P[i][(j + NA - 2) % NA], r = P[i][(j + 2) % NA], b = P[Math.max(0, i - 2)][j], e = P[Math.min(NX, i + 2)][j];
+    const l = win ? P[i][Math.max(0, j - 2)] : P[i][(j + NA - 2) % NA], r = win ? P[i][Math.min(NA, j + 2)] : P[i][(j + 2) % NA], b = P[Math.max(0, i - 2)][j], e = P[Math.min(NX, i + 2)][j];
     U.set(r[0] - l[0], r[1] - l[1], r[2] - l[2]); V.set(e[0] - b[0], e[1] - b[1], e[2] - b[2]);
     U.cross(V).normalize();
     if (U.y * (q[1] - f.at(q[0]).cy) + U.z * q[2] < 0) U.negate();
     return [...q, U.x, U.y, U.z];
   }));
-  const pos = [];
-  for (let i = 0; i < NX; i++) for (let j = 0; j < NA; j++) {
-    const a = Q[i][j], b = Q[i][j + 1], c = Q[i + 1][j], e = Q[i + 1][j + 1];
-    const fa = F[i][j], fb = F[i][j + 1], fc = F[i + 1][j], fe = F[i + 1][j + 1];
-    if (Math.max(fa, fb, fc, fe) < 0) continue;
-    clipTri([a, b, c], [fa, fb, fc], pos);
-    clipTri([b, e, c], [fb, fe, fc], pos);
-  }
+  const xyz = [], nor = [], col = [];
+  const lay = (field, out, rgb) => {
+    const pos = [];
+    for (let i = 0; i < NX; i++) for (let j = 0; j < NA; j++) {
+      const a = Q[i][j], b = Q[i][j + 1], c = Q[i + 1][j], e = Q[i + 1][j + 1];
+      const fa = field[i][j], fb = field[i][j + 1], fc = field[i + 1][j], fe = field[i + 1][j + 1];
+      if (Math.max(fa, fb, fc, fe) < 0) continue;
+      if (j < NA / 2) { // mirror the split so both sides of the nose come out the same
+        clipTri([a, b, e], [fa, fb, fe], pos);
+        clipTri([a, e, c], [fa, fe, fc], pos);
+      } else {
+        clipTri([a, b, c], [fa, fb, fc], pos);
+        clipTri([b, e, c], [fb, fe, fc], pos);
+      }
+    }
+    for (let i = 0; i < pos.length; i += 6) {
+      for (let k = 0; k < 3; k++) { xyz.push(pos[i + k] + pos[i + 3 + k] * out); nor.push(pos[i + 3 + k]); col.push(rgb[k]); }
+    }
+  };
+  if (win?.mask) lay(M, 0, [0.0025, 0.003, 0.004]);
+  lay(F, win?.mask ? 0.012 : 0, win?.mask ? [0.022, 0.034, 0.046] : [0.005, 0.0085, 0.0123]);
   const g = new THREE.BufferGeometry();
-  const xyz = [], nor = [];
-  for (let i = 0; i < pos.length; i += 6) { xyz.push(pos[i], pos[i + 1], pos[i + 2]); nor.push(pos[i + 3], pos[i + 4], pos[i + 5]); }
   g.setAttribute("position", new THREE.Float32BufferAttribute(xyz, 3));
   g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   return g;
 }
 
@@ -2873,6 +2888,7 @@ function liveryImage(liv, f, y0, y1, decals) {
       const n = Math.floor((row.x1 - row.x0) / row.pitch), mid = (row.a0 + row.a1) / 2, half = (row.a1 - row.a0) * 0.62;
       for (let k = 0; k < n; k++) {
         const x = row.x0 + (k + 0.5) * row.pitch, hw = row.pitch * 0.14;
+        if (x + hw > (decals.clearFrom ?? Infinity)) continue;
         if (ri === 0 && cut.some((c) => Math.abs(x - c.x) < c.hw + hw + (c.exit ? -0.1 : 0.08))) continue;
         const t = yAt(x, mid - half), b = yAt(x, mid + half);
         pane(x, hw, (t + b) / 2, (t - b) / 2);
@@ -3018,11 +3034,11 @@ function template(spec, liv, typeKey) {
       const freighter = liv.freighter || /^(A21F|B77F|B763F|B744F|B748F)$/.test(typeKey);
       const rows = freighter ? [] : [{ x0: cabinStart, x1: cabinEnd, a0: 1.2, a1: 1.38, pitch: spec.windowPitch || 0.86 }];
       if (spec.upperDeck && !freighter) rows.push({ x0: Math.max(cabinStart, f.L / 2 - f.L * spec.upperDeck), x1: cabinEnd, a0: 0.5, a1: 0.72, pitch: spec.windowPitch || 0.9 });
-      paintTex = liveryImage(liv, f, paint.y0, paint.y1, { rows, doors: { x0: cabinStart, x1: cabinEnd, a0: 0.72, a1: 1.5, at: spec.doors || [0.06, 0.94], exits: spec.exits || [] } });
+      paintTex = liveryImage(liv, f, paint.y0, paint.y1, { rows, doors: { x0: cabinStart, x1: cabinEnd, a0: 0.72, a1: 1.5, at: spec.doors || [0.06, 0.94], exits: spec.exits || [] }, clearFrom: cockpitFor(typeKey) ? f.L / 2 - (Math.max(...cockpitFor(typeKey).rear) + 0.1) * f.R * 2 : Infinity });
       winStrips.length = 0;
       doorStrips.length = 0;
     }
-    const cockpit = cockpitGeometry(spec, f);
+    const cockpit = cockpitGeometry(spec, f, typeKey);
     cockpit.translate(0, lift, 0);
     // turboprops have their own fold-down airstair (the ATR's is in the rear door)
     const builtIn = spec.engPos === "prop";
@@ -3041,7 +3057,7 @@ function material(key, make) {
 }
 
 export function buildAircraft(ac, airline) {
-  const typeCode = String(ac.t || "").trim().toUpperCase();
+  const typeCode = typeOf(ac.t);
   let aircraft = typeCode === ac.t ? ac : { ...ac, t: typeCode };
   const spec = specFor(aircraft);
   // Qatar's freighters fly as QR 8xxx and carry "Qatar Cargo" titles
@@ -3081,7 +3097,7 @@ export function buildAircraft(ac, airline) {
     (group.userData.ownedResources ||= []).push(m);
   }
   if (t.cockpit) {
-    const glass = material("paintGlass", () => new THREE.MeshStandardMaterial({ color: 0x10171d, roughness: 0.16, metalness: 0.25, envMap: aircraftEnv, envMapIntensity: envLevel, polygonOffset: true, polygonOffsetFactor: -3 }));
+    const glass = material("paintGlass", () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.25, envMap: aircraftEnv, envMapIntensity: envLevel, polygonOffset: true, polygonOffsetFactor: -3 }));
     const cockpitMesh = new THREE.Mesh(t.cockpit, glass);
     group.add(cockpitMesh);
     closeDetailMeshes.push(cockpitMesh);
