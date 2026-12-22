@@ -761,12 +761,14 @@ export function buildScene(data, renderer) {
   info.places.center = new THREE.Vector3(0, 0, 0);
   info.setNight = (night) => { nightLights.visible = !!night; nightNow = !!night; city?.setNight(nightNow); for (const m of detailed) m.setNight(nightNow); for (const m of landmarks) m.setNight(nightNow); };
   info.modelsReady = Promise.all(waits);
+  const under = new THREE.Vector3();
   const tick = (now, dt, planes = new Map()) => {
     stepRabbit(now);
     // Assign only compatible vehicles to active tasks and require a safe stand approach.
     const active = [...(planes?.values?.() || [])].filter((plane) =>
       plane.turnaround?.service && plane.plan?.gate && !plane.departing && plane.onGround && plane.mover?.done);
     const assigned = new Set();
+    const onGroundPlanes = [...(planes?.values?.() || [])].filter((plane) => plane.onGround);
     for (const item of serviceFleet) {
       let target = null, targetHex = null, best = Infinity, targetRoute = null;
       const candidates = active.filter((plane) => !assigned.has(plane.hex) && plane.turnaround.service === item.kind)
@@ -804,6 +806,13 @@ export function buildScene(data, renderer) {
           item.pathIndex++;
         }
       }
+      // parked planes bring their own trucks, so one of these standing under a
+      // wing or through an engine steps out of sight until the space is free
+      item.group.visible = !onGroundPlanes.some((plane) => {
+        const m = plane.model; if (!m) return false;
+        under.copy(item.group.position); m.worldToLocal(under);
+        return Math.abs(under.x) < (plane.len || 38) / 2 + 4 && Math.abs(under.z) < (plane.span || 36) * 0.4 + 2;
+      });
       const beacon = item.group.userData.beacon;
       if (beacon) beacon.visible = !!item.assignedHex && Math.floor(now / 540 + item.phase * 10) % 2 === 0;
     }
