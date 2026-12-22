@@ -2,9 +2,13 @@
 const FIX = {
   Dzhabalpur: "Jabalpur", Dzhaysalmer: "Jaisalmer", Naqpur: "Nagpur", Vidzhayavada: "Vijayawada", Allahabad: "Prayagraj",
   "An-Nadzhaf": "Najaf", Deli: "New Delhi", "Frankfurt-am-Main": "Frankfurt", "Mahe Island": "Mahé", "Aylinglapalap-Aylend": null,
-  Mopa: "Goa (Mopa)", "Vasco da Gama": "Goa (Dabolim)",
+  Mopa: "Goa (Mopa)", "Vasco da Gama": "Goa (Dabolim)", Dabolim: "Goa (Dabolim)",
+  Bangalore: "Bengaluru", Mangalore: "Mangaluru", Trivandrum: "Thiruvananthapuram", Calicut: "Kozhikode", Cochin: "Kochi", Delhi: "New Delhi", Baroda: "Vadodara", Benares: "Varanasi", Male: "Malé",
 };
-export const tidyCity = (name) => (name in FIX ? FIX[name] : name);
+const FIX_ANY_CASE = new Map(Object.entries(FIX).map(([k, v]) => [k.toLowerCase(), v]));
+export const tidyCity = (name) => { const k = String(name ?? "").trim().toLowerCase(); return FIX_ANY_CASE.has(k) ? FIX_ANY_CASE.get(k) ?? name : name; };
+// Cities with two airports: tell them apart by the airport itself.
+export const AIRPORT_CITY = { VOGO: "Goa (Dabolim)", VOGA: "Goa (Mopa)", VABB: "Mumbai" };
 
 const DEV = {
   Mumbai: "मुंबई", "New Delhi": "नई दिल्ली", Delhi: "दिल्ली", Kolkata: "कोलकाता", Chennai: "चेन्नई", Bengaluru: "बेंगलुरु", Hyderabad: "हैदराबाद", Ahmedabad: "अहमदाबाद",

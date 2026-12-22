@@ -190,6 +190,11 @@ export function buildSurroundings(extent, { mobile = false } = {}) {
     p.setY(i, -3 + h);
   }
   geo.computeVertexNormals();
+  // The airport and city sit on their own ground: leave out the land hidden beneath it.
+  const under = (i) => p.getX(i) > extent.minX && p.getX(i) < extent.maxX && -p.getZ(i) > extent.minY && -p.getZ(i) < extent.maxY;
+  const ix = geo.index.array, keep = [];
+  for (let i = 0; i < ix.length; i += 3) if (!(under(ix[i]) && under(ix[i + 1]) && under(ix[i + 2]))) keep.push(ix[i], ix[i + 1], ix[i + 2]);
+  geo.setIndex(keep);
   const land = new THREE.Mesh(geo, landMat); land.receiveShadow = false; group.add(land);
   const shape = new THREE.Shape(SEA.map(([x, y]) => new THREE.Vector2(x, y)));
   const sg = new THREE.ShapeGeometry(shape); sg.rotateX(-Math.PI / 2); sg.translate(0, -1.6, 0);

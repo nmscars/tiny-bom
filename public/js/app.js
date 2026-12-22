@@ -5,7 +5,7 @@ import { buildScene } from "./scene.js";
 import { Fleet, toWorld } from "./planes.js";
 import { Airport, Mover } from "./ground.js";
 import { evaluatePushbackClearance, sortPushbackQueue } from "./departure-control.js";
-import { cityIn, tidyCity } from "./cities.js";
+import { AIRPORT_CITY, cityIn, tidyCity } from "./cities.js";
 import { summarizeStandAvailability } from "./stand-availability.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
 import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, flightRecordMatchesLiveAircraft, normalizeAircraftIdentifier, pairedReturnLeg, sameAircraftIdentity } from "./flight-identity.js";
@@ -34,8 +34,9 @@ let firstFlights = fetch("/api/flights", { cache: "no-store" }).then((r) => (r.o
 
 // ---------------- renderer, scene, camera ----------------
 const canvasWrap = $("#stage");
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, logarithmicDepthBuffer: true });
 const isMobileDevice = matchMedia('(max-width: 760px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+// The finer depth mode stops the graphics chip from skipping hidden surfaces, so phones do without it.
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, logarithmicDepthBuffer: !isMobileDevice || /[?&]fine/.test(location.search) });
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let sharpest = isMobileDevice ? 1.35 : 1.75; // stepped down by watchSpeed() on slower devices
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, sharpest));
@@ -1017,6 +1018,7 @@ const TWO_WORD = /^(New|Port|Kuala|Abu|Hong|Sao|São|San|Los|Ras|Al|Ho|Sharm|Add
 function cityOf(ap) {
   if (!ap) return null;
   if (ap.icao === "VABB") return "Mumbai";
+  if (AIRPORT_CITY[ap.icao]) return AIRPORT_CITY[ap.icao];
   for (const list of state.board.byCs.values()) for (const f of list) if (f.ap?.icao === ap.icao && f.ap.name) return f.ap.name;
   const n = (ap.name || "").trim();
   if (!n) return ap.iata || ap.icao;
@@ -1070,7 +1072,7 @@ function routeFor(p) {
 
 function place(ap) {
   if (!ap) return null;
-  return { code: ap.iata_code || ap.icao_code, city: ap.municipality || ap.name, name: ap.name };
+  return { code: ap.iata_code || ap.icao_code, city: AIRPORT_CITY[ap.icao_code] || tidyCity(ap.municipality || ap.name), name: ap.name };
 }
 
 function renderCard() {
@@ -1138,7 +1140,7 @@ function renderCard() {
 
 // "2:05 pm", Mumbai time
 const clock = (ms) => new Date(ms).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
-const city = (name) => cityIn(getLang(), name);
+const city = (name) => cityIn(getLang(), tidyCity(name));
 const parkedSpot = (p) => t(p.plan?.gate?.term === "GA" ? "Parked by the hangars." : "At the gate.");
 
 // One short line for the Details list: where this plane's position comes from.
@@ -1278,7 +1280,8 @@ function boardRows(now = Date.now()) {
 }
 function boardNote(f, now = Date.now(), plane = null) {
   const st = String(f.status || "");
-  if (plane && f.dir === "arr" && plane.onGround && !/cancel/i.test(st)) return { text: "Landed", cls: "" };
+  if (plane && f.dir === "arr" && !plane.departing && plane.onGround && !/cancel/i.test(st)) return { text: "Landed", cls: "" };
+  if (plane && f.dir === "arr" && !plane.departing && !plane.onGround) return { text: "Landing soon", cls: "ok" };
   if (plane && f.dir === "dep" && plane.departing && !plane.onGround) return { text: "Departed", cls: "" };
   if (/cancel/i.test(st)) return { text: "Cancelled", cls: "bad" };
   const late = f.scheduledTime && f.revisedTime ? Math.round((f.revisedTime - f.scheduledTime) / 60e3) : 0;
@@ -1288,11 +1291,13 @@ function boardNote(f, now = Date.now(), plane = null) {
   if (/gate.?closed/i.test(st)) return { text: "Gate closed", cls: "ok" };
   if (late >= 10) return { text: `${late >= 90 ? `${Math.floor(late / 60)} h ${late % 60} min` : `${late} min`} late`, cls: "bad" };
   if (/delay/i.test(st)) return { text: "Delayed", cls: "bad" };
-  if (f.dir === "arr" && f.time > now && f.time - now < 30 * 60e3) return { text: "Landing soon", cls: "ok" };
-  if (f.dir === "arr" && f.time <= now) return { text: "Due now", cls: "" };
-  return { text: "On time", cls: "" };
+  // Only the timetable to go on: don't promise more than that.
+  return { text: f.revisedTime ? "On time" : "Scheduled", cls: "" };
 }
-function planeForBoard(f) {
+function planeForBoard(f, now = Date.now()) {
+  // A plane parked here can also be down to come back later today. That later arrival
+  // hasn't happened yet, so it must not be shown as landed or hidden from "Next to land".
+  if (f.dir === "arr" && f.time > now + 45 * 60e3) return null;
   for (const p of fleet.planes.values()) {
     if (p.boardFlight === f || p.nextDep === f || p.board?.flightRecord === f) return p;
   }
@@ -1335,7 +1340,7 @@ function renderBoard(ul) {
   const warn = quotaWarning();
   const warnLi = warn ? `<li class="note">${warn}</li>` : "";
   if (!rows.length) {
-    setListHTML(ul, warnLi + `<li class="empty">${state.boardList ? "Nothing on the board for the next few hours." : "Reading the airport's board…"}</li>`);
+    setListHTML(ul, warnLi + `<li class="empty">${state.boardList ? t("Nothing on the board for the next few hours.") : t("Reading the airport's board…")}</li>`);
     return;
   }
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -1407,6 +1412,13 @@ function renderGroundOperationFilters(planes) {
   </div></li>`;
 }
 
+// Minutes until a plane on the map touches down, from its own distance and speed.
+function landingMinutes(p) {
+  if (p.onGround || p.departing || !(p.mover || (p.ac?.gs > 60 && p.ac?.baro_rate < -100))) return null;
+  const km = Math.max(0, kmFromBom(p) - 1.5), kt = p.ac?.gs > 60 ? p.ac.gs : 140;
+  return Math.max(1, Math.round(km / (((kt + 140) / 2) * 1.852 / 60))); // everyone slows to about 140 knots
+}
+
 // Arrivals tab: the next few from the airport board that aren't on the map yet.
 function renderNextToLand(now = Date.now()) {
   state.nextShown = [];
@@ -1419,8 +1431,8 @@ function renderNextToLand(now = Date.now()) {
   state.nextShown = rows;
   const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   return `<li class="next-head">${t("Next to land")}</li>` + rows.map((f, i) => {
-    const min = Math.round((f.time - now) / 60e3);
-    const due = min < 1 ? t("Due now") : t("in {d}", { d: min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min` });
+    // The board is only read every few hours, so give its time, not a countdown.
+    const due = t(f.revisedTime ? "Expected {t}" : "Scheduled {t}", { t: clock(f.time) });
     return `<li><button data-next="${i}" class="next" style="--c:${airlineFor(f.cs || f.num)?.color || "#9a978f"}">
       <span class="dot"></span><span class="f">${esc(f.label || f.num || f.cs)}</span>
       <span class="w">${f.ap?.name ? t("from {c}", { c: esc(city(f.ap.name)) }) : esc(f.airline)}</span>
@@ -1459,7 +1471,7 @@ function renderList() {
   placeTabInd();
   if (!items.length) {
     if (nextUp && state.search.trim()) { setListHTML(ul, nextUp); return; }
-    if (state.search.trim()) { setListHTML(ul, groundIntro + `<li class="empty">No flights match “${state.search.replace(/[&<>"]/g, "")}”. Try a flight number, registration, airline or destination.</li>`); return; }
+    if (state.search.trim()) { setListHTML(ul, groundIntro + `<li class="empty">${t("No flights match “{q}”. Try a flight number, registration, airline or destination.", { q: state.search.replace(/[&<>"]/g, "") })}</li>`); return; }
     if (state.tab === "ground" && state.groundFilter !== "all") {
       setListHTML(ul, groundIntro + `<li class="empty">${t("None right now.")}</li>`);
       return;
@@ -1504,7 +1516,7 @@ function renderList() {
       <span class="dot"></span>
       <span class="f">${ac.flight ? flightLabel(p) : registration || ac.hex}</span>
       <span class="w">${where}${groundMeta}</span>
-      <span class="a">${p.onGround ? (p.scheduled && p.nextDep?.time ? t("out {t}", { t: clock(p.nextDep.time) }) : t(altText(p) || "")) : `${kmFromBom(p).toFixed(0)} km`}</span></button></li>`;
+      <span class="a">${p.onGround ? (p.scheduled && p.nextDep?.time ? t("out {t}", { t: clock(p.nextDep.time) }) : t(altText(p) || "")) : `${kmFromBom(p).toFixed(0)} km${state.tab === "arr" && landingMinutes(p) ? ` · ~${landingMinutes(p)} ${t("min")}` : ""}`}</span></button></li>`;
   }).join("") + nextUp);
   // kick off route lookups for visible planes
   for (const p of fleet.planes.values()) lookupRoute(p.ac?.flight);
@@ -1536,9 +1548,9 @@ $("#list").addEventListener("click", (e) => {
     const f = state.boardShown?.[+bb.dataset.board];
     const p = f && planeForBoard(f);
     if (p) { select(p.hex, true); openSheet(null); }
-    else if (f) toast(f.dir === "arr"
-      ? `${f.label || "That flight"} isn't on the map yet. It'll appear about 10 km out, shortly before ${hmIST(f.time || f.scheduledTime)}.`
-      : `${f.label || "That flight"} isn't on the map yet: its plane hasn't reached a gate here. It's due out at ${hmIST(f.time || f.scheduledTime)}.`);
+    else if (f) toast(t(f.dir === "arr"
+      ? "{f} isn't on the map yet. It'll appear about 10 km out, shortly before {t}."
+      : "{f} isn't on the map yet: its plane hasn't reached a gate here. It's due out at {t}.", { f: f.label || f.num || f.cs, t: clock(f.time || f.scheduledTime) }));
     return;
   }
   const b = e.target.closest("button[data-hex]");
@@ -1645,7 +1657,7 @@ function pruneDepartures() {
     state.gone.add(goneKey(ac));
     if (state.selected === p.hex) {
       closeCard();
-      toast(`${ac.flight ? flightLabel(p) : "That plane"} has climbed past 5,000 ft. Off it goes. Bon voyage! ✈`);
+      toast(t("{f} has climbed past 5,000 ft. Off it goes. Bon voyage! ✈", { f: flightLabel(p) || p.ac?.r || p.hex }));
     }
     fleet.remove(p.hex);
   }
@@ -1797,12 +1809,12 @@ $("#btn-share").addEventListener("click", async () => {
   const label = flightLabel(p);
   const reg = p.ac?.r;
   const url = new URL(location.origin + "/");
-  if (label) url.searchParams.set("flight", squash(label)); else if (reg) url.searchParams.set("reg", squash(reg)); else return toast("This plane has no flight number or registration to share.");
+  if (label) url.searchParams.set("flight", squash(label)); else if (reg) url.searchParams.set("reg", squash(reg)); else return toast(t("This plane has no flight number or registration to share."));
   const text = label ? `${label} on Tiny BOM, a live model of Mumbai airport` : `${reg} on Tiny BOM`;
   try {
     if (navigator.share && matchMedia("(pointer: coarse)").matches) { await navigator.share({ title: "Tiny BOM", text, url: url.href }); return; }
     await navigator.clipboard.writeText(url.href);
-    toast("Link copied. Whoever opens it lands on this plane.");
+    toast(t("Link copied. Whoever opens it lands on this plane."));
   } catch (e) {
     if (e?.name !== "AbortError") prompt("Copy this link:", url.href);
   }
@@ -1827,7 +1839,7 @@ $("#btn-share").addEventListener("click", async () => {
       return;
     }
     if (Date.now() - started < 45000) return setTimeout(look, 1500);
-    toast(`${q.get("flight") || q.get("reg")} isn't at or near Mumbai right now. It shows up here about 10 km out, and while it's at the gate.`);
+    toast(t("{f} isn't at or near Mumbai right now. It shows up here about 10 km out, and while it's at the gate.", { f: q.get("flight") || q.get("reg") }));
   };
   look();
 })();
@@ -1853,7 +1865,7 @@ $("#btn-show").addEventListener("click", () => {
   };
   const best = all.filter((p) => kmFromBom(p) < 60).sort((a, b) => score(b) - score(a))[0];
   if (best) select(best.hex, true);
-  else toast("No planes nearby yet — try again in a moment.");
+  else toast(t("No planes nearby yet. Try again in a moment."));
 });
 // Phones: the bottom bar opens one sheet at a time.
 function openSheet(name) {
@@ -1947,6 +1959,7 @@ function watchSpeed(ms) {
 }
 
 let last = performance.now();
+let shadowTurn = 0;
 let lastFollowPos = null;
 let lastFollowHex = null;
 // Phones draw at most 30 frames a second: smooth enough for taxiing planes, and it
@@ -2011,6 +2024,8 @@ function frame(now) {
   // keep fine ground markings steady when looking from far away
   const near = THREE.MathUtils.clamp(camera.position.y * 0.05, 5, 220);
   if (Math.abs(near - camera.near) > camera.near * 0.15) { camera.near = near; camera.updateProjectionMatrix(); }
+  // Shadows creep along slowly: phones refresh them every third picture.
+  if (isMobileDevice) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = shadowTurn++ % 3 === 0; }
   renderer.render(scene, camera);
   updateLabels();
   drawCompass();
@@ -2101,13 +2116,13 @@ async function boot() {
   fleet.onGaveUp = (p) => {
     if (state.selected === p.hex) {
       closeCard();
-      toast(`We lost track of ${flightLabel(p) || "that plane"} on the ground, so we've taken our estimate off the map.`);
+      toast(t("We lost track of {f} on the ground, so we've taken our estimate off the map.", { f: flightLabel(p) || p.ac?.r || p.hex }));
     }
   };
   fleet.onDeparted = (p) => {
     if (state.selected === p.hex) {
       closeCard();
-      toast(`${flightLabel(p) || "That plane"} has climbed past 5,000 ft. Off it goes. Bon voyage! ✈`);
+      toast(t("{f} has climbed past 5,000 ft. Off it goes. Bon voyage! ✈", { f: flightLabel(p) || p.ac?.r || p.hex }));
     }
   };
   setupViews(info);

@@ -327,6 +327,56 @@ function addTerminalWindows(group, terminal) {
   }
 }
 
+// One seamless sheet covering a set of wide, overlapping strips. Laying the strips on
+// top of each other paints the same ground many times over, which slows phones down.
+// Works on a grid holding the distance to the nearest strip edge, cut along the outline.
+function mergedSheet(strips, height, cell) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const { p, w } of strips) for (let i = 0; i < p.length; i += 2) {
+    x0 = Math.min(x0, p[i] - w); x1 = Math.max(x1, p[i] + w); y0 = Math.min(y0, p[i + 1] - w); y1 = Math.max(y1, p[i + 1] + w);
+  }
+  const nx = Math.ceil((x1 - x0) / cell) + 1, ny = Math.ceil((y1 - y0) / cell) + 1;
+  const d = new Float32Array(nx * ny).fill(-cell); // metres inside (+) or outside (-) the strips
+  for (const { p, w, square } of strips) for (let i = 0; i + 3 < p.length; i += 2) {
+    const ax = p[i], ay = p[i + 1], dx = p[i + 2] - ax, dy = p[i + 3] - ay, l = Math.hypot(dx, dy);
+    if (!l) continue;
+    const ux = dx / l, uy = dy / l, h = w / 2, m = h + cell;
+    const i0 = Math.max(0, Math.floor((Math.min(ax, ax + dx) - m - x0) / cell)), i1 = Math.min(nx - 1, Math.ceil((Math.max(ax, ax + dx) + m - x0) / cell));
+    const j0 = Math.max(0, Math.floor((Math.min(ay, ay + dy) - m - y0) / cell)), j1 = Math.min(ny - 1, Math.ceil((Math.max(ay, ay + dy) + m - y0) / cell));
+    for (let j = j0; j <= j1; j++) for (let k = i0; k <= i1; k++) {
+      const qx = x0 + k * cell - ax, qy = y0 + j * cell - ay, t = qx * ux + qy * uy, s = Math.abs(qx * uy - qy * ux);
+      const over = Math.max(0, -t, t - l);
+      const inside = square ? Math.min(h - s, -over || Math.min(t, l - t)) : h - Math.hypot(s, over);
+      if (inside > d[j * nx + k]) d[j * nx + k] = inside;
+    }
+  }
+  const pos = [], idx = [], grid = new Map(), cuts = new Map();
+  const put = (x, y) => (pos.push(x, height, -y), pos.length / 3 - 1);
+  const corner = (k, j) => { const id = j * nx + k; let v = grid.get(id); if (v === undefined) grid.set(id, v = put(x0 + k * cell, y0 + j * cell)); return v; };
+  const cut = (k, j, k2, j2) => {
+    const a = j * nx + k, b = j2 * nx + k2, id = a < b ? a * 2 + (k !== k2 ? 0 : 1) : b * 2 + (k !== k2 ? 0 : 1);
+    let v = cuts.get(id);
+    if (v === undefined) { const t = d[a] / (d[a] - d[b]); cuts.set(id, v = put(x0 + (k + (k2 - k) * t) * cell, y0 + (j + (j2 - j) * t) * cell)); }
+    return v;
+  };
+  for (let j = 0; j < ny - 1; j++) for (let k = 0; k < nx - 1; k++) {
+    const c = [[k, j], [k + 1, j], [k + 1, j + 1], [k, j + 1]], on = c.map(([a, b]) => d[b * nx + a] > 0);
+    if (!on.includes(true)) continue;
+    const poly = [];
+    for (let e = 0; e < 4; e++) {
+      const n = (e + 1) % 4;
+      if (on[e]) poly.push(corner(...c[e]));
+      if (on[e] !== on[n]) poly.push(cut(...c[e], ...c[n]));
+    }
+    for (let e = 1; e + 1 < poly.length; e++) idx.push(poly[0], poly[e], poly[e + 1]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setIndex(idx);
+  return g;
+}
+
 export function buildScene(data, renderer, { mobile = false } = {}) {
   const group = new THREE.Group();
   const info = { runways: {}, places: {}, mobile };
@@ -367,10 +417,18 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
 
   const LOOK = { [COLORS.grass]: "grass", [COLORS.park]: "grass", [COLORS.apron]: "concrete", [COLORS.taxiway]: "asphalt", [COLORS.road]: "asphalt" };
   const murky = waterMaterial(COLORS.water); // creeks and tanks are browner than the sea
+  // Each ground layer sits a hair above the last. Phones can't tell heights that small apart
+  // from far away, so each layer is also pushed back a little, the lowest one furthest.
+  // Everything that stands on the ground (planes, lights, markings) stays in front.
+  const layers = [];
+  const lay = (mat) => { layers.push(mat); };
+  around.group.traverse((m) => { if (m.isMesh && !m.isInstancedMesh) lay(m.material); });
+  lay(slab.material[2]);
   const add = (geom, color, opts = {}) => {
     if (!geom) return null;
     const mat = color === COLORS.water ? murky : new THREE.MeshLambertMaterial({ color, ...opts });
     if (LOOK[color]) surface(mat, LOOK[color]);
+    lay(mat);
     const m = new THREE.Mesh(geom, mat);
     m.receiveShadow = true;
     group.add(m);
@@ -385,16 +443,15 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
   const gy0 = Math.min(...allY) - 300, gy1 = Math.max(...allY) + 250;
   grassPts.push(gx0, gy0, gx1, gy0, gx1, gy1, gx0, gy1);
   // Only paint grass under runway strips (wide bands) so the city around stays city-coloured
-  const strips = data.runways.map((rw) => ({ p: [...rw.a, ...rw.b], w: rw.w + 330 }));
-  add(ribbons(strips, 0.15), COLORS.grass);
+  const strips = data.runways.map((rw) => ({ p: [...rw.a, ...rw.b], w: rw.w + 330, square: true }));
   // and beside every taxiway, so the airfield is green right up to its edges
-  add(ribbons(data.taxiways.map(({ p, w }) => ({ p, w: w + 150 })), 0.12), COLORS.grass);
+  add(mergedSheet([...strips, ...data.taxiways.map(({ p, w }) => ({ p, w: w + 150 }))], 0.15, 20), COLORS.grass);
 
   add(flatPolys(data.parks, 0.2), COLORS.park);
   add(flatPolys(data.water, 0.25), COLORS.water);
   add(ribbons(data.rivers, 0.25), COLORS.water);
   add(ribbons(data.roads, 0.35), COLORS.road);
-  add(flatPolys(data.aprons, 0.45), COLORS.apron, { polygonOffset: true, polygonOffsetFactor: -1 });
+  add(flatPolys(data.aprons, 0.45), COLORS.apron);
   // remote stands marked on the map sit on bare ground: pave a bay under each lead-in line
   const bays = (data.stands || []).map((st) => {
     const ax = st[0], ay = st[1], bx = st[st.length - 2], by = st[st.length - 1];
@@ -402,7 +459,7 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
     const x0 = ax - ux * 26, y0 = ay - uy * 26, x1 = bx + ux * 26, y1 = by + uy * 26;
     return [x0 + px, y0 + py, x1 + px, y1 + py, x1 - px, y1 - py, x0 - px, y0 - py];
   });
-  add(flatPolys(bays, 0.44), COLORS.apron, { polygonOffset: true, polygonOffsetFactor: -1 });
+  add(flatPolys(bays, 0.44), COLORS.apron);
   // the stands around the terminals are one continuous sheet of concrete
   const byTerminal = (x, y, m) => data.terminals.some((t) => {
     for (let i = 0; i < t.p.length; i += 2) if (Math.hypot(t.p[i] - x, t.p[i + 1] - y) < m) return true;
@@ -413,17 +470,21 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
     const [x1, y1] = [b[b.length - 2], b[b.length - 1]], dx = x1 - b[0], dy = y1 - b[1], l = Math.hypot(dx, dy) || 1;
     stands.push({ p: [b[0], b[1], x1 + (dx / l) * 60, y1 + (dy / l) * 60], w: 84 });
   }
-  add(ribbons(stands, 0.42), COLORS.apron, { polygonOffset: true, polygonOffsetFactor: -1 });
+  add(mergedSheet(stands, 0.42, 8), COLORS.apron);
   add(ribbons(data.taxiways, 0.55), COLORS.taxiway);
   // taxiway centrelines
   add(ribbons(data.taxiways.map((t) => ({ p: t.p, w: 0.9 })), 0.7), COLORS.yellow);
 
   data.runways.forEach((rw) => {
+    const before = new Set(group.children);
     info.runways[rw.name] = buildRunway(group, rw, 0.85);
+    for (const o of group.children) if (!before.has(o)) o.traverse((m) => { if (m.isMesh && !Array.isArray(m.material)) lay(m.material); });
   });
 
   // stands: tiny yellow lead-in lines
   add(ribbons(data.stands.map((p) => ({ p, w: 0.8 })), 0.75), COLORS.yellow);
+
+  layers.forEach((mat, i) => { const back = layers.length - 1 - i; mat.polygonOffset = true; mat.polygonOffsetFactor = 0.4 * back; mat.polygonOffsetUnits = 2 * back; });
 
   // City buildings: facades with windows, rooftop water tanks
   // The 12,900 city buildings are built a moment after the airport is on screen,
