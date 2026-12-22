@@ -219,7 +219,7 @@ export const LIVERIES = {
   DRK: { top: W, belly: W, cheat: [{ c: "#f7a21b", y0: -0.28, y1: -0.2 }], fin: { style: "diag", c: ["#f7c51b", "#e8641c", "#ffffff"] }, engine: W, winglet: "#e8641c", name: "DRUKAIR", nameColor: "#b0331a", font: "700" },
   BTN: { top: W, belly: W, fin: { style: "diag", c: ["#e86f1c", "#f7c51b", "#ffffff"] }, engine: W, winglet: "#e86f1c", name: "BHUTAN AIRLINES", nameColor: "#e86f1c", font: "700" },
   ELY: { top: W, belly: W, cheat: [{ c: "#0a3a8c", y0: -0.24, y1: -0.18 }], fin: { style: "solid", c: ["#0a3a8c"] }, engine: W, winglet: "#0a3a8c", name: "EL AL", nameColor: "#0a3a8c", font: "700" },
-  IYE: { top: W, belly: W, cheat: [{ c: "#0b4ea2", y0: -0.26, y1: -0.2 }], fin: { style: "bands", c: ["#ce1126", "#ffffff", "#111111"] }, engine: W, winglet: "#0b4ea2", name: "YEMENIA", nameColor: "#0b4ea2", font: "700" },
+  IYE: { top: W, belly: W, wedges: [{ c: "#e8291c", t0: 0.2, t1: 0.29, y0: -18.95, y1: -21.05, width: 40 }, { c: "#e8291c", t0: 0.13, t1: 0.2, y0: 0, y1: 0, width: 40 }, { c: W, t0: 0.134, t1: 0.176, y0: -18.95, y1: -21.05, width: 40 }, { c: W, t0: 0.12, t1: 0.134, y0: 0, y1: 0, width: 40 }, { c: "#1f3f9e", t0: 0.124, t1: 0.166, y0: -18.95, y1: -21.05, width: 40 }, { c: "#1f3f9e", t0: 0.06, t1: 0.124, y0: 0, y1: 0, width: 40 }, { c: W, t0: 0.06, t1: 0.11, y0: 18.95, y1: 21.05, width: 40 }, { c: W, t0: 0, t1: 0.06, y0: 0, y1: 0, width: 40 }], fin: { style: "yemenia", c: ["#e8291c", "#1f3f9e", "#ffffff"] }, engine: W, winglet: "#e8291c", name: "Yemenia", nameArabic: "اليمنية", arabicAbove: true, nameColor: "#1f3f9e", font: "900", title: { fromNose: 0.035, len: 0.25, a0: 0.34, a1: 2.45, h: 300, size: 92 } },
   GIA: { top: W, belly: W, fin: { style: "diag", c: ["#00586b", "#00a5b5", "#ffffff"] }, engine: W, winglet: "#00586b", name: "GARUDA INDONESIA", nameColor: "#00586b", font: "600" },
   RBA: { top: W, belly: W, cheat: [{ c: "#f2b631", y0: -0.26, y1: -0.2 }], fin: { style: "bands", c: ["#f2b631", "#111111", "#f2b631"] }, engine: W, winglet: "#f2b631", name: "ROYAL BRUNEI", nameColor: "#111111", font: "700" },
   LOT: { top: W, belly: W, fin: { style: "solid", c: ["#0b2d6b"] }, engine: W, winglet: "#0b2d6b", name: "LOT", nameColor: "#0b2d6b", font: "700" },
@@ -1244,7 +1244,18 @@ function drawFin(liv, mirror = false) {
   cv.width = cv.height = S * FIN_RES; // drawn in 256 units, stored at double size so logos stay crisp
   const g = cv.getContext("2d");
   g.scale(FIN_RES, FIN_RES);
-  if (mirror) { g.translate(S, 0); g.scale(-1, 1); }
+  // The other side of the fin: the artwork keeps facing the nose, and only the
+  // lettering is turned round so that it still reads normally.
+  if (mirror) for (const kind of ["fillText", "strokeText"]) {
+    const draw = g[kind].bind(g);
+    g[kind] = (text, x, y, maxW) => {
+      const w = Math.min(g.measureText(text).width, maxW ?? Infinity);
+      const mid = g.textAlign === "center" ? x : g.textAlign === "right" || g.textAlign === "end" ? x - w / 2 : x + w / 2;
+      g.save(); g.translate(2 * mid, 0); g.scale(-1, 1);
+      maxW == null ? draw(text, x, y) : draw(text, x, y, maxW);
+      g.restore();
+    };
+  }
   const c = liv.fin.c;
   // canvas x: 0 = rear (trailing edge side), S = leading edge; canvas y: 0 = fin tip, S = root
   g.fillStyle = c[0];
@@ -1652,6 +1663,20 @@ function drawFin(liv, mirror = false) {
       g.fillText("f", 0, 0); g.restore();
       break;
     }
+    case "yemenia": {
+      // Red in front, blue behind, a white stripe between them, and a white
+      // oval holding the blue bird's wing and red crescent.
+      g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
+      g.fillStyle = c[1]; g.beginPath(); g.moveTo(0, 0); g.lineTo(S * 0.17, 0); g.lineTo(S * 0.55, S); g.lineTo(0, S); g.closePath(); g.fill();
+      g.strokeStyle = c[2]; g.lineWidth = S * 0.04; g.beginPath(); g.moveTo(S * 0.17, -4); g.lineTo(S * 0.55, S + 4); g.stroke();
+      const cx = S * 0.4, cy = S * 0.56; // the nose is to the right on this canvas
+      g.fillStyle = c[2]; g.beginPath(); g.ellipse(cx, cy, S * 0.225, S * 0.135, 0, 0, 7); g.fill();
+      g.fillStyle = c[1]; g.beginPath(); g.moveTo(cx + S * 0.18, cy); g.quadraticCurveTo(cx + S * 0.09, cy - S * 0.07, cx - S * 0.03, cy - S * 0.02);
+      g.lineTo(cx - S * 0.17, cy - S * 0.035); g.lineTo(cx - S * 0.12, cy); g.lineTo(cx - S * 0.17, cy + S * 0.04); g.lineTo(cx - S * 0.03, cy + S * 0.025);
+      g.quadraticCurveTo(cx + S * 0.09, cy + S * 0.065, cx + S * 0.18, cy); g.fill();
+      g.strokeStyle = c[0]; g.lineWidth = S * 0.028; g.beginPath(); g.ellipse(cx - S * 0.03, cy, S * 0.07, S * 0.09, 0, -Math.PI * 0.6, Math.PI * 0.6); g.stroke();
+      break;
+    }
     case "azal": {
       // Navy fin with a fan of light-blue and white rays sweeping up to the tip.
       g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
@@ -1668,10 +1693,11 @@ function drawFin(liv, mirror = false) {
       // SAS 80th-anniversary fin: blue, white "80" rings and "Celebrating 80 years".
       g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
       g.save();
+      const eight = mirror ? 0.61 : 0.3, nought = mirror ? 0.38 : 0.53; // always reads 80, never 08
       g.strokeStyle = c[1]; g.lineWidth = 9;
-      g.beginPath(); g.arc(S * 0.3, S * 0.66, S * 0.065, 0, Math.PI * 2); g.stroke();
-      g.beginPath(); g.arc(S * 0.3, S * 0.83, S * 0.085, 0, Math.PI * 2); g.stroke();
-      g.beginPath(); g.arc(S * 0.53, S * 0.76, S * 0.15, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(S * eight, S * 0.66, S * 0.065, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(S * eight, S * 0.83, S * 0.085, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(S * nought, S * 0.76, S * 0.15, 0, Math.PI * 2); g.stroke();
       g.fillStyle = c[1]; g.font = "600 21px Arial, sans-serif"; g.textAlign = "left";
       g.fillText("Celebrating", S * 0.2, S * 0.46); g.fillText("80 years", S * 0.28, S * 0.54);
       g.restore();

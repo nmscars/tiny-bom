@@ -61,7 +61,7 @@ export const AIRLINES = {
   DRK: { name: "Drukair", color: "#e8641c" },
   BTN: { name: "Bhutan Airlines", color: "#e86f1c" },
   ELY: { name: "El Al", color: "#0a3a8c" },
-  IYE: { name: "Yemenia", color: "#0b4ea2" },
+  IYE: { name: "Yemenia", color: "#e8291c" },
   GIA: { name: "Garuda Indonesia", color: "#00586b" },
   RBA: { name: "Royal Brunei", color: "#b08a20" },
   LOT: { name: "LOT Polish Airlines", color: "#0b2d6b" },
