@@ -115,23 +115,23 @@ export function describeGroundOperation(plane, now = Date.now()) {
   return { label: "Ground position", kind: "unknown", simulated: false };
 }
 
+// Every plane on the ground is in exactly one of Moving, Boarding or Parked.
 export const GROUND_OPERATION_FILTERS = Object.freeze([
   { id: "all", label: "All" },
   { id: "moving", label: "Moving" },
-  { id: "holding", label: "Holding" },
-  { id: "servicing", label: "Servicing" },
-  { id: "ready", label: "Ready" },
-  { id: "pushback", label: "Awaiting pushback" },
+  { id: "boarding", label: "Boarding" },
   { id: "parked", label: "Parked" },
-  { id: "reported", label: "Reported" },
 ]);
+
+function groupOf(plane, now) {
+  const status = describeGroundOperation(plane, now);
+  if (status.kind === "moving" || status.kind === "held") return "moving";
+  if (status.kind === "live" && (plane.ac?.gs ?? 0) > 3) return "moving";
+  if (status.kind === "ready" || plane.turnaround?.id === "boarding") return "boarding";
+  return "parked";
+}
 
 export function matchesGroundOperationFilter(plane, filter = "all", now = Date.now()) {
   if (!plane?.onGround) return false;
-  if (filter === "all") return true;
-  const status = describeGroundOperation(plane, now);
-  if (!status) return false;
-  if (filter === "reported") return status.kind === "live" || status.kind === "stale";
-  if (filter === "pushback") return !!status.pushbackWaitLabel;
-  return status.kind === filter || (filter === "holding" && status.kind === "held");
+  return filter === "all" || groupOf(plane, now) === filter;
 }

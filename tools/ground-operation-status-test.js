@@ -80,10 +80,10 @@ assert.deepEqual(describeGroundOperation(pushbackWait, now), {
   pushbackWaitSeconds: 125,
   label: "Ready for departure", kind: "ready", simulated: true, progressPercent: 100, pushbackInSeconds: 0,
 });
-assert.equal(matchesGroundOperationFilter(pushbackWait, "pushback", now), true);
+assert.equal(matchesGroundOperationFilter(pushbackWait, "boarding", now), true);
 assert.equal(matchesGroundOperationFilter({
   ...pushbackWait, pushbackWaitReason: null,
-}, "pushback", now), false);
+}, "moving", now), false);
 assert.equal(describeGroundOperation({
   onGround: true,
   mover: { phase: "parked", done: true },

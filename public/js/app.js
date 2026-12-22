@@ -5,6 +5,7 @@ import { buildScene } from "./scene.js";
 import { Fleet, toWorld } from "./planes.js";
 import { Airport, Mover } from "./ground.js";
 import { evaluatePushbackClearance, sortPushbackQueue } from "./departure-control.js";
+import { cityIn, tidyCity } from "./cities.js";
 import { summarizeStandAvailability } from "./stand-availability.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
 import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, flightRecordMatchesLiveAircraft, normalizeAircraftIdentifier, pairedReturnLeg, sameAircraftIdentity } from "./flight-identity.js";
@@ -227,7 +228,18 @@ function labelFor(hex) {
   return el;
 }
 const v3 = new THREE.Vector3();
+// The panels on screen, re-measured a few times a second, so labels can keep clear of them.
+let panelRects = [], panelsAt = 0;
+function measurePanels(now) {
+  if (now - panelsAt < 250) return;
+  panelsAt = now; panelRects = [];
+  for (const q of [".brand", ".dock", ".views", ".tools", ".camctl", "#panel", "#card"]) {
+    const el = document.querySelector(q);
+    if (el?.offsetWidth) panelRects.push({ q, r: el.getBoundingClientRect() });
+  }
+}
 function updateLabels() {
+  measurePanels(performance.now());
   const w = window.innerWidth, h = window.innerHeight;
   const placed = []; // labels on screen this frame, for the overlap check
   for (const [hex, el] of labelEls) if (!fleet.planes.has(hex)) { el.remove(); labelEls.delete(hex); }
@@ -251,7 +263,7 @@ function updateLabels() {
     const name = ac.flight ? flightLabel(p) : ac.r || remembered?.registration || ac.hex;
     // parked planes: just the flight number, unless it's the one you picked
     const resting = p.onGround && rank === 2;
-    const txt = resting ? name : `${name}<small>${altText(p)}</small>`;
+    const txt = resting ? name : `${name}<small>${t(altText(p) || "")}</small>`;
     if (el._txt !== txt) { el.innerHTML = txt; el._txt = txt; }
     el.classList.toggle("sel", p.hex === state.selected);
     el.classList.toggle("far", dist > 20000 && p.hex !== state.selected);
@@ -259,7 +271,12 @@ function updateLabels() {
     if (el._w === undefined || el._wTxt !== el._txt) { el._w = el.offsetWidth || 120; el._h = el.offsetHeight || 24; el._wTxt = el._txt; }
     // keep the whole label on screen, or drop it once its plane has left the view
     if (x < -8 || x > w + 8) { el.style.display = "none"; continue; }
-    x = Math.min(Math.max(x, el._w / 2 + 6), w - el._w / 2 - 6);
+    let right = w - 6;
+    for (const { q, r } of panelRects) if (q === ".camctl" && r.left > w / 2 && y > r.top - 4 && y - el._h < r.bottom + 4) right = r.left - 6;
+    if (x > right + 24 && right < w - 6 && rank) { el.style.display = "none"; continue; } // its plane is behind the buttons
+    x = Math.min(Math.max(x, el._w / 2 + 6), right - el._w / 2);
+    const l = x - el._w / 2, rt = x + el._w / 2, tp = y - el._h;
+    if (rank && panelRects.some(({ r }) => l < r.right && rt > r.left && tp < r.bottom && y > r.top)) { el.style.display = "none"; continue; }
     placed.push({ el, x, y, rank, dist });
     el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
   }
@@ -418,7 +435,7 @@ function todaySummary(now) {
     return k > (m?.k || 0) ? { f, k } : m;
   }, null);
   const esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const city = (f) => esc(f.ap?.name || f.ap?.iata || "");
+  const city = (f) => esc(cityIn(getLang(), f.ap?.name || f.ap?.iata || ""));
   const where = (f) => t(f.dir === "arr" ? "from {c}" : "to {c}", { c: city(f) });
   const rows = [
     [t("Landed so far"), `${arr}`], [t("Taken off so far"), `${dep}`],
@@ -452,7 +469,7 @@ function showRouteLine(p, route) {
   const km = Math.round(kmBetween(19.0887, 72.8679, other.latitude, other.longitude));
   const name = other.municipality || other.name || other.iata_code || other.icao_code;
   const inbound = route.destination?.icao_code === "VABB";
-  routeTag.textContent = `${t(inbound ? "from {c}" : "to {c}", { c: name })} · ${km.toLocaleString("en-IN")} km`;
+  routeTag.textContent = `${t(inbound ? "from {c}" : "to {c}", { c: city(name) })} · ${km.toLocaleString("en-IN")} km`;
   routeTag.hidden = false;
 }
 // Each frame: a dashed arc from the selected plane towards the far end of its
@@ -602,6 +619,7 @@ async function loadBoard() {
       d.flights = d.flights.filter((f) => !suspendedFlight(f) && !quiet.has(csCode(f)));
     }
     if (!d.flights?.length) { state.boardList ||= []; scheduleList(); return; }
+    for (const f of d.flights) if (f.ap?.name) f.ap.name = tidyCity(f.ap.name);
     const byHex = new Map(), byReg = new Map(), byCs = new Map();
     const push = (m, k, f) => { if (!k) return; if (!m.has(k)) m.set(k, []); m.get(k).push(f); };
     for (const f of d.flights || []) {
@@ -1074,17 +1092,28 @@ function renderCard() {
     else if (k === "arr" || (k === "ground" && p.landedHere) || p.mover) { from = unk; to = here; }
     else if (k === "dep") { from = here; to = unk; }
   }
+  // Parked with a next flight on the board: show where it's going, not where it's been.
+  const nd = p.scheduled && !p.departing && p.nextDep?.ap?.name ? p.nextDep : null;
+  let came = "", shownRoute = route;
+  if (nd) {
+    const bits = [];
+    if (from && from.code !== "BOM" && from.code !== "?") bits.push(t("Came from {c}", { c: city(from.city) }));
+    if (nd.label && nd.label !== flightLabel(p)) bits.push(t("next flight {f}", { f: nd.label }));
+    came = bits.join(" · ");
+    from = { code: "BOM", city: "Mumbai" }; to = { code: nd.ap.iata || nd.ap.icao || "", city: nd.ap.name };
+    shownRoute = { origin: { icao_code: "VABB" }, destination: { icao_code: nd.ap.icao, iata_code: nd.ap.iata, municipality: nd.ap.name, latitude: nd.ap.lat, longitude: nd.ap.lon } };
+  }
   $("#c-flight").textContent = ac.flight ? flightLabel(p) : ac.r || "Mystery aircraft";
   $("#c-airline").textContent = route?.airline?.name || state.routes.get(ac.flight)?.airline?.name || al?.name || (isHeli(ac) ? "Helicopter" : ac.r ? `Registration ${ac.r}` : "Private or unlisted");
   $("#card").style.setProperty("--c", p.color);
   const rt = $("#c-route");
   if (from && to) {
-    rt.innerHTML = `<div><b>${from.code}</b><span>${from.city}</span></div><i></i><div><b>${to.code}</b><span>${to.city}</span></div>`;
+    rt.innerHTML = `<div><b>${from.code}</b><span>${t(city(from.city))}</span></div><i></i><div><b>${to.code}</b><span>${t(city(to.city))}</span></div>${came ? `<small>${came}</small>` : ""}`;
   } else {
-    rt.innerHTML = `<div class="unknown">${ac.flight ? "Route not published — it's keeping secrets." : "No flight number, so no route. Probably a local hop."}</div>`;
+    rt.innerHTML = `<div class="unknown">${ac.flight ? t("Route not published. It's keeping secrets.") : t("No flight number, so no route. Probably a local hop.")}</div>`;
   }
   $("#c-status").textContent = statusLine(p, route);
-  showRouteLine(p, route);
+  showRouteLine(p, shownRoute);
   const watchKey = watchKeyFor(p);
   const ab = $("#btn-alert");
   ab.hidden = !watchKey || (p.onGround && !p.mover) || classify(p) === "dep" || !!p.departing;
@@ -1110,59 +1139,60 @@ function renderCard() {
 
 // "2:05 pm", Mumbai time
 const clock = (ms) => new Date(ms).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
-const parkedSpot = (p) => (p.plan?.gate?.term === "GA" ? "Parked by the hangars" : "At the gate");
+const city = (name) => cityIn(getLang(), name);
+const parkedSpot = (p) => t(p.plan?.gate?.term === "GA" ? "Parked by the hangars." : "At the gate.");
 
 // One short line for the Details list: where this plane's position comes from.
 function howWeKnow(p) {
-  if (p.scheduled) return `Airport board${p.board?.time && !p.departing ? `, landed ${clock(p.board.time)}` : ""}. The exact gate is our guess.`;
-  if (p.mover) return "Our estimate: its signal has gone quiet";
-  if (!p.fix) return "Live signal";
+  if (p.scheduled) return `${p.board?.time && !p.departing ? t("Airport board, landed {t}.", { t: clock(p.board.time) }) : t("Airport board.")} ${t("The exact gate is our guess.")}`;
+  if (p.mover) return t("Our estimate: its signal has gone quiet");
+  if (!p.fix) return t("Live signal");
   const s = Math.max(0, Math.round((Date.now() - p.fix.t) / 1000));
-  return s < 60 ? "Live signal" : `Last heard ${Math.round(s / 60)} min ago`;
+  return s < 60 ? t("Live signal") : t("Last heard {n} min ago", { n: Math.round(s / 60) });
 }
 
 // The sentence on a plane's card. Short and plain; the rest lives under Details.
 function statusLine(p, route) {
-  if (p.runwayHoldReason) return p.departing ? "Waiting its turn for the runway." : "Waiting for the runway to clear.";
-  if (p.groundHoldReason) return "Paused to let another plane pass.";
-  if (!p.mover && !p.scheduled && p.onGround && p.fix && Date.now() - p.fix.t > GROUND_POSITION_STALE_MS) return "On the ground. Its signal has gone quiet, so this is where we last saw it.";
-  const rw = p.plan?.runway ? `runway ${p.plan.runway}` : "the runway";
+  if (p.runwayHoldReason) return t(p.departing ? "Waiting its turn for the runway." : "Waiting for the runway to clear.");
+  if (p.groundHoldReason) return t("Paused to let another plane pass.");
+  if (!p.mover && !p.scheduled && p.onGround && p.fix && Date.now() - p.fix.t > GROUND_POSITION_STALE_MS) return t("On the ground. Its signal has gone quiet, so this is where we last saw it.");
+  const v = { rw: p.plan?.runway ? t("runway {n}", { n: p.plan.runway }) : t("the runway") };
   if (p.departing && p.mover) {
-    return {
-      pushback: `Pushing back${p.board?.time && !p.nextUnknown ? ` for its ${clock(p.board.time)} departure` : ""}.`,
-      taxi: `Taxiing out to ${rw}.`,
-      lineup: `Lined up on ${rw}, about to go.`,
-      takeoff: `Taking off from ${rw}.`,
+    const due = p.board?.time && !p.nextUnknown;
+    return t({
+      pushback: due ? "Pushing back for its {t} departure." : "Pushing back.",
+      taxi: "Taxiing out to {rw}.",
+      lineup: "Lined up on {rw}, about to go.",
+      takeoff: "Taking off from {rw}.",
       climb: "Climbing away. We wave it off at 5,000 ft.",
-    }[p.mover.phase] || "Getting ready to leave.";
+    }[p.mover.phase] || "Getting ready to leave.", { ...v, t: due ? clock(p.board.time) : "" });
   }
   if (p.scheduled) {
     const nd = p.nextDep, spot = parkedSpot(p);
-    if (!nd?.time) return `${spot}. No next flight listed yet.`;
-    const to = nd.ap?.name ? ` for ${nd.ap.name}` : "", at = clock(nd.time);
-    if (p.holdForLive || nd.time < Date.now() - 60e3) return `${spot}. It was due to leave${to} at ${at}, so it may be running late.`;
-    if (p.pushbackWaitReason && p.pushbackWaitReason !== "turnaround incomplete") return `${spot}. Ready to leave${to}, waiting for room to push back.`;
-    return `${spot}. ${nd.pairedGuess ? "Probably leaves" : "Leaves"}${to} at ${at}.`;
+    if (!nd?.time) return `${spot} ${t("No next flight listed yet.")}`;
+    const w = { c: nd.ap?.name ? city(nd.ap.name) : t("its next stop"), t: clock(nd.time) };
+    const say = p.holdForLive || nd.time < Date.now() - 60e3 ? "It was due to leave for {c} at {t}, so it may be running late."
+      : p.pushbackWaitReason && p.pushbackWaitReason !== "turnaround incomplete" ? "Ready to leave for {c}, waiting for room to push back."
+      : nd.pairedGuess ? "Probably leaves for {c} at {t}." : "Leaves for {c} at {t}.";
+    return `${spot} ${t(say, w)}`;
   }
   if (p.mover) {
-    const ga = p.plan?.gate?.term === "GA";
-    return {
-      holding: `Circling once before landing on ${rw}.`,
-      approach: `Coming in to land on ${rw}.`,
-      rollout: `Just touched down on ${rw}.`,
-      taxi: `Taxiing to ${ga ? "the hangars" : "its gate"}.`,
-      parked: `${parkedSpot(p)}. Welcome to Mumbai!`,
-    }[p.mover.phase];
+    if (p.mover.phase === "parked") return `${parkedSpot(p)} ${t("Welcome to Mumbai!")}`;
+    return t({
+      holding: "Circling once before landing on {rw}.",
+      approach: "Coming in to land on {rw}.",
+      rollout: "Just touched down on {rw}.",
+      taxi: p.plan?.gate?.term === "GA" ? "Taxiing to the hangars." : "Taxiing to its gate.",
+    }[p.mover.phase] || "On the ground", v);
   }
   const kind = classify(p);
   const km = kmFromBom(p);
   const ac = p.ac || {};
-  if (p.onGround) return (ac.gs ?? 0) > 3 ? "Taxiing around the airfield" : "Parked and resting";
+  if (p.onGround) return t((ac.gs ?? 0) > 3 ? "Taxiing around the airfield." : "Parked and resting.");
   const mins = ac.gs ? Math.max(1, Math.round((km / ((ac.gs * 1.852) / 60)))) : null;
-  if (kind === "arr") return km < 12 ? "On final approach — wheels down soon" : `Inbound to Mumbai${mins ? `, about ${mins} min out` : ""}`;
-  if (kind === "dep") return km < 15 ? "Just took off from Mumbai" : "Climbing away from Mumbai";
-  if (isHeli(ac)) return "Buzzing about the city";
-  return "Passing overhead";
+  if (kind === "arr") return km < 12 ? t("On final approach. Wheels down soon.") : mins ? t("Inbound to Mumbai, about {n} min out.", { n: mins }) : t("Inbound to Mumbai.");
+  if (kind === "dep") return t(km < 15 ? "Just took off from Mumbai." : "Climbing away from Mumbai.");
+  return t(isHeli(ac) ? "Buzzing about the city." : "Passing overhead.");
 }
 
 // arrival / departure / other
@@ -1300,7 +1330,7 @@ function renderBoard(ul) {
     const plane = planeForBoard(f);
     const note = boardNote(f, now, plane);
     const moved = f.scheduledTime && Math.abs(at - f.scheduledTime) >= 10 * 60e3;
-    const city = f.ap?.municipalityName || f.ap?.name || f.ap?.iata || "";
+    const where = f.ap?.municipalityName || f.ap?.name || f.ap?.iata || "";
     const onMap = !!plane;
     const key = f.num || f.cs || f.label;
     const bell = f.dir === "arr" && note.text !== "Landed" && note.text !== "Cancelled"
@@ -1309,7 +1339,7 @@ function renderBoard(ul) {
       <span class="bt">${moved ? `<s>${hmIST(f.scheduledTime)}</s>` : ""}${hmIST(at)}</span>
       <span class="bd" aria-label="${f.dir === "arr" ? "Arriving" : "Departing"}">${f.dir === "arr" ? "↘" : "↗"}</span>
       <span class="f">${esc(f.label || f.num || f.cs)}</span>
-      <span class="w">${t(f.dir === "arr" ? "from {c}" : "to {c}", { c: esc(city) })}</span>
+      <span class="w">${t(f.dir === "arr" ? "from {c}" : "to {c}", { c: where ? esc(city(where)) : "?" })}</span>
       <span class="bn ${note.cls}">${note.text.endsWith(" late") ? t("{d} late", { d: note.text.slice(0, -5) }) : t(note.text)}</span></button></li>`;
   }).join("") + warnLi);
   state.boardShown = rows.map((r) => r.f);
@@ -1328,9 +1358,9 @@ function formatGroundCountdown(seconds) {
 
 function renderGroundTrafficPulse(summary) {
   return `<li class="ground-pulse" aria-label="Planes moving on the ground">
-    <div class="ground-pulse-heading"><strong>Moving about</strong></div>
-    <div class="ground-pulse-counts"><span><b>${summary.moving}</b> moving</span><span><b>${summary.holding}</b> waiting</span></div>
-    <p class="ground-pulse-note">Movements on the ground are our best estimate.</p>
+    <div class="ground-pulse-heading"><strong>${t("Moving about")}</strong></div>
+    <div class="ground-pulse-counts"><span><b>${summary.moving}</b> ${t("moving")}</span><span><b>${summary.holding}</b> ${t("waiting")}</span></div>
+    <p class="ground-pulse-note">${t("Movements on the ground are our best estimate.")}</p>
   </li>`;
 }
 
@@ -1342,13 +1372,13 @@ function renderStandAvailability(summary) {
     k.total += g.total; k.available += g.available; kinds.set(g.type, k);
   }
   const rows = [...kinds].map(([type, k]) => `<div class="stand-availability-row">
-      <span>${SPOT_NAMES[type] || type}</span><strong>${k.available} of ${k.total}</strong>
+      <span>${t(SPOT_NAMES[type] || type)}</span><strong>${k.available} of ${k.total}</strong>
       <span class="stand-availability-track"><span style="width:${k.total ? Math.round(k.available / k.total * 100) : 0}%"></span></span>
     </div>`).join("");
   return `<li class="stand-availability" aria-label="Free parking spots">
-    <div class="stand-availability-heading"><strong>Free parking spots</strong><b>${summary.available} of ${summary.total}</b></div>
+    <div class="stand-availability-heading"><strong>${t("Free parking spots")}</strong><b>${summary.available} of ${summary.total}</b></div>
     <div class="stand-availability-grid">${rows}</div>
-    <p class="ground-pulse-note">On our model only, not the airport's own gate plan.</p>
+    <p class="ground-pulse-note">${t("On our model only, not the airport's own gate plan.")}</p>
   </li>`;
 }
 
@@ -1359,8 +1389,29 @@ function renderGroundOperationFilters(planes) {
       : planes.filter((plane) => matchesGroundOperationFilter(plane, id)).length,
   ]));
   return `<li class="ground-filters"><div role="group" aria-label="Filter ground aircraft by operation">
-    ${GROUND_OPERATION_FILTERS.map(({ id, label }) => `<button type="button" class="ground-filter-btn" data-ground-filter="${id}" aria-pressed="${String(state.groundFilter === id)}">${label}<span>${counts[id]}</span></button>`).join("")}
+    ${GROUND_OPERATION_FILTERS.map(({ id, label }) => `<button type="button" class="ground-filter-btn" data-ground-filter="${id}" aria-pressed="${String(state.groundFilter === id)}">${t(label)}<span>${counts[id]}</span></button>`).join("")}
   </div></li>`;
+}
+
+// Arrivals tab: the next few from the airport board that aren't on the map yet.
+function renderNextToLand(now = Date.now()) {
+  state.nextShown = [];
+  if (state.tab !== "arr") return "";
+  const rows = (state.boardList || [])
+    .filter((f) => f.dir === "arr" && f.time > now - 5 * 60e3 && f.time < now + 3 * 3600e3 && !f.runwayTime && !/cancel|divert|landed|arrived/i.test(f.status || ""))
+    .filter((f) => matchesFlightSearch(state.search, f.label, f.num, f.cs, f.reg, f.airline, f.ap?.name, f.ap?.iata) && !planeForBoard(f))
+    .sort((a, b) => a.time - b.time).slice(0, 5);
+  if (!rows.length) return "";
+  state.nextShown = rows;
+  const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  return `<li class="next-head">${t("Next to land")}</li>` + rows.map((f, i) => {
+    const min = Math.round((f.time - now) / 60e3);
+    const due = min < 1 ? t("Due now") : t("in {d}", { d: min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min` });
+    return `<li><button data-next="${i}" class="next" style="--c:${airlineFor(f.cs || f.num)?.color || "#9a978f"}">
+      <span class="dot"></span><span class="f">${esc(f.label || f.num || f.cs)}</span>
+      <span class="w">${f.ap?.name ? t("from {c}", { c: esc(city(f.ap.name)) }) : esc(f.airline)}</span>
+      <span class="a">${due}</span></button></li>`;
+  }).join("");
 }
 
 function renderList() {
@@ -1378,11 +1429,7 @@ function renderList() {
     if (state.tab === "ground" && !matchesGroundOperationFilter(p, state.groundFilter)) continue;
     items.push(p);
   }
-  if (state.tab === "ground" && state.groundFilter === "holding") {
-    items.sort((a, b) => (Number(b.holdElapsed) || 0) - (Number(a.holdElapsed) || 0) || kmFromBom(a) - kmFromBom(b));
-  } else {
-    items.sort((a, b) => kmFromBom(a) - kmFromBom(b));
-  }
+  items.sort((a, b) => kmFromBom(a) - kmFromBom(b));
   const traffic = summarizeTraffic(visible, classify);
   $("#count-arr").textContent = traffic.arr;
   $("#count-dep").textContent = traffic.dep;
@@ -1394,15 +1441,17 @@ function renderList() {
     ? renderStandAvailability(summarizeStandAvailability(fleet.airport?.gates || []))
     : "";
   const groundIntro = groundFilters + groundPulse + standAvailability;
+  const nextUp = renderNextToLand();
   placeTabInd();
   if (!items.length) {
+    if (nextUp && state.search.trim()) { setListHTML(ul, nextUp); return; }
     if (state.search.trim()) { setListHTML(ul, groundIntro + `<li class="empty">No flights match “${state.search.replace(/[&<>"]/g, "")}”. Try a flight number, registration, airline or destination.</li>`); return; }
     if (state.tab === "ground" && state.groundFilter !== "all") {
-      setListHTML(ul, groundIntro + `<li class="empty">No aircraft match the ${GROUND_OPERATION_FILTERS.find(({ id }) => id === state.groundFilter)?.label.toLowerCase() || "selected"} filter.</li>`);
+      setListHTML(ul, groundIntro + `<li class="empty">${t("None right now.")}</li>`);
       return;
     }
     const msg = { arr: "Nobody within 10 km of landing right now. The sky is having a quiet moment.", dep: "No departures climbing out right now. We wave them off at 5,000 ft.", ground: "Nothing on the ground is broadcasting right now.", other: "No other aircraft are passing overhead right now." }[state.tab];
-    setListHTML(ul, groundIntro + `<li class="empty">${state.lastOk ? t(msg) : t("Looking for planes…")}</li>`);
+    setListHTML(ul, groundIntro + `<li class="empty">${state.lastOk ? t(msg) : t("Looking for planes…")}</li>` + nextUp);
     return;
   }
   setListHTML(ul, groundIntro + items.map((p) => {
@@ -1413,7 +1462,7 @@ function renderList() {
     const inbound = state.tab === "arr" || r?.destination?.icao_code === "VABB";
     const other = inbound ? place(r?.origin) : place(r?.destination);
     const al = airlineFor(ac.flight);
-    const whereBase = other ? t(inbound ? "from {c}" : "to {c}", { c: other.city }) : (al?.name || typeName(ac.t));
+    const whereBase = other ? t(inbound ? "from {c}" : "to {c}", { c: city(other.city) }) : (al?.name || typeName(ac.t));
     const where = registration ? `${whereBase} · ${registration}` : whereBase;
     const groundStatus = state.tab === "ground" ? describeGroundOperation(p) : null;
     const waitMeta = groundStatus?.waitSeconds != null ? ` · ~${groundStatus.waitSeconds}s` : "";
@@ -1421,12 +1470,12 @@ function renderList() {
       ? ` · ${groundStatus.progressPercent}%`
       : "";
     const stageTimeMeta = groundStatus?.kind === "servicing" && groundStatus.stageRemainingSeconds != null
-      ? ` · done in ~${formatGroundCountdown(groundStatus.stageRemainingSeconds)}`
+      ? ` · ${t("done in {d}", { d: formatGroundCountdown(groundStatus.stageRemainingSeconds) })}`
       : "";
     const pushbackMeta = groundStatus?.kind === "ready" && groundStatus.pushbackInSeconds != null
       ? (groundStatus.pushbackInSeconds > 0
-        ? ` · leaves in ~${formatGroundCountdown(groundStatus.pushbackInSeconds)}`
-        : " · due out now")
+        ? ` · ${t("leaves in {d}", { d: formatGroundCountdown(groundStatus.pushbackInSeconds) })}`
+        : ` · ${t("due out now")}`)
       : "";
     const pushbackWaitMeta = groundStatus?.pushbackWaitLabel
       ? ` · ${groundStatus.pushbackWaitLabel}${groundStatus.pushbackWaitSeconds == null ? "" : ` · waiting ~${formatGroundCountdown(groundStatus.pushbackWaitSeconds)}`}`
@@ -1435,14 +1484,14 @@ function renderList() {
       ? `<span class="ground-state-progress" role="progressbar" aria-label="${groundStatus.label} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${groundStatus.progressPercent}"><span style="width:${groundStatus.progressPercent}%"></span></span>`
       : "";
     const groundMeta = groundStatus
-      ? `<small class="ground-state ${groundStatus.kind}">${groundStatus.label}${waitMeta}${progressMeta}${stageTimeMeta}${pushbackMeta}${pushbackWaitMeta}</small>${progressBar}`
+      ? `<small class="ground-state ${groundStatus.kind}">${t(groundStatus.label)}${waitMeta}${progressMeta}${stageTimeMeta}${pushbackMeta}${pushbackWaitMeta}</small>${progressBar}`
       : "";
     return `<li><button data-hex="${p.hex}" class="${p.hex === state.selected ? "sel" : ""}" style="--c:${p.color}">
       <span class="dot"></span>
       <span class="f">${ac.flight ? flightLabel(p) : registration || ac.hex}</span>
       <span class="w">${where}${groundMeta}</span>
-      <span class="a">${p.onGround ? (p.scheduled && p.nextDep?.time ? `out ${clock(p.nextDep.time)}` : altText(p)) : `${kmFromBom(p).toFixed(0)} km`}</span></button></li>`;
-  }).join(""));
+      <span class="a">${p.onGround ? (p.scheduled && p.nextDep?.time ? t("out {t}", { t: clock(p.nextDep.time) }) : t(altText(p) || "")) : `${kmFromBom(p).toFixed(0)} km`}</span></button></li>`;
+  }).join("") + nextUp);
   // kick off route lookups for visible planes
   for (const p of fleet.planes.values()) lookupRoute(p.ac?.flight);
 }
@@ -1454,6 +1503,12 @@ $("#list").addEventListener("click", (e) => {
       state.groundFilter = filter;
       renderList();
     }
+    return;
+  }
+  const nx = e.target.closest("button[data-next]");
+  if (nx) {
+    const f = state.nextShown?.[+nx.dataset.next];
+    if (f) toast(t("{f} isn't on the map yet. It'll appear about 10 km out, shortly before {t}.", { f: f.label || f.num, t: clock(f.time) }));
     return;
   }
   const bell = e.target.closest("button[data-bell]");
@@ -1713,7 +1768,7 @@ $("#btn-alert").addEventListener("click", () => {
   if (p) toggleWatch(watchKeyFor(p), p.ac?.flight ? flightLabel(p) : watchKeyFor(p));
 });
 const langBtn = $("#btn-lang");
-const showLang = () => { langBtn.textContent = LANGS.find(([k]) => k === getLang())[1]; };
+const showLang = () => { searchInput?.setAttribute("placeholder", t("Search flights, tails, airlines…")); langBtn.textContent = LANGS.find(([k]) => k === getLang())[1]; };
 langBtn.addEventListener("click", () => {
   const i = LANGS.findIndex(([k]) => k === getLang());
   setLang(LANGS[(i + 1) % LANGS.length][0]); showLang();

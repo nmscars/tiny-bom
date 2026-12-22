@@ -21,25 +21,15 @@ const stale = { onGround: true, fix: { t: now - 30_000 } };
 const noReport = { onGround: true };
 const airborne = { onGround: false, mover: { phase: "approach" } };
 
-assert.deepEqual(GROUND_OPERATION_FILTERS.map(({ id }) => id), ["all", "moving", "holding", "servicing", "ready", "pushback", "parked", "reported"]);
-for (const plane of [moving, holding, servicing, ready, parked, reported, stale, noReport]) {
-  assert.equal(matchesGroundOperationFilter(plane, "all", now), true);
+const boarding = { onGround: true, mover: { phase: "parked", done: true }, turnaround: { id: "boarding", label: "Boarding", progress: 0.8 } };
+const taxiingLive = { ...reported, ac: { gs: 12 } };
+const groups = GROUND_OPERATION_FILTERS.map(({ id }) => id);
+assert.deepEqual(groups, ["all", "moving", "boarding", "parked"]);
+const expected = [[moving, "moving"], [holding, "moving"], [taxiingLive, "moving"], [boarding, "boarding"], [ready, "boarding"], [awaitingPushback, "boarding"],
+  [servicing, "parked"], [parked, "parked"], [reported, "parked"], [stale, "parked"], [noReport, "parked"]];
+for (const [plane, group] of expected) {
+  assert.deepEqual(groups.filter((id) => matchesGroundOperationFilter(plane, id, now)), ["all", group], "Each plane belongs to All and exactly one other group");
 }
-assert.equal(matchesGroundOperationFilter(moving, "moving", now), true);
-assert.equal(matchesGroundOperationFilter(moving, "holding", now), false);
-assert.equal(matchesGroundOperationFilter(holding, "holding", now), true);
-assert.equal(matchesGroundOperationFilter(holding, "moving", now), false);
-assert.equal(matchesGroundOperationFilter(parked, "parked", now), true);
-assert.equal(matchesGroundOperationFilter(servicing, "servicing", now), true);
-assert.equal(matchesGroundOperationFilter(servicing, "parked", now), false);
-assert.equal(matchesGroundOperationFilter(ready, "ready", now), true);
-assert.equal(matchesGroundOperationFilter(ready, "servicing", now), false);
-assert.equal(matchesGroundOperationFilter(awaitingPushback, "pushback", now), true);
-assert.equal(matchesGroundOperationFilter(ready, "pushback", now), false);
-assert.equal(matchesGroundOperationFilter(awaitingPushback, "ready", now), true, "The pushback filter should not hide readiness state from other filters");
-assert.equal(matchesGroundOperationFilter(reported, "reported", now), true);
-assert.equal(matchesGroundOperationFilter(stale, "reported", now), true);
-assert.equal(matchesGroundOperationFilter(noReport, "reported", now), false);
 assert.equal(matchesGroundOperationFilter(moving, "unknown", now), false);
 assert.equal(matchesGroundOperationFilter(airborne, "all", now), false);
 assert.equal(matchesGroundOperationFilter(null, "all", now), false);

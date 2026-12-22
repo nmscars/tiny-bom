@@ -226,7 +226,7 @@ body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
 #c-airline { margin: 0; font-size: 13px; color: var(--muted); }
 .route { display: grid; grid-template-columns: 1fr 40px 1fr; align-items: center; margin: 14px 0 0; padding: 12px; background: var(--tray); border-radius: 11px; }
 .route div { display: flex; flex-direction: column; min-width: 0; }
-.route div:last-child { text-align: right; }
+.route div:nth-of-type(2) { text-align: right; }
 .route b { font-family: var(--display); font-size: 24px; font-weight: 700; letter-spacing: 0.01em; }
 .route span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .route i { height: 1px; background: repeating-linear-gradient(90deg, var(--faint) 0 3px, transparent 3px 6px); position: relative; }
@@ -312,10 +312,6 @@ body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
   body.sheet-flights #panel { display: flex; top: auto; left: var(--gap); right: var(--gap); bottom: var(--above); width: auto; height: min(56vh, 460px); max-height: calc(100vh - 190px); z-index: 13; animation: rise .22s var(--ease); }
   #list { flex: 1; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
   #list button { padding: 12px 10px; }
-  #list { display: flex; flex-direction: column; }
-  #list li { flex: 0 0 auto; }
-  #list li.ground-pulse, #list li.stand-availability { order: 5; } /* planes first, statistics after */
-  #list li.ground-pulse { margin-top: 14px; }
   .ground-filters > div { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   #list .ground-filters button.ground-filter-btn { flex: 0 0 auto; padding: 8px 10px; font-size: 11.5px; }
   .flight-search input { font-size: 16px; padding: 9px 11px; } /* 16px stops the browser zooming in on tap */
@@ -379,3 +375,13 @@ body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
 #list li.today dd { margin: 0; font-weight: 600; }
 .route-tag { position: fixed; left: 0; top: 0; z-index: 6; pointer-events: none; padding: 4px 9px; border-radius: 8px; background: var(--paper); box-shadow: 0 1px 6px rgba(0,0,0,.15); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .route-tag[hidden] { display: none; }
+
+/* planes first, statistics after */
+#list { display: flex; flex-direction: column; }
+#list > li { flex: 0 0 auto; }
+#list li.ground-pulse, #list li.stand-availability { order: 5; }
+#list li.ground-pulse { margin-top: 14px; }
+/* coming up, from the airport board */
+#list li.next-head { margin: 12px 10px 4px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+#list button.next .f { font-weight: 500; }
+.route small { grid-column: 1 / -1; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
