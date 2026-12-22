@@ -197,7 +197,7 @@ for (const marker of ["lineupDuration = 3.2","lineupElapsed","lineupComplete","l
   assert.ok(groundSource.includes(marker), "Missing explicit departure line-up/take-off stage: " + marker);
 }
 assert.ok(appSource.includes("lining up · est."), "Departure label should distinguish runway line-up");
-assert.ok(appSource.includes("Take-off roll on"), "Departure details should distinguish the take-off roll");
+assert.ok(appSource.includes("Taking off from"), "Departure details should distinguish the take-off roll");
 
 // Airport departure-board runway selection and arrival holding-pattern tests.
 assert.ok(routesSource.includes("runway: here?.runway || null"), "Airport board runway assignment must be exposed to the client");
@@ -214,7 +214,7 @@ assert.ok(planesSource.includes("p.boardArrival = !!(arrival && p.boardFlight?.d
 assert.ok(planesSource.includes('!["approach", "holding", "climb"].includes(ph)'), "Holding aircraft must remain airborne in the animation state");
 assert.ok(appSource.includes("BOARD_ARRIVAL_SHOW_KM = 30") && appSource.includes("BOARD_ARRIVAL_KEEP_KM = 36"), "Board-confirmed arrivals must remain visible through the holding circuit");
 assert.ok(planesSource.includes("p.boardRunway = p.boardArrival ? p.boardFlight?.runway || null : null"), "Arrival runway assignment must come from the matched board record");
-for (const marker of ["pushbackAt","chooseDepartureRunway(d.runway","flightRecord: f","Following one simulated holding circuit","[\"approach\", \"holding\"].includes(p.mover.phase)"]) {
+for (const marker of ["pushbackAt","chooseDepartureRunway(d.runway","flightRecord: f","Circling once before landing","[\"approach\", \"holding\"].includes(p.mover.phase)"]) {
   assert.ok(appSource.includes(marker), "Missing departure-board or arrival holding UI behaviour: " + marker);
 }
 
@@ -245,13 +245,13 @@ assert.ok(appSource.includes("airportTick(now, dt, fleet.planes)"), "Scene servi
 assert.ok(sceneSource.includes("plane.turnaround.service === item.kind"), "Service vehicles must be dispatched by matching turnaround task");
 assert.ok(sceneSource.includes("item.group.position.addScaledVector(delta"), "Dispatched service vehicles must move toward aircraft stands");
 assert.ok(sceneSource.includes("item.group.position.distanceTo(stand)"), "Service vehicle selection must use current vehicle position");
-assert.ok(appSource.includes("Ground handling:"), "Flight details must expose the active turnaround stage");
+assert.ok(appSource.includes("describeGroundOperation(p)"), "Flight details must expose the active turnaround stage");
 for (const marker of ["function makeServiceVehicle","function addTerminalWindows","serviceFleet","nightLights","info.setNight","return { group, info, tick }"]) {
   assert.ok(sceneSource.includes(marker), "Missing airport scene feature: " + marker);
 }
 assert.ok(appSource.includes("GROUND_POSITION_STALE_MS = 12000"), "Ground position staleness threshold is missing");
 assert.ok(appSource.includes('return "last seen · stale"'), "Stale live ground tracks must not be labelled as actively taxiing");
-assert.ok(appSource.includes("last confirmed location"), "Aircraft detail should explain when a live ground position is stale");
+assert.ok(appSource.includes("this is where we last saw it"), "Aircraft detail should explain when a live ground position is stale");
 for (const marker of ["setNightMode","airportTick","apron:","approach:","spotting:","tower:"]) {
   assert.ok(appSource.includes(marker), "Missing environment/camera control: " + marker);
 }

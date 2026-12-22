@@ -294,7 +294,7 @@ body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
 .dock { display: none; }
 @media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
   :root { --gap: 10px; --foot: calc(var(--gap) + env(safe-area-inset-bottom, 0px)); --above: calc(var(--foot) + 64px); }
-  .brand { left: var(--gap); right: var(--gap); top: var(--gap); max-width: none; padding: 9px 13px 8px; display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-items: center; }
+  .brand { left: var(--gap); right: var(--gap); top: calc(var(--gap) + env(safe-area-inset-top, 0px)); max-width: none; padding: 9px 13px 8px; display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-items: center; }
   .brand h1 { font-size: 19px; margin: 0; }
   .brand > div > p { display: none; }
   .brand #status { grid-column: 2; grid-row: 1; margin: 0; font-size: 11.5px; padding: 3px 9px; }

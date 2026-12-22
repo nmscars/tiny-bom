@@ -4,8 +4,8 @@ import { OrbitControls } from "three/addons/OrbitControls.js";
 import { buildScene } from "./scene.js";
 import { Fleet, toWorld } from "./planes.js";
 import { Airport, Mover } from "./ground.js";
-import { describePushbackWait, evaluatePushbackClearance, sortPushbackQueue } from "./departure-control.js";
-import { describeStandAssignment, summarizeStandAvailability } from "./stand-availability.js";
+import { evaluatePushbackClearance, sortPushbackQueue } from "./departure-control.js";
+import { summarizeStandAvailability } from "./stand-availability.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
 import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, flightRecordMatchesLiveAircraft, normalizeAircraftIdentifier, pairedReturnLeg, sameAircraftIdentity } from "./flight-identity.js";
 import { matchesFlightSearch } from "./flight-search.js";
@@ -14,10 +14,6 @@ import { describeFeedHealth, describeFeedFailure } from "./feed-health.js";
 import { nextTabIndex } from "./tab-navigation.js";
 import { createWeather, describeWeather, isDarkInMumbai } from "./weather.js";
 import { describeWeatherFreshness } from "./weather-freshness.js";
-import { describeAircraftData } from "./aircraft-data.js";
-import { describeTrackingConfidence } from "./aircraft-tracking-confidence.js";
-import { describeRunwayHold } from "./runway-sequencing.js";
-import { describeGroundHold } from "./ground-hold.js";
 import { summarizeGroundTraffic } from "./ground-traffic-summary.js";
 import {
   describeGroundOperation, GROUND_OPERATION_FILTERS, matchesGroundOperationFilter,
@@ -182,6 +178,8 @@ function setupViews(info) {
   const t2 = info.places.T2 || new THREE.Vector3();
   const t1 = info.places.T1 || new THREE.Vector3();
   VIEWS = {
+    // Phones open close enough to see the planes at Terminal 2; bigger screens show it all.
+    home: () => (phoneLayout.matches ? flyTo(t2.clone().setY(10), new THREE.Vector3(-760, 900, 1180)) : VIEWS.overview()),
     overview: () => flyTo(new THREE.Vector3(-300, 0, 200), new THREE.Vector3(-3600, 4200, 5600)),
     t2: () => flyTo(t2.clone().setY(10), new THREE.Vector3(-520, 380, 640)),
     t1: () => flyTo(t1.clone().setY(8), new THREE.Vector3(420, 300, 520)),
@@ -245,20 +243,25 @@ function updateLabels() {
       continue;
     }
     el.style.display = "";
-    const x = (v3.x * 0.5 + 0.5) * w, y = (-v3.y * 0.5 + 0.5) * h;
+    let x = (v3.x * 0.5 + 0.5) * w; const y = (-v3.y * 0.5 + 0.5) * h;
     const rank = p.hex === state.selected ? 0 : (!p.onGround || p.mover?.done === false || (p.ac?.gs ?? 0) > 3) ? 1 : 2;
-    placed.push({ el, x, y, rank, dist });
-    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     el.style.zIndex = String(100000 - Math.round(dist / 10));
     const ac = p.ac || {};
     const remembered = aircraftRegistry.get(ac.hex);
     const name = ac.flight ? flightLabel(p) : ac.r || remembered?.registration || ac.hex;
-    const txt = `${name}<small>${altText(p)}</small>`;
+    // parked planes: just the flight number, unless it's the one you picked
+    const resting = p.onGround && rank === 2;
+    const txt = resting ? name : `${name}<small>${altText(p)}</small>`;
     if (el._txt !== txt) { el.innerHTML = txt; el._txt = txt; }
     el.classList.toggle("sel", p.hex === state.selected);
     el.classList.toggle("far", dist > 20000 && p.hex !== state.selected);
     el.style.setProperty("--c", p.color);
     if (el._w === undefined || el._wTxt !== el._txt) { el._w = el.offsetWidth || 120; el._h = el.offsetHeight || 24; el._wTxt = el._txt; }
+    // keep the whole label on screen, or drop it once its plane has left the view
+    if (x < -8 || x > w + 8) { el.style.display = "none"; continue; }
+    x = Math.min(Math.max(x, el._w / 2 + 6), w - el._w / 2 - 6);
+    placed.push({ el, x, y, rank, dist });
+    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
   }
   // When labels overlap, keep the most useful one: the selected plane, then
   // moving planes, then parked ones, nearest first. The rest hide until there's room.
@@ -279,8 +282,8 @@ function altText(p) {
     if (ph === "climb") return `${Math.max(0, Math.round((p.pos.y - 25) / 0.3048 / 50) * 50)} ft · est.`;
     return { pushback: "pushing back · est.", taxi: "taxiing to runway · est.", lineup: "lining up · est.", takeoff: "take-off roll · est." }[ph] || "departing · est.";
   }
-  if (p.scheduled) return p.pushbackWaitReason === "turnaround incomplete" ? "at gate · turnaround" : p.pushbackWaitReason ? "at gate · awaiting pushback" : "at gate · sched.";
-  if (p.mover) return { approach: "landing · est.", rollout: "landing · est.", taxi: "taxiing · est.", parked: p.plan?.gate?.term === "GA" ? "by the hangars · est." : "at gate · est." }[p.mover.phase];
+  if (p.scheduled) return p.pushbackWaitReason === "turnaround incomplete" ? "at gate" : p.pushbackWaitReason ? "at gate · waiting" : "at gate";
+  if (p.mover) return { approach: "landing · est.", rollout: "landing · est.", taxi: "taxiing · est.", parked: p.plan?.gate?.term === "GA" ? "by the hangars" : "at gate" }[p.mover.phase];
   if (p.onGround) {
     const positionAge = p.fix ? Date.now() - p.fix.t : 0;
     if (positionAge > GROUND_POSITION_STALE_MS) return "last seen · stale";
@@ -1059,7 +1062,7 @@ function renderCard() {
   const ac = p.ac || {};
   const aircraftRecord = aircraftRegistry.get(ac.hex);
   const registration = ac.r || aircraftRecord?.registration || null;
-  const recentLegs = (aircraftRecord?.flights || []).slice(-4).map((leg) => leg.callsign).join(" → ") || "Not yet recorded";
+  const recentLegs = (aircraftRecord?.flights || []).slice(-4).map((leg) => leg.callsign).join(" → ");
   const al = airlineFor(ac.flight);
   const route = routeFor(p);
   let from = place(route?.origin), to = place(route?.destination);
@@ -1091,89 +1094,64 @@ function renderCard() {
   const kmh = Math.round(kt * 1.852);
   const rate = p.mover ? null : ac.baro_rate ?? ac.geom_rate;
   const altNow = p.mover ? Math.max(0, Math.round((p.pos.y - 25) / 0.3048 / 50) * 50) : typeof ac.alt_baro === "number" ? ac.alt_baro : ac.alt_geom ?? 0;
-  const dataQuality = describeAircraftData(ac, p.fix);
-  const tracking = describeTrackingConfidence(p.fix, p.mover, p.onGround);
   $("#c-grid").innerHTML = [
     ["Aircraft", typeName(ac.t)],
     ["Registration", registration || "—"],
-    ["Tracking confidence", `${tracking.label} · ${tracking.ageSeconds == null ? "age unknown" : tracking.ageSeconds + "s since fix"}`],
-    ["Position update", dataQuality.positionLabel],
-    ["Identity data", dataQuality.identityLabel],
-    ["Recent flight legs", recentLegs],
-    ["Altitude", p.onGround ? t("On the ground") : `${altNow.toLocaleString("en-IN")} ft${p.mover ? " (est.)" : ""}`],
-    ["Speed", `${kmh.toLocaleString("en-IN")} km/h (${Math.round(kt)} kt)${p.mover ? " est." : ""}`],
+    ["How we know", howWeKnow(p)],
+    recentLegs && ["Recent flight legs", recentLegs],
+    !(p.onGround && kt < 1) && ["Altitude", p.onGround ? t("On the ground") : `${altNow.toLocaleString("en-IN")} ft${p.mover ? " (est.)" : ""}`],
+    !(p.onGround && kt < 1) && ["Speed", `${kmh.toLocaleString("en-IN")} km/h (${Math.round(kt)} kt)${p.mover ? " est." : ""}`],
     ["Climb / descent", rate == null || p.onGround ? "—" : `${rate > 0 ? "▲" : rate < 0 ? "▼" : ""} ${Math.abs(rate).toLocaleString("en-IN")} ft/min`],
     ["Heading", ac.track != null ? `${Math.round(ac.track)}°` : "—"],
     ["From BOM", `${kmFromBom(p).toFixed(1)} km`],
     ["Squawk", ac.squawk || "—"],
-  ].map(([k, v]) => `<dt>${t(k)}</dt><dd>${v}</dd>`).join("");
+  ].filter((row) => row && row[1] !== "—").map(([k, v]) => `<dt>${t(k)}</dt><dd>${v}</dd>`).join("");
 }
 
+// "2:05 pm", Mumbai time
+const clock = (ms) => new Date(ms).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
+const parkedSpot = (p) => (p.plan?.gate?.term === "GA" ? "Parked by the hangars" : "At the gate");
+
+// One short line for the Details list: where this plane's position comes from.
+function howWeKnow(p) {
+  if (p.scheduled) return `Airport board${p.board?.time && !p.departing ? `, landed ${clock(p.board.time)}` : ""}. The exact gate is our guess.`;
+  if (p.mover) return "Our estimate: its signal has gone quiet";
+  if (!p.fix) return "Live signal";
+  const s = Math.max(0, Math.round((Date.now() - p.fix.t) / 1000));
+  return s < 60 ? "Live signal" : `Last heard ${Math.round(s / 60)} min ago`;
+}
+
+// The sentence on a plane's card. Short and plain; the rest lives under Details.
 function statusLine(p, route) {
-  if (p.runwayHoldReason) {
-    const direction = p.departing ? "departure" : "arrival";
-    return describeRunwayHold(p.runwayHoldReason, direction, p.runwayHoldInfo?.previousMovement, p.runwayHoldInfo?.followerCategory);
-  }
-  if (p.groundHoldReason) {
-    return describeGroundHold(p.groundHoldReason, p.waited, p.groundHoldWith);
-  }
-  if (!p.mover && !p.scheduled && p.onGround && p.fix && Date.now() - p.fix.t > GROUND_POSITION_STALE_MS) {
-    const seconds = Math.round((Date.now() - p.fix.t) / 1000);
-    return `No fresh ground position for ${seconds} seconds. The aircraft is held at its last confirmed location rather than being moved on an invented taxi route. It will update when a new position report arrives.`;
-  }
+  if (p.runwayHoldReason) return p.departing ? "Waiting its turn for the runway." : "Waiting for the runway to clear.";
+  if (p.groundHoldReason) return "Paused to let another plane pass.";
+  if (!p.mover && !p.scheduled && p.onGround && p.fix && Date.now() - p.fix.t > GROUND_POSITION_STALE_MS) return "On the ground. Its signal has gone quiet, so this is where we last saw it.";
+  const rw = p.plan?.runway ? `runway ${p.plan.runway}` : "the runway";
   if (p.departing && p.mover) {
-    const rw = p.plan?.runway ? `runway ${p.plan.runway}` : "the runway";
-    const stand = describeStandAssignment(p.plan?.gate);
-    const departureStand = stand?.label || "the gate";
-    const t = p.board?.time && !p.nextUnknown ? new Date(p.board.time).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : null;
-    const source = p.plan?.runwaySource === "departure board" ? "The departure board specifies this runway." :
-      p.plan?.runwaySource === "recent departure board traffic" ? "The runway is inferred from recent departures on the airport board." :
-      p.plan?.runwaySource === "recent observed landing" ? "The runway is inferred from recent observed arrivals." :
-      "The runway is an estimate because the board has not published one.";
-    const why = !p.scheduled ? `Its transponder went quiet while it was taxiing out, so we're finishing the trip for it. ${source}` :
-      `The airport's departure board lists ${p.board?.label || "this flight"}${t ? ` at ${t}` : ""}. ${source}`;
     return {
-      pushback: `Pushing back from ${departureStand} (estimated). ${why}`,
-      taxi: `Taxiing to ${rw} (estimated). ${why}`,
-      lineup: `Lined up on ${rw}, holding briefly before departure (estimated). ${why}`,
-      takeoff: `Take-off roll on ${rw} (estimated).`,
-      climb: `Climbing away (estimated). We wave it off at 5,000 ft.`,
-    }[p.mover?.phase] || why;
+      pushback: `Pushing back${p.board?.time && !p.nextUnknown ? ` for its ${clock(p.board.time)} departure` : ""}.`,
+      taxi: `Taxiing out to ${rw}.`,
+      lineup: `Lined up on ${rw}, about to go.`,
+      takeoff: `Taking off from ${rw}.`,
+      climb: "Climbing away. We wave it off at 5,000 ft.",
+    }[p.mover.phase] || "Getting ready to leave.";
   }
   if (p.scheduled) {
-    const t = p.board?.time ? new Date(p.board.time).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : null;
-    const hm = (ms) => new Date(ms).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
-    const nd = p.nextDep;
-    const next = nd && nd.time
-      ? ` Next out${nd.pairedGuess ? " (probably, going by the flight number)" : ""}: ${nd.label || "its next flight"} to ${nd.ap?.name || "?"} at ${hm(nd.time)}.`
-      : p.ac?.r ? " Its next flight isn't on the board for the next few hours, so it's staying put." : "";
-    const service = p.turnaround ? ` Ground handling: ${p.turnaround.label.toLowerCase()} (${Math.round(p.turnaround.progress * 100)}% complete).` : "";
-    const fa = nd?.faCheckedAt
-      ? ` FlightAware (checked ${hm(nd.faCheckedAt)}) expects it to push back at ${hm(nd.pushbackAt)}.`
-      : "";
-    const hold = p.holdForLive && state.boardFetchedAt
-      ? ` That time has passed, but the board (last read at ${hm(state.boardFetchedAt)}) doesn't say it's boarding yet, so it may be delayed. It stays here until its transponder shows it moving.`
-      : "";
-    const pushbackWaitSeconds = Number.isFinite(p.pushbackWaitSince)
-      ? Math.max(0, Math.floor((Date.now() - p.pushbackWaitSince) / 1000))
-      : null;
-    const pushbackWait = p.pushbackWaitReason
-      ? ` Pushback is waiting: ${describePushbackWait(p.pushbackWaitReason, !!p.pushbackWaitBlockedBy)}${pushbackWaitSeconds == null ? "" : ` for ~${formatGroundCountdown(pushbackWaitSeconds)}`}.`
-      : "";
-    const stand = describeStandAssignment(p.plan?.gate);
-    const standNote = stand ? ` Its modelled allocation is ${stand.label}.` : "";
-    return `At the gate. The airport's board says it landed${t ? ` at ${t}` : ""}.${next}${fa}${hold}${pushbackWait}${standNote} Its transponder is off, so the gate is our guess.${service}`;
+    const nd = p.nextDep, spot = parkedSpot(p);
+    if (!nd?.time) return `${spot}. No next flight listed yet.`;
+    const to = nd.ap?.name ? ` for ${nd.ap.name}` : "", at = clock(nd.time);
+    if (p.holdForLive || nd.time < Date.now() - 60e3) return `${spot}. It was due to leave${to} at ${at}, so it may be running late.`;
+    if (p.pushbackWaitReason && p.pushbackWaitReason !== "turnaround incomplete") return `${spot}. Ready to leave${to}, waiting for room to push back.`;
+    return `${spot}. ${nd.pairedGuess ? "Probably leaves" : "Leaves"}${to} at ${at}.`;
   }
   if (p.mover) {
-    const rw = p.plan?.runway ? `runway ${p.plan.runway}` : "the runway";
-    const stand = describeStandAssignment(p.plan?.gate);
-    const term = stand?.label || (p.plan?.gate?.term === "GA" ? "the private-jet apron by the hangars" : p.plan?.gate ? "the gate" : "the apron");
+    const ga = p.plan?.gate?.term === "GA";
     return {
-      holding: `Following one simulated holding circuit before joining final for ${rw}.`,
-      approach: `Transponder's gone quiet, so we're estimating: lining up for ${rw}`,
-      rollout: `Touched down on ${rw} (estimated)`,
-      taxi: `Taxiing to ${term} (estimated)`,
-      parked: `Parked at ${term} (estimated). Welcome to Mumbai!${p.turnaround ? ` Ground handling: ${p.turnaround.label.toLowerCase()} (${Math.round(p.turnaround.progress * 100)}% complete).` : ""}`,
+      holding: `Circling once before landing on ${rw}.`,
+      approach: `Coming in to land on ${rw}.`,
+      rollout: `Just touched down on ${rw}.`,
+      taxi: `Taxiing to ${ga ? "the hangars" : "its gate"}.`,
+      parked: `${parkedSpot(p)}. Welcome to Mumbai!`,
     }[p.mover.phase];
   }
   const kind = classify(p);
@@ -1349,30 +1327,28 @@ function formatGroundCountdown(seconds) {
 }
 
 function renderGroundTrafficPulse(summary) {
-  const breakdown = summary.holding
-    ? `<p class="ground-pulse-breakdown">${summary.runwayHolds} runway · ${summary.taxiwayHolds} taxiway · ${summary.otherHolds} other holds</p>`
-    : `<p class="ground-pulse-breakdown">No simulated ground holds detected.</p>`;
-  return `<li class="ground-pulse" aria-label="Estimated airport ground movement summary">
-    <div class="ground-pulse-heading"><strong>Estimated ground movements</strong><span>SIMULATION</span></div>
-    <div class="ground-pulse-counts"><span><b>${summary.moving}</b> moving</span><span><b>${summary.holding}</b> holding</span></div>
-    ${breakdown}
-    <p class="ground-pulse-note">Modelled movements only. Live ADS-B ground traffic is not included.</p>
+  return `<li class="ground-pulse" aria-label="Planes moving on the ground">
+    <div class="ground-pulse-heading"><strong>Moving about</strong></div>
+    <div class="ground-pulse-counts"><span><b>${summary.moving}</b> moving</span><span><b>${summary.holding}</b> waiting</span></div>
+    <p class="ground-pulse-note">Movements on the ground are our best estimate.</p>
   </li>`;
 }
 
+const SPOT_NAMES = { contact: "At a jet bridge", remote: "Away from the building", apron: "Private jets", stand: "Other" };
 function renderStandAvailability(summary) {
-  const groups = summary.groups.map((group) => {
-    const freePercent = group.total ? Math.round(group.available / group.total * 100) : 0;
-    return `<div class="stand-availability-row">
-      <span>${group.label}</span>
-      <strong>${group.available}/${group.total} free</strong>
-      <span class="stand-availability-track" role="img" aria-label="${group.label}: ${group.available} of ${group.total} stands available"><span style="width:${freePercent}%"></span></span>
-    </div>`;
-  }).join("");
-  return `<li class="stand-availability" aria-label="Modelled stand availability">
-    <div class="stand-availability-heading"><strong>Modelled stand availability</strong><b>${summary.available} / ${summary.total} free</b></div>
-    <div class="stand-availability-grid">${groups || '<p class="ground-pulse-note">No modelled stands available.</p>'}</div>
-    <p class="ground-pulse-note">Based on Tiny BOM's stand reservations only. This is not the airport's live gate plan.</p>
+  const kinds = new Map();
+  for (const g of summary.groups) {
+    const k = kinds.get(g.type) || { total: 0, available: 0 };
+    k.total += g.total; k.available += g.available; kinds.set(g.type, k);
+  }
+  const rows = [...kinds].map(([type, k]) => `<div class="stand-availability-row">
+      <span>${SPOT_NAMES[type] || type}</span><strong>${k.available} of ${k.total}</strong>
+      <span class="stand-availability-track"><span style="width:${k.total ? Math.round(k.available / k.total * 100) : 0}%"></span></span>
+    </div>`).join("");
+  return `<li class="stand-availability" aria-label="Free parking spots">
+    <div class="stand-availability-heading"><strong>Free parking spots</strong><b>${summary.available} of ${summary.total}</b></div>
+    <div class="stand-availability-grid">${rows}</div>
+    <p class="ground-pulse-note">On our model only, not the airport's own gate plan.</p>
   </li>`;
 }
 
@@ -1440,34 +1416,32 @@ function renderList() {
     const whereBase = other ? t(inbound ? "from {c}" : "to {c}", { c: other.city }) : (al?.name || typeName(ac.t));
     const where = registration ? `${whereBase} · ${registration}` : whereBase;
     const groundStatus = state.tab === "ground" ? describeGroundOperation(p) : null;
-    const waitMeta = groundStatus?.waitSeconds != null ? ` · ~${groundStatus.waitSeconds}s simulated` : "";
+    const waitMeta = groundStatus?.waitSeconds != null ? ` · ~${groundStatus.waitSeconds}s` : "";
     const progressMeta = groundStatus?.progressPercent != null && groundStatus.kind === "servicing"
       ? ` · ${groundStatus.progressPercent}%`
       : "";
     const stageTimeMeta = groundStatus?.kind === "servicing" && groundStatus.stageRemainingSeconds != null
-      ? ` · stage ends in ~${formatGroundCountdown(groundStatus.stageRemainingSeconds)}`
+      ? ` · done in ~${formatGroundCountdown(groundStatus.stageRemainingSeconds)}`
       : "";
     const pushbackMeta = groundStatus?.kind === "ready" && groundStatus.pushbackInSeconds != null
       ? (groundStatus.pushbackInSeconds > 0
-        ? ` · scheduled pushback in ~${formatGroundCountdown(groundStatus.pushbackInSeconds)}`
-        : " · scheduled pushback time reached")
+        ? ` · leaves in ~${formatGroundCountdown(groundStatus.pushbackInSeconds)}`
+        : " · due out now")
       : "";
     const pushbackWaitMeta = groundStatus?.pushbackWaitLabel
       ? ` · ${groundStatus.pushbackWaitLabel}${groundStatus.pushbackWaitSeconds == null ? "" : ` · waiting ~${formatGroundCountdown(groundStatus.pushbackWaitSeconds)}`}`
       : "";
-    const standAssignment = state.tab === "ground" ? describeStandAssignment(p.plan?.gate) : null;
-    const standMeta = standAssignment ? ` · ${standAssignment.label}` : "";
     const progressBar = groundStatus?.kind === "servicing" && groundStatus.progressPercent != null
       ? `<span class="ground-state-progress" role="progressbar" aria-label="${groundStatus.label} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${groundStatus.progressPercent}"><span style="width:${groundStatus.progressPercent}%"></span></span>`
       : "";
     const groundMeta = groundStatus
-      ? `<small class="ground-state ${groundStatus.kind}">${groundStatus.label}${standMeta}${waitMeta}${progressMeta}${stageTimeMeta}${pushbackMeta}${pushbackWaitMeta}${groundStatus.simulated ? " · estimated" : ""}</small>${progressBar}`
+      ? `<small class="ground-state ${groundStatus.kind}">${groundStatus.label}${waitMeta}${progressMeta}${stageTimeMeta}${pushbackMeta}${pushbackWaitMeta}</small>${progressBar}`
       : "";
     return `<li><button data-hex="${p.hex}" class="${p.hex === state.selected ? "sel" : ""}" style="--c:${p.color}">
       <span class="dot"></span>
       <span class="f">${ac.flight ? flightLabel(p) : registration || ac.hex}</span>
       <span class="w">${where}${groundMeta}</span>
-      <span class="a">${p.onGround ? altText(p) : `${kmFromBom(p).toFixed(0)} km`}</span></button></li>`;
+      <span class="a">${p.onGround ? (p.scheduled && p.nextDep?.time ? `out ${clock(p.nextDep.time)}` : altText(p)) : `${kmFromBom(p).toFixed(0)} km`}</span></button></li>`;
   }).join(""));
   // kick off route lookups for visible planes
   for (const p of fleet.planes.values()) lookupRoute(p.ac?.flight);
@@ -1726,7 +1700,7 @@ for (const b of document.querySelectorAll(".camctl button")) {
 $("#btn-turn").addEventListener("click", (e) => { controls.autoRotate = !controls.autoRotate; toggle(e.currentTarget, controls.autoRotate); });
 $("#btn-night").addEventListener("click", () => { nightChosen = true; setNightMode(!nightMode); });
 
-$("#btn-reset").addEventListener("click", () => { closeCard(); VIEWS.overview(); });
+$("#btn-reset").addEventListener("click", () => { closeCard(); VIEWS.home(); });
 $("#card-close").addEventListener("click", closeCard);
 $("#btn-follow").addEventListener("click", (e) => {
   state.follow = state.follow ? null : state.selected;
@@ -2028,7 +2002,7 @@ async function boot() {
   };
   setupViews(info);
   requestAnimationFrame(frame);
-  VIEWS.overview();
+  VIEWS.home();
   loadWeather();
   await loadStep(3);
   await within(poll(), 6000);

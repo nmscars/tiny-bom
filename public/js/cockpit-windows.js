@@ -10,7 +10,7 @@
 const FAMILIES = {
   // Airbus: six panes, level sill, sliced top corner on the last one
   a320: { sill: [[0.3, 0.27], [0.86, 0.29]], top: [[0.3, 0.58], [0.86, 0.6]], front: [0.46, 0.5], posts: [[0.7, 0.7]], rear: [0.86, 0.85], cut: 0.06, round: 0.025 },
-  a330: { sill: [[0.25, 0.4], [0.7, 0.42]], top: [[0.25, 0.63], [0.7, 0.645]], front: [0.34, 0.45], posts: [[0.565, 0.58]], rear: [0.7, 0.69], cut: 0.05, round: 0.02 },
+  a330: { sill: [[0.27, 0.365], [0.42, 0.41], [0.74, 0.43]], top: [[0.25, 0.63], [0.74, 0.655]], front: [0.38, 0.42], posts: [[0.6, 0.63]], rear: [0.735, 0.755], cut: 0.04, round: 0.02 },
   a380: { sill: [[0.3, 0.34], [0.75, 0.36]], top: [[0.3, 0.54], [0.75, 0.55]], front: [0.3, 0.45], posts: [[0.59, 0.6]], rear: [0.71, 0.7], cut: 0.04, round: 0.02 },
   // A350: panes sit in one black mask with a rounded back edge
   a350: { sill: [[0.2, 0.31], [0.68, 0.33]], top: [[0.2, 0.52], [0.42, 0.565], [0.68, 0.57]], front: [0.33, 0.3], posts: [[0.54, 0.55]], rear: [0.655, 0.65], cut: 0.12, round: 0.07, mask: { grow: 0.045, round: 0.2 } },
@@ -20,16 +20,17 @@ const FAMILIES = {
   b767: { sill: [[0.28, 0.4], [0.5, 0.385], [0.7, 0.42]], top: [[0.28, 0.62], [0.7, 0.635]], front: [0.35, 0.6], posts: [[0.555, 0.58]], rear: [0.69, 0.675], cut: 0, round: 0.022 },
   // 777: three neat side panes packed close to the nose
   b777: { sill: [[0.2, 0.32], [0.6, 0.36]], top: [[0.2, 0.54], [0.6, 0.575]], front: [0.3, 0.6], posts: [[0.495, 0.505]], rear: [0.62, 0.605], cut: 0, round: 0.022 },
-  // 787: only four large panes, sill sweeping up to a point at the back
-  b787: { sill: [[0.22, 0.27], [0.46, 0.27], [0.76, 0.47]], top: [[0.22, 0.56], [0.76, 0.6]], front: [0.4, 0.35], posts: [], rear: [0.76, 0.68], cut: 0, round: 0.035 },
+  // 787: only four large panes; the side ones slope down at the back to a low point
+  b787: { sill: [[0.22, 0.27], [0.6, 0.28], [0.8, 0.34]], top: [[0.22, 0.56], [0.52, 0.585], [0.6, 0.56], [0.8, 0.36]], front: [0.42, 0.12], posts: [], rear: [0.79, 0.76], cut: 0, round: 0.035 },
   // 747: small windows high up on the upper deck
-  b747: { sill: [[0.6, 0.94], [1.02, 0.96]], top: [[0.6, 1.115], [1.02, 1.13]], front: [0.24, 0.6], posts: [[0.895, 0.91]], rear: [1.0, 0.985], cut: 0, round: 0.018 },
-  // A220 and E-Jets: four big panes with a tapered side window
+  b747: { sill: [[0.6, 0.925], [0.76, 0.95], [1.12, 0.965]], top: [[0.6, 1.115], [1.12, 1.13]], front: [0.33, 0.62], posts: [[0.955, 0.99]], rear: [1.08, 1.1], cut: 0, round: 0.018 },
+  // A220: four big panes with a tapered side window
   a220: { sill: [[0.15, 0.44], [0.45, 0.43], [0.78, 0.55]], top: [[0.15, 0.74], [0.78, 0.76]], front: [0.5, 0.35], posts: [], rear: [0.76, 0.7], cut: 0, round: 0.06 },
-  ejet: { sill: [[0.45, 0.35], [0.7, 0.34], [1.0, 0.47]], top: [[0.45, 0.68], [1.0, 0.7]], front: [0.5, 0.3], posts: [], rear: [0.98, 0.93], cut: 0, round: 0.06 },
+  // E-Jets: level sill and brow, wide screens leaning in at the top, slanted back edge
+  ejet: { sill: [[0.45, 0.34], [1.04, 0.345]], top: [[0.45, 0.64], [1.04, 0.665]], front: [0.58, 0.42], posts: [], rear: [1.02, 0.9], cut: 0, round: 0.04 },
   crj: { sill: [[0.55, 0.36], [0.8, 0.35], [1.12, 0.47]], top: [[0.55, 0.68], [1.12, 0.7]], front: [0.46, 0.3], posts: [], rear: [1.08, 1.02], cut: 0, round: 0.06 },
   // turboprops: deep windscreen, large opening side window and a small rear one
-  atr: { sill: [[0.4, 0.3], [0.9, 0.28]], top: [[0.4, 0.68], [0.9, 0.7]], front: [0.5, 0.45], posts: [[0.745, 0.76]], rear: [0.88, 0.86], cut: 0.07, round: 0.035 },
+  atr: { sill: [[0.4, 0.31], [0.62, 0.28], [0.98, 0.29]], top: [[0.4, 0.69], [0.98, 0.7]], front: [0.52, 0.3], posts: [[0.8, 0.7]], rear: [0.95, 0.9], cut: 0.05, round: 0.035 },
   dash8: { sill: [[0.1, 0.36], [0.8, 0.36]], top: [[0.2, 0.7], [0.8, 0.72]], front: [0.5, 0.4], posts: [[0.6, 0.62]], rear: [0.74, 0.71], cut: 0.06, round: 0.035 },
   // business jets: four wide wrap-round panes, swept up at the back
   bizjet: { sill: [[0.25, 0.42], [0.55, 0.41], [0.92, 0.55]], top: [[0.25, 0.7], [0.92, 0.74]], front: [0.46, 0.4], posts: [], rear: [0.9, 0.82], cut: 0, round: 0.07 },

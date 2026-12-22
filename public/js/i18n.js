@@ -2,7 +2,7 @@
 // plane's card stay in English. t("from {c}", { c: "Delhi" }) fills the gaps.
 const HI = {
   "A small live model of Mumbai airport. The planes are real. Tap one to see where it's off to.": "मुंबई हवाई अड्डे का एक छोटा लाइव मॉडल। विमान असली हैं। किसी पर टैप करें और देखें कि वह कहाँ जा रहा है।",
-  Labels: "नाम", Turn: "घुमाएँ", Night: "रात", Day: "दिन", Reset: "रीसेट", More: "और", Flights: "उड़ानें",
+  Labels: "नाम", Turn: "घुमाएँ", Night: "रात", Day: "दिन", Reset: "रीसेट", "How we know": "जानकारी का स्रोत", More: "और", Flights: "उड़ानें",
   Arrivals: "आगमन", Departures: "प्रस्थान", "On ground": "ज़मीन पर", Other: "अन्य", Board: "बोर्ड",
   Follow: "साथ चलें", Details: "विवरण", Less: "कम", Share: "शेयर", Alert: "सूचना", "Alert on": "सूचना चालू",
   "Whole airport": "पूरा हवाई अड्डा", "Explore Terminal 2": "टर्मिनल 2 देखें", "Terminal 1": "टर्मिनल 1",
@@ -28,7 +28,7 @@ const HI = {
 };
 const MR = {
   "A small live model of Mumbai airport. The planes are real. Tap one to see where it's off to.": "मुंबई विमानतळाचे एक छोटे लाइव्ह मॉडेल. विमाने खरी आहेत. कोणत्याही विमानावर टॅप करा आणि ते कुठे जात आहे ते पाहा.",
-  Labels: "नावे", Turn: "फिरवा", Night: "रात्र", Day: "दिवस", Reset: "रीसेट", More: "अधिक", Flights: "उड्डाणे",
+  Labels: "नावे", Turn: "फिरवा", Night: "रात्र", Day: "दिवस", Reset: "रीसेट", "How we know": "माहितीचा स्रोत", More: "अधिक", Flights: "उड्डाणे",
   Arrivals: "आगमन", Departures: "प्रस्थान", "On ground": "जमिनीवर", Other: "इतर", Board: "बोर्ड",
   Follow: "मागोवा", Details: "तपशील", Less: "कमी", Share: "शेअर", Alert: "सूचना", "Alert on": "सूचना सुरू",
   "Whole airport": "संपूर्ण विमानतळ", "Explore Terminal 2": "टर्मिनल 2 पाहा", "Terminal 1": "टर्मिनल 1",
