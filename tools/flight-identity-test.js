@@ -60,3 +60,12 @@ assert.deepEqual(registry.get("abc123").flights.map((leg) => leg.callsign), ["SI
 const restored = new AircraftRegistry("test-registry", fakeStorage);
 assert.equal(restored.get("abc123").registration, "9V-SKT", "registry identity should survive reload");
 assert.equal(restored.get("abc123").flights.length, 2, "flight-leg history should survive reload");
+
+// AI 2478 broadcast as "AIC1LE", and the airport board gave no registration.
+{
+  const { flightRecordMatchesLiveAircraft: matchesLive } = await import("../public/js/flight-identity.js");
+  const record = { dir: "arr", hex: null, reg: null, cs: null, num: "AIC2478", label: "AI 2478" };
+  const plane = { hex: "801625", ac: { flight: "AIC1LE", r: "VT-RTT" }, fr24: { flight: "AI2478" } };
+  assert.equal(matchesLive(record, plane), true, "a looked-up flight number should link a plane to its board row");
+  assert.equal(matchesLive({ ...record, num: "AIC2790", label: "AI 2790" }, plane), false, "other Air India flights must not match");
+}

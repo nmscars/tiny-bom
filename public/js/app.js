@@ -1296,9 +1296,24 @@ function planeForBoard(f) {
   for (const p of fleet.planes.values()) {
     if (p.boardFlight === f || p.nextDep === f || p.board?.flightRecord === f) return p;
   }
-  for (const p of fleet.planes.values()) if (flightRecordMatchesAircraft(f, p.ac || {}, p.hex)) return p;
+  // Many crews use a different radio call-sign (AI 2478 flies as "AIC1LE"), so this
+  // also compares the printed flight number and tail we looked up for the plane.
+  for (const p of fleet.planes.values()) if (liveMatchesBoardRecord(f, p)) return p;
   return null;
 }
+// Arrivals already seen on final approach or landed. If the receivers lose the plane
+// on the ground, it must not go back to being listed as still to come.
+const arrivalsSeen = new Map();
+const arrivalKey = (f) => `${f.num || f.cs || f.label}@${f.scheduledTime || f.time}`;
+function noteArrivalsSeen(now = Date.now()) {
+  for (const [k, at] of arrivalsSeen) if (now - at > 3 * 3600e3) arrivalsSeen.delete(k);
+  for (const f of state.boardList || []) {
+    if (f.dir !== "arr" || Math.abs(f.time - now) > 40 * 60e3 || arrivalsSeen.has(arrivalKey(f))) continue;
+    const p = planeForBoard(f);
+    if (p && !p.departing && (p.landedHere || (p.mover && !p.onGround) || (!p.onGround && kmFromBom(p) < 12 && (p.ac?.baro_rate ?? 0) < -200))) arrivalsSeen.set(arrivalKey(f), now);
+  }
+}
+setInterval(noteArrivalsSeen, 5000);
 // Only touch the list when its contents change, so a tap isn't lost to a redraw.
 function setListHTML(ul, html) {
   if (ul._html === html) return;
@@ -1398,7 +1413,7 @@ function renderNextToLand(now = Date.now()) {
   if (state.tab !== "arr") return "";
   const rows = (state.boardList || [])
     .filter((f) => f.dir === "arr" && f.time > now - 5 * 60e3 && f.time < now + 3 * 3600e3 && !f.runwayTime && !/cancel|divert|landed|arrived/i.test(f.status || ""))
-    .filter((f) => matchesFlightSearch(state.search, f.label, f.num, f.cs, f.reg, f.airline, f.ap?.name, f.ap?.iata) && !planeForBoard(f))
+    .filter((f) => matchesFlightSearch(state.search, f.label, f.num, f.cs, f.reg, f.airline, f.ap?.name, f.ap?.iata) && !arrivalsSeen.has(arrivalKey(f)) && !planeForBoard(f))
     .sort((a, b) => a.time - b.time).slice(0, 5);
   if (!rows.length) return "";
   state.nextShown = rows;

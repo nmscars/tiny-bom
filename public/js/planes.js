@@ -367,6 +367,10 @@ class Plane {
     // trail
     if (now - this.lastTrailAt > 1500 && !this.onGround) {
       this.lastTrailAt = now;
+      // After a gap in the signal the plane jumps ahead: start a fresh trail rather
+      // than drawing one long straight line across the map.
+      const last = this.trailPts[this.trailPts.length - 1];
+      if (last && last.distanceTo(this.pos) > 600) this.trailPts = [];
       this.trailPts.push(this.pos.clone());
       if (this.trailPts.length > this.trailMax) this.trailPts.shift();
       const arr = this.trailGeo.attributes.position.array;
