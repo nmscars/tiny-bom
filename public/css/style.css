@@ -87,7 +87,6 @@ body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
 
 /* ---------- flights panel ---------- */
 #panel { top: 70px; right: 16px; width: 384px; max-height: calc(100vh - 160px); display: flex; flex-direction: column; overflow: hidden; }
-.panel-handle { display: none; }
 .tabs { position: relative; display: flex; flex: 0 0 auto; gap: 0; margin: 6px; padding: 3px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; background: var(--tray); border-radius: 11px; }
 .tabs::-webkit-scrollbar { display: none; }
 .tabs-ind { position: absolute; top: 3px; bottom: 3px; left: 0; width: 0; pointer-events: none; border-radius: 8px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--line); transition: transform .22s var(--ease), width .22s var(--ease); }
@@ -289,26 +288,70 @@ body.ready #loading { opacity: 0; visibility: hidden; pointer-events: none; }
 .camctl button.held { background: var(--ink); color: #fff; }
 .camctl .sep { width: 1px; height: 18px; background: var(--line); margin: 0 3px; }
 
-/* ---------- phones ---------- */
-@media (max-width: 760px) {
-  .brand { left: 10px; right: 10px; top: 10px; max-width: none; padding: 10px 14px; display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-items: start; }
-  .brand > div { grid-column: 1; }
-  .brand h1 { font-size: 20px; }
+/* ---------- phones ----------
+   One bar at the bottom. Flights and More each open a sheet above it, one at a time;
+   zoom and turn sit in a slim strip on the right. */
+.dock { display: none; }
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+  :root { --gap: 10px; --foot: calc(var(--gap) + env(safe-area-inset-bottom, 0px)); --above: calc(var(--foot) + 64px); }
+  .brand { left: var(--gap); right: var(--gap); top: var(--gap); max-width: none; padding: 9px 13px 8px; display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-items: center; }
+  .brand h1 { font-size: 19px; margin: 0; }
   .brand > div > p { display: none; }
-  .brand { padding: 8px 12px; }
-  .brand #status { grid-column: 2; grid-row: 1; margin-top: 2px; }
-  .brand .wx { grid-column: 1 / -1; margin-top: 2px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .brand .credit { grid-column: 1 / -1; margin-top: 4px; padding-top: 4px; font-size: 10px; }
-  .tools { top: auto; bottom: 66px; right: 10px; }
-  #panel { top: auto; bottom: 66px; left: 10px; right: auto; width: auto; max-height: none; }
-  #panel:not(.open) .tabs, #panel:not(.open) #list { display: none; }
-  #panel.open { right: 10px; max-height: 55vh; bottom: 66px; z-index: 12; }
-  .panel-handle { display: block; border: 0; background: transparent; padding: 9px 14px; font-weight: 600; font-size: 13px; text-align: left; }
-  #panel.open .panel-handle::after { content: " ×"; color: var(--faint); }
-  #card { left: 10px; right: 10px; width: auto; bottom: 118px; z-index: 13; }
-  .views { bottom: 10px; left: 10px; right: 10px; max-width: none; }
-  .camctl { right: 10px; bottom: 114px; }
+  .brand #status { grid-column: 2; grid-row: 1; margin: 0; font-size: 11.5px; padding: 3px 9px; }
+  .brand .wx { grid-column: 1 / -1; margin-top: 3px; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand .wx .wx-extra { display: none; }
+  .brand .credit { grid-column: 1 / -1; margin-top: 2px; padding-top: 0; border-top: 0; font-size: 10px; }
+
+  .dock { position: fixed; z-index: 14; left: var(--gap); right: var(--gap); bottom: var(--foot); display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px; padding: 5px; background: var(--paper); backdrop-filter: blur(16px) saturate(1.15); -webkit-backdrop-filter: blur(16px) saturate(1.15); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+  .dock button { min-width: 0; height: 44px; padding: 0 8px; border: 0; border-radius: 11px; background: transparent; color: var(--ink); font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dock button[aria-expanded="true"] { background: var(--tray); box-shadow: inset 0 0 0 1px var(--line); }
+  .dock .cta { background: var(--ink); color: #fff; }
+
+  /* sheets */
+  #panel, .views, .tools { display: none; }
+  body.sheet-flights #panel { display: flex; top: auto; left: var(--gap); right: var(--gap); bottom: var(--above); width: auto; height: min(56vh, 460px); max-height: calc(100vh - 190px); z-index: 13; animation: rise .22s var(--ease); }
+  #list { flex: 1; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  #list button { padding: 12px 10px; }
+  #list { display: flex; flex-direction: column; }
+  #list li { flex: 0 0 auto; }
+  #list li.ground-pulse, #list li.stand-availability { order: 5; } /* planes first, statistics after */
+  #list li.ground-pulse { margin-top: 14px; }
+  .ground-filters > div { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  #list .ground-filters button.ground-filter-btn { flex: 0 0 auto; padding: 8px 10px; font-size: 11.5px; }
+  .flight-search input { font-size: 16px; padding: 9px 11px; } /* 16px stops the browser zooming in on tap */
+  body.sheet-more .tools { display: flex; top: auto; left: var(--gap); right: var(--gap); bottom: var(--above); z-index: 13; animation: rise .22s var(--ease); }
+  body.sheet-more .tools button { flex: 1 1 auto; height: 40px; padding: 0 6px; }
+  body.sheet-more .views { display: grid; grid-template-columns: 1fr 1fr; left: var(--gap); right: var(--gap); bottom: calc(var(--above) + 58px); max-width: none; max-height: calc(100vh - 250px); overflow-y: auto; z-index: 13; animation: rise .22s var(--ease); }
+  .views button { height: 42px; padding: 0 12px; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+  .views .cta { display: none; }
+
+  .camctl { right: var(--gap); bottom: var(--above); flex-direction: column; padding: 3px; }
   .camctl button { width: 38px; height: 36px; }
+  .camctl .sep { width: 20px; height: 1px; margin: 2px 0; }
+  body.sheet-flights .camctl, body.sheet-more .camctl, #card:not([hidden]) ~ .camctl { display: none; }
+
+  /* plane card: the essentials first, the rest under Details */
+  #card { left: var(--gap); right: var(--gap); width: auto; bottom: var(--above); padding: 12px 12px 10px; z-index: 12; max-height: min(62vh, calc(100vh - 230px)); overflow-y: auto; }
+  body.sheet-flights #card, body.sheet-more #card { display: none; }
+  .c-top .tail { height: 28px; }
+  #c-flight { font-size: 19px; }
+  .route { margin-top: 9px; padding: 8px 12px; }
+  .route b { font-size: 20px; }
+  .status { margin: 8px 0 0; }
+  #card:not(.more) .status { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  #card .c-actions { position: sticky; bottom: -10px; margin: 10px -12px -10px; padding: 8px 12px 10px; background: #fdfcfa; }
+  #card:not(.more) #c-grid { display: none; }
+  #c-grid { margin-top: 8px; }
+  .c-actions button { height: 38px; padding: 0 4px; }
+  #card-close { width: 36px; height: 36px; top: 6px; right: 6px; }
+}
+@media (max-height: 500px) and (pointer: coarse) {
+  .brand, #card { right: auto !important; width: 330px !important; }
+  body.sheet-flights #panel, body.sheet-more .views, body.sheet-more .tools, .dock { left: auto; width: 380px; }
+  body.sheet-flights #panel { height: auto; max-height: calc(100vh - 90px); }
+  body.sheet-more .views { max-height: calc(100vh - 150px); }
+  #card { bottom: var(--foot); max-height: calc(100vh - 110px); }
+  .camctl { flex-direction: row; } .camctl .sep { width: 1px; height: 18px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

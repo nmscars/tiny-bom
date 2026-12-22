@@ -54,7 +54,6 @@
   </div>
 
   <aside id="panel">
-    <button id="btn-panel" class="panel-handle"><span data-i18n>Flights</span></button>
     <div class="tabs" role="tablist" aria-label="Flight categories">
       <span class="tabs-ind" aria-hidden="true"></span>
       <button data-tab="arr" class="on" role="tab" aria-selected="true"><span data-i18n>Arrivals</span> <span id="count-arr">0</span></button>
@@ -99,6 +98,12 @@
     <button data-view="tower"><span data-i18n>Tower</span></button>
     <button id="btn-show" class="cta"><span data-i18n>Show me a plane →</span></button>
   </nav>
+
+  <div class="dock" role="toolbar" aria-label="Main menu">
+    <button id="dock-flights" aria-expanded="false" aria-controls="panel"><span data-i18n>Flights</span></button>
+    <button id="dock-show" class="cta"><span data-i18n>Show me a plane →</span></button>
+    <button id="dock-more" aria-expanded="false"><span data-i18n>More</span></button>
+  </div>
 
   <div class="camctl" role="toolbar" aria-label="Move the view">
     <button data-cam="rot" data-dir="1" title="Rotate left" aria-label="Rotate left">⟲</button>

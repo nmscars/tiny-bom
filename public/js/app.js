@@ -1492,14 +1492,14 @@ $("#list").addEventListener("click", (e) => {
   if (bb) {
     const f = state.boardShown?.[+bb.dataset.board];
     const p = f && planeForBoard(f);
-    if (p) { select(p.hex, true); if (window.innerWidth < 760) $("#panel").classList.remove("open"); }
+    if (p) { select(p.hex, true); openSheet(null); }
     else if (f) toast(f.dir === "arr"
       ? `${f.label || "That flight"} isn't on the map yet. It'll appear about 10 km out, shortly before ${hmIST(f.time || f.scheduledTime)}.`
       : `${f.label || "That flight"} isn't on the map yet: its plane hasn't reached a gate here. It's due out at ${hmIST(f.time || f.scheduledTime)}.`);
     return;
   }
   const b = e.target.closest("button[data-hex]");
-  if (b) { select(b.dataset.hex, true); if (window.innerWidth < 760) $("#panel").classList.remove("open"); }
+  if (b) { select(b.dataset.hex, true); openSheet(null); }
 });
 // slide the highlight under the chosen tab
 function placeTabInd() {
@@ -1812,7 +1812,38 @@ $("#btn-show").addEventListener("click", () => {
   if (best) select(best.hex, true);
   else toast("No planes nearby yet — try again in a moment.");
 });
-$("#btn-panel").addEventListener("click", () => { $("#panel").classList.toggle("open"); requestAnimationFrame(placeTabInd); });
+// Phones: the bottom bar opens one sheet at a time.
+function openSheet(name) {
+  for (const k of ["flights", "more"]) {
+    document.body.classList.toggle("sheet-" + k, k === name);
+    $("#dock-" + k).setAttribute("aria-expanded", String(k === name));
+  }
+  if (name === "flights") requestAnimationFrame(placeTabInd);
+}
+for (const k of ["flights", "more"]) $("#dock-" + k).addEventListener("click", () => openSheet(document.body.classList.contains("sheet-" + k) ? null : k));
+$("#dock-show").addEventListener("click", () => { openSheet(null); $("#btn-show").click(); });
+document.querySelector(".views").addEventListener("click", (e) => { if (e.target.closest("button")) openSheet(null); });
+$("#stage").addEventListener("pointerdown", () => openSheet(null));
+window.addEventListener("keydown", (e) => { if (e.key === "Escape") openSheet(null); });
+
+// Phones: the plane card covers the lower half, so slide the picture up until the
+// chosen plane sits in the middle of the part you can still see.
+const phoneLayout = matchMedia("(max-width: 760px)");
+let lift = 0, liftGoal = 0, liftCheck = 0;
+function keepPlaneInView(now) {
+  if (now - liftCheck > 250) {
+    liftCheck = now; liftGoal = 0;
+    if (phoneLayout.matches && !card.hidden && card.offsetHeight) {
+      const top = document.querySelector(".brand").getBoundingClientRect().bottom, end = card.getBoundingClientRect().top;
+      liftGoal = Math.max(0, window.innerHeight / 2 - (top + end) / 2);
+    }
+  }
+  if (!lift && !liftGoal) return;
+  lift += (liftGoal - lift) * 0.18;
+  if (Math.abs(liftGoal - lift) < 0.5) lift = liftGoal;
+  if (lift) camera.setViewOffset(window.innerWidth, window.innerHeight, 0, lift, window.innerWidth, window.innerHeight);
+  else camera.clearViewOffset();
+}
 $("#btn-about").addEventListener("click", (e) => { e.preventDefault(); $("#about").showModal(); });
 $("#about-close").addEventListener("click", () => $("#about").close());
 
@@ -1893,6 +1924,7 @@ function frame(now) {
   stepTween(now);
   stepCamPad(dt);
   controls.update();
+  keepPlaneInView(now);
   // shadow camera follows the view target so shadows stay crisp where you look
   sun.target.position.set(controls.target.x * 0.5, 0, controls.target.z * 0.5);
   sun.position.set(sun.target.position.x - 3500, 5200, sun.target.position.z + 2600);
@@ -1928,7 +1960,10 @@ function renderWeather() {
   const freshness = describeWeatherFreshness(wx);
   const reportLabel = freshness.stale ? `weather report stale · ${freshness.label}` : `weather report ${freshness.label}`;
   el.hidden = false;
-  el.textContent = [text, reportLabel, rw ? `runway ${rw} in use` : ""].filter(Boolean).join(" · ");
+  // phones have room for one line, so the age of the report is left out there
+  const extra = document.createElement("span"); extra.className = "wx-extra"; extra.textContent = ` · ${reportLabel}`;
+  el.replaceChildren(text || "", extra, rw ? ` · runway ${rw}` : "");
+  if (rw) { const use = document.createElement("span"); use.className = "wx-extra"; use.textContent = " in use"; el.append(use); }
   el.title = wx.raw ? `Airport weather report: ${wx.raw}` : reportLabel;
 }
 setInterval(renderWeather, 60 * 1000);
