@@ -20,7 +20,8 @@ const vkey = (p, o) => `${Math.round(p[o] * 500)},${Math.round(p[o + 1] * 500)},
 // Smooth shading across the facets of a low-polygon part, then split every
 // triangle in four and ease the new corners outwards on to the curve.
 // Hard edges and open borders stay exactly where they were, so no gaps appear.
-export function refineSkin(geo, creaseDeg = 48) {
+// flat > 0 leaves any edge alone that bends less than that many metres.
+export function refineSkin(geo, creaseDeg = 48, flat = 0) {
   const p = geo.attributes.position.array, nt = p.length / 9;
   const crease = Math.cos((creaseDeg * Math.PI) / 180);
   const fn = new Float32Array(nt * 3), at = new Map(), keys = new Array(nt * 3), wt = new Float32Array(nt * 3);
@@ -62,16 +63,17 @@ export function refineSkin(geo, creaseDeg = 48) {
     if (!e) edges.set(keys[lo] + "|" + keys[hi], { n: 1, ok: true, a: nOf(lo), b: nOf(hi) });
     else { e.n++; e.ok = e.ok && same(lo, e.a) && same(hi, e.b); }
   }
-  const oP = new Float32Array(nt * 36), oN = new Float32Array(nt * 36);
+  let oP = new Float32Array(nt * 36), oN = new Float32Array(nt * 36);
   let o = 0;
   const put = (q, n) => { oP.set(q, o); oN.set(n, o); o += 3; };
   for (let t = 0; t < nt; t++) {
-    const q = [], n = [], mp = [], mn = [];
+    const q = [], n = [], mp = [], mn = [], cut = [];
     for (let k = 0; k < 3; k++) { const i = t * 3 + k; q.push([p[i * 3], p[i * 3 + 1], p[i * 3 + 2]]); n.push(nOf(i)); }
     for (let k = 0; k < 3; k++) {
       const l = (k + 1) % 3, ki = keys[t * 3 + k], kj = keys[t * 3 + l], e = edges.get(ki < kj ? ki + "|" + kj : kj + "|" + ki);
       const m = [0, 1, 2].map((x) => (q[k][x] + q[l][x]) / 2), nn = [0, 1, 2].map((x) => n[k][x] + n[l][x]);
       const len = Math.hypot(...nn) || 1;
+      let bend = 0;
       if (e.ok && e.n >= 2) {
         const da = (m[0] - q[k][0]) * n[k][0] + (m[1] - q[k][1]) * n[k][1] + (m[2] - q[k][2]) * n[k][2];
         const db = (m[0] - q[l][0]) * n[l][0] + (m[1] - q[l][1]) * n[l][1] + (m[2] - q[l][2]) * n[l][2];
@@ -79,14 +81,26 @@ export function refineSkin(geo, creaseDeg = 48) {
         const mv = [0, 1, 2].map((x) => -0.5 * (da * n[k][x] + db * n[l][x])), size = Math.hypot(...mv);
         const dx = Math.abs(q[k][0] - q[l][0]), dr = Math.hypot(q[k][1] - q[l][1], q[k][2] - q[l][2]);
         const cap = Math.min(dr * 0.07 + (dx < 1.6 ? dx * 0.05 : 0), dx > 6 ? 0.03 : 1), sc = size > cap ? cap / size : 1;
+        bend = size * sc;
         for (let x = 0; x < 3; x++) m[x] += mv[x] * sc;
       }
+      // both triangles on an edge reach the same answer, so no gaps can open up
+      cut.push(bend > flat || !flat);
       mp.push(m); mn.push(nn.map((x) => x / len));
+    }
+    const pt = (k) => (k < 3 ? put(q[k], n[k]) : put(mp[k - 3], mn[k - 3])), num = cut[0] + cut[1] + cut[2];
+    if (num < 3) {
+      if (!num) { pt(0); pt(1); pt(2); continue; }
+      if (num === 1) { const k = cut.indexOf(true), l = (k + 1) % 3, r = (k + 2) % 3; for (const v of [k, k + 3, r, k + 3, l, r]) pt(v); continue; }
+      const u = cut.indexOf(false), k = (u + 1) % 3, l = (u + 2) % 3; // edge u is whole; cuts at k and l
+      for (const v of [k + 3, l, l + 3, u, k, k + 3, u, k + 3, l + 3]) pt(v);
+      continue;
     }
     for (const [A, B, C] of [[0, 3, 5], [3, 1, 4], [5, 4, 2], [3, 4, 5]])
       for (const k of [A, B, C]) k < 3 ? put(q[k], n[k]) : put(mp[k - 3], mn[k - 3]);
   }
   const g = new THREE.BufferGeometry();
+  if (o < oP.length) { oP = oP.slice(0, o); oN = oN.slice(0, o); }
   g.setAttribute("position", new THREE.BufferAttribute(oP, 3));
   g.setAttribute("normal", new THREE.BufferAttribute(oN, 3));
   return g;
@@ -132,6 +146,63 @@ export function measureSkin(geo, f, NX = 200, NA = 96) {
     if (Math.min(...v) <= 0) return 0;                             // no reading: caller falls back to the profile
     return (v[0] + (v[1] - v[0]) * q) * (1 - k) + (v[2] + (v[3] - v[2]) * q) * k;
   };
+}
+
+// Even out the forward body: read the skin on a fine grid, smooth it, and move the
+// surface onto the result. Fades out behind the nose and just before its tip.
+export function fairNose(geo, f, skin) {
+  const D = f.R * 2, xb = f.L / 2 - 0.1 * D, xa = f.L / 2 - Math.min(3 * D, f.L * 0.3), NX = 110, NA = 120;
+  const dx = (xb - xa) / NX, da = (Math.PI * 2) / NA, cyAt = (x) => f.at(x).cy;
+  let T = Array.from({ length: NX + 1 }, (_, i) => Float32Array.from({ length: NA }, (_, j) => skin(xa + i * dx, j * da)));
+  // fill small gaps in the reading from the points around them
+  let holes = T.reduce((t, r) => t + r.reduce((u, v) => u + !(v > 0), 0), 0);
+  if (holes > NX * NA * 0.3) return geo;                           // not a plain round nose: leave it be
+  for (let pass = 0; holes && pass < 60; pass++) {
+    const S = T; holes = 0;
+    T = S.map((r, i) => r.map((v, j) => {
+      if (v > 0) return v;
+      const l = r[(j + NA - 1) % NA], m = r[(j + 1) % NA], b = i ? S[i - 1][j] : 0, c = i < NX ? S[i + 1][j] : 0;
+      const got = b > 0 && c > 0 ? [b, c] : [l, m, b, c].filter((q) => q > 0);
+      if (!got.length) { holes++; return 0; }
+      return got.reduce((t, q) => t + q, 0) / got.length;
+    }));
+  }
+  if (holes) return geo;
+  const kern = (sig) => { const n = Math.ceil(sig * 2.5), k = []; let t = 0; for (let i = -n; i <= n; i++) { k.push(Math.exp((-i * i) / (2 * sig * sig))); t += k[k.length - 1]; } return k.map((v) => v / t); };
+  const ka = kern(1.8), na = (ka.length - 1) / 2;
+  const hx = (i, j) => (i < 0 ? 2 * T[0][j] - T[Math.min(NX, -i)][j] : i > NX ? 2 * T[NX][j] - T[Math.max(0, 2 * NX - i)][j] : T[i][j]);
+  const alongBody = (sig) => { const k = kern((sig * D) / dx), n = (k.length - 1) / 2; return T.map((r, i) => r.map((_, j) => k.reduce((t, v, q) => t + v * hx(i + q - n, j), 0))); };
+  // gentle around the windscreen, broader behind it where the nose meets the tube
+  const near = alongBody(0.1), far = alongBody(0.24);
+  T = near.map((r, i) => { const v = Math.max(0, Math.min(1, ((f.L / 2 - xa - i * dx) / D - 0.95) / 0.35)); return r.map((q, j) => q + (far[i][j] - q) * v * v * (3 - 2 * v)); });
+  T = T.map((r) => r.map((_, j) => ka.reduce((t, k, q) => t + k * r[(j + q - na + NA) % NA], 0)));
+  // the two sides of an aeroplane match
+  for (const r of T) for (let j = 1; j < NA / 2; j++) r[j] = r[NA - j] = (r[j] + r[NA - j]) / 2;
+  const R = (x, a) => {
+    const t = Math.max(0, Math.min(NX - 1e-4, (x - xa) / dx)), i = Math.floor(t), k = t - i;
+    const u = ((((a / (Math.PI * 2)) % 1) + 1) % 1) * NA, j = Math.floor(u) % NA, j2 = (j + 1) % NA, q = u - Math.floor(u);
+    return (T[i][j] * (1 - q) + T[i][j2] * q) * (1 - k) + (T[i + 1][j] * (1 - q) + T[i + 1][j2] * q) * k;
+  };
+  const ease = (v) => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+  const p = geo.attributes.position.array, n = geo.attributes.normal.array;
+  const at = (x, a) => { const r = R(x, a); return [x, cyAt(x) + r * Math.cos(a), r * Math.sin(a)]; };
+  for (let i = 0; i < p.length; i += 3) {
+    const x = p[i]; if (x <= xa || x >= xb) continue;
+    const cy = cyAt(x), y = p[i + 1] - cy, z = p[i + 2], r0 = Math.hypot(y, z), a = Math.atan2(z, y), r1 = R(x, a);
+    // the underside is left alone: nose-gear doors and wells sit there
+    const w = ease((x - xa) / D) * ease((xb - x) / (0.15 * D)) * ease((2.5 - Math.abs(a)) / 0.35);
+    if (Math.abs(r1 - r0) > 0.06 * f.R) continue;                 // an aerial or a probe, not the skin
+    const s = (r0 + (r1 - r0) * w) / r0;
+    p[i + 1] = cy + y * s; p[i + 2] = z * s;
+    const h = 0.04 * D, e = 0.06, b = at(Math.min(xb, x + h), a), c = at(Math.max(xa, x - h), a), l = at(x, a + e), m = at(x, a - e);
+    const U = [l[0] - m[0], l[1] - m[1], l[2] - m[2]], V = [b[0] - c[0], b[1] - c[1], b[2] - c[2]];
+    let g = [U[1] * V[2] - U[2] * V[1], U[2] * V[0] - U[0] * V[2], U[0] * V[1] - U[1] * V[0]];
+    const sg = g[1] * y + g[2] * z < 0 ? -1 : 1, len = Math.hypot(...g) * sg || 1;
+    g = g.map((v, k) => (v / len) * w + n[i + k] * (1 - w));
+    const gl = Math.hypot(...g) || 1;
+    for (let k = 0; k < 3; k++) n[i + k] = g[k] / gl;
+  }
+  return geo;
 }
 
 // Find each engine's real intake ring from the nacelle shapes themselves.

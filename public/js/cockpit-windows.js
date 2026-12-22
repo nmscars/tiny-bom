@@ -33,6 +33,16 @@ const FAMILIES = {
   dash8: { sill: [[0.1, 0.36], [0.8, 0.36]], top: [[0.2, 0.7], [0.8, 0.72]], front: [0.5, 0.4], posts: [[0.6, 0.62]], rear: [0.74, 0.71], cut: 0.06, round: 0.035 },
   // business jets: four wide wrap-round panes, swept up at the back
   bizjet: { sill: [[0.25, 0.42], [0.55, 0.41], [0.92, 0.55]], top: [[0.25, 0.7], [0.92, 0.74]], front: [0.46, 0.4], posts: [], rear: [0.9, 0.82], cut: 0, round: 0.07 },
+  // King Air and Beech 1900: six panes wrapped round a blunt nose
+  kingair: { sill: [[0.1, 0.46], [0.5, 0.44], [0.8, 0.5]], top: [[0.1, 0.8], [0.8, 0.8]], front: [0.5, 0.35], posts: [[0.56, 0.6]], rear: [0.76, 0.7], cut: 0, round: 0.05 },
+  // Dornier 228 and Twin Otter: deep screen and a big side door window
+  utility: { sill: [[0.1, 0.42], [0.45, 0.36], [0.85, 0.36]], top: [[0.1, 0.8], [0.85, 0.8]], front: [0.52, 0.3], posts: [], rear: [0.82, 0.76], cut: 0.1, round: 0.06 },
+  // single propeller: the screen sits behind the engine cowling
+  single: { sill: [[0.55, 0.42], [1.5, 0.4]], top: [[0.55, 0.84], [1.5, 0.84]], front: [0.62, 0.2], posts: [[1.14, 1.14]], rear: [1.46, 1.4], cut: 0.08, round: 0.06, screen: [0.52, 0.72], lean: 0.12 },
+  // military transports: C-130 greenhouse, C-17, and the Il-76 with its glazed navigator's nose
+  hercules: { sill: [[0.1, 0.4], [0.75, 0.4]], top: [[0.1, 0.72], [0.75, 0.74]], front: [0.36, 0.2], posts: [[0.46, 0.5]], rear: [0.67, 0.66], cut: 0, round: 0.035, brow: [0.2, 0.19, 0.34] },
+  c17: { sill: [[0.1, 0.5], [0.6, 0.5]], top: [[0.1, 0.74], [0.6, 0.76]], front: [0.36, 0.3], posts: [[0.36, 0.4]], rear: [0.52, 0.5], cut: 0, round: 0.035 },
+  il76: { sill: [[0.1, 0.54], [0.6, 0.54]], top: [[0.1, 0.76], [0.6, 0.78]], front: [0.34, 0.3], posts: [[0.38, 0.41]], rear: [0.54, 0.52], cut: 0, round: 0.035, chin: { h0: -0.62, h1: -0.16, d0: 0.03, d1: 0.36 } },
 };
 FAMILIES.a310 = { ...FAMILIES.a330, front: [0.34, 0.6], posts: [[0.63, 0.65]], rear: [0.78, 0.77] };
 FAMILIES.a330neo = { ...FAMILIES.a330, mask: { grow: 0.05, round: 0.1 } };
@@ -44,6 +54,7 @@ const MEMBERS = {
   crj: "CRJ1 CRJ2 CRJ7 CRJ9 CRJX", atr: "AT43 AT45 AT46 AT72 AT75 AT76", dash8: "DH8A DH8B DH8C DH8D",
   bizjet: "C56X C68A CL35 CL60 E50P E55P F2TH F900 FA7X FA8X GL5T GL7T GLEX GLF4 GLF5 GLF6 H25B LJ45 PC24",
 };
+Object.assign(MEMBERS, { kingair: "B190 B200 B350", utility: "D228 DHC6", single: "C172 C208 PC12", hercules: "C130 C30J", c17: "C17", il76: "IL76" });
 const BY_TYPE = new Map(Object.entries(MEMBERS).flatMap(([k, l]) => l.split(" ").map((t) => [t, FAMILIES[k]])));
 export const cockpitFor = (type) => BY_TYPE.get(String(type || "").toUpperCase()) || null;
 
@@ -68,6 +79,16 @@ export function paneField(w, d, h, z, R) {
   const e = edges(w, d, h), k = w.round, bar = Math.max(0.045, R * 0.022) / R, side = Math.abs(z);
   const front = all(k, e.lo, e.hi, side - bar * 0.8, e.split - bar - side);
   let best = front, from = side - e.split - bar;
+  if (w.screen) { // windscreen laid across the top, behind a cowling, with its frame leaning back
+    const s0 = w.screen[0] + side * side * w.lean, s1 = w.screen[1] + side * side * w.lean;
+    best = all(k, (d - s0) * 2, (s1 - d) * 2, side - bar * 0.8, h - w.sill[0][1] - 0.02);
+    from = (d - s1) * 2 - bar * 2;
+  }
+  if (w.brow) best = Math.max(best, all(k, h - w.brow[1], w.brow[2] - h, (w.brow[0] - d) * 2, side - bar * 0.8));
+  if (w.chin) {
+    const c = w.chin, bay = Math.abs(((((d - c.d0) / 0.11) % 1) + 1) % 1 - 0.5) * 0.22; // ribs
+    best = Math.max(best, all(k, h - c.h0, c.h1 - h, (d - c.d0) * 2, (c.d1 - d) * 2, 0.11 - bay - bar * 0.7, side - bar * 0.8));
+  }
   for (const p of e.posts) { best = Math.max(best, all(k, e.lo, e.hi, from, p - bar)); from = -p - bar; }
   return Math.max(best, all(k, e.lo, e.hi, from, e.rear, e.slice));
 }

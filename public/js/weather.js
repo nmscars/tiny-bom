@@ -89,6 +89,7 @@ export function createWeather(scene, { mobile = false } = {}) {
     // (monsoon rain and winter smog often bring it down to 2-4 km in Mumbai)
     state.fogFar = vis >= 8 ? 60000 : Math.max(9000, 6000 + vis * 4000);
     state.fogNear = vis >= 8 ? 12000 : Math.max(1200, state.fogFar * 0.12);
+    if (night && vis < 8) { state.fogNear *= 3; state.fogFar *= 1.8; } // dark haze swallows far more than daylight haze
     const dayTint = { smoke: 0xd9d1c1, haze: 0xdcd6c8, mist: 0xd5d9dc, fog: 0xd0d4d7, rain: 0xbcc3c8, storm: 0xa9b0b6 }[kind] ?? 0xe7e3da;
     const nightTint = { rain: 0x0e1622, storm: 0x0b111b, smoke: 0x161c28, haze: 0x161c28 }[kind] ?? 0x111b2b;
     const tint = night ? nightTint : dayTint;

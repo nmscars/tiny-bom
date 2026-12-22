@@ -3,7 +3,7 @@
 // Body axes: x = forward (nose), y = up, z = right wing. Units: metres. y = 0 is the ground.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/BufferGeometryUtils.js";
-import { softenHighlights, refineSkin, measureSkin, findIntakes, clearIntakes, intakeParts, fanGeometry, wingSkin } from "./aircraft-detail.js";
+import { softenHighlights, refineSkin, measureSkin, fairNose, findIntakes, clearIntakes, intakeParts, fanGeometry, wingSkin } from "./aircraft-detail.js";
 import { cockpitFor, paneField, maskField } from "./cockpit-windows.js";
 
 // --------------------------------------------------------------------------
@@ -546,8 +546,8 @@ function cockpitGeometry(s, f, typeKey) {
   const NX = 88, NA = 144;
   // just the stretch of nose that has glass on it
   const xa = f.L / 2 - D * (win ? Math.max(...win.rear) + 0.08 : 1.15);
-  const xb = f.L / 2 - (win ? D * (win.sill[0][0] - 0.07) : 0);
-  const reach = win ? Math.PI * 0.56 : Math.PI; // how far round from the top the grid goes
+  const xb = f.L / 2 - (win ? D * Math.max(0.01, (win.brow || win.chin ? 0.02 : win.screen ? win.screen[0] - 0.05 : win.sill[0][0] - 0.07)) : 0);
+  const reach = win && !win.chin ? Math.PI * 0.56 : win ? Math.PI * 0.96 : Math.PI; // how far round from the top the grid goes
   const xs = [];
   for (let i = 0; i <= NX; i++) xs.push(Math.min(f.L / 2 - 0.02, xa + ((xb - xa) * i) / NX));
   const P = [], F = [], M = [];
@@ -2723,7 +2723,7 @@ export function setAircraftEnvironment(renderer) {
   for (const [k, m] of matCache) if (k.startsWith("paint")) { m.envMap = aircraftEnv; m.envMapIntensity = envLevel; m.needsUpdate = true; }
 }
 export function setAircraftNight(night) {
-  envLevel = night ? 0.05 : 0.36;
+  envLevel = night ? 0.17 : 0.36; // floodlit at night
   bodyMat.envMapIntensity = envLevel;
   for (const [k, m] of matCache) if (k.startsWith("paint")) m.envMapIntensity = envLevel;
 }
@@ -2798,8 +2798,9 @@ function modelFrame(model) {
   if (frameCache.has(key)) return frameCache.get(key);
   const f = profileFrame(model.meta);
   const body = modelParts(model, "body");
-  f.bodyGeo = f.hull ? refineSkin(mergeGeometries(body)) : mergeGeometries(body);
+  f.bodyGeo = f.hull ? refineSkin(refineSkin(mergeGeometries(body)), 30, 0.004) : mergeGeometries(body);
   if (f.hull) {
+    fairNose(f.bodyGeo, f, measureSkin(f.bodyGeo, f));
     const skin = measureSkin(f.bodyGeo, f), old = f.skin;
     f.hull = skin;
     if (old) f.skin = (x, a) => skin(x, a) || old(x, a);
