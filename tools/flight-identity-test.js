@@ -69,3 +69,20 @@ assert.equal(restored.get("abc123").flights.length, 2, "flight-leg history shoul
   assert.equal(matchesLive(record, plane), true, "a looked-up flight number should link a plane to its board row");
   assert.equal(matchesLive({ ...record, num: "AIC2790", label: "AI 2790" }, plane), false, "other Air India flights must not match");
 }
+
+// Linking a landing plane by elimination: only when exactly one flight fits.
+{
+  const { guessArrivals } = await import("../public/js/flight-identity.js");
+  const now = 1e12, min = 60e3;
+  const plane = { id: "a", cs: "AIC1LE", reg: "VT-RTT", type: "A20N", eta: now, origin: null };
+  const rec = (num, o = {}) => ({ key: num, num, reg: null, type: "A20N", time: now + 5 * min, origin: "VOGO", ...o });
+  const got = (p, r) => guessArrivals(p, r).get("a");
+  assert.equal(got([plane], [rec("AIC2478"), rec("IGO100")]), "AIC2478", "the only Air India A320neo due now");
+  assert.equal(got([plane], [rec("AIC2478"), rec("AIC2594")]), undefined, "two possible flights: say nothing");
+  assert.equal(got([plane, { ...plane, id: "b", cs: "AIC7XY" }], [rec("AIC2478")]), undefined, "two possible planes: say nothing");
+  assert.equal(got([plane], [rec("AIC2478", { type: "A21N" })]), undefined, "wrong aircraft type");
+  assert.equal(got([plane], [rec("AIC2478", { reg: "VT-XYZ" })]), undefined, "board names another aircraft");
+  assert.equal(got([plane], [rec("AIC2478", { time: now + 40 * min })]), undefined, "not due about now");
+  assert.equal(got([{ ...plane, origin: "VIDP" }], [rec("AIC2478")]), undefined, "known to come from elsewhere");
+  assert.equal(got([{ ...plane, cs: "AIC999" }], [rec("AIC2478")]), undefined, "a plain number is already a flight number");
+}

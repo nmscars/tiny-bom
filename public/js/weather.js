@@ -20,16 +20,16 @@ const KIND_WORDS = { storm: "thunderstorm", rain: "rain", fog: "fog", mist: "mis
 const COVER_WORDS = ["clear skies", "a few clouds", "scattered clouds", "mostly cloudy", "overcast"];
 
 // "28° · smoky haze · light wind from the east-north-east"
-export function describeWeather(wx) {
+export function describeWeather(wx, t = (s) => s) {
   if (!wx) return null;
   const parts = [];
   if (wx.temp != null) parts.push(`${Math.round(wx.temp)}°C`);
   const kind = weatherKind(wx);
-  parts.push(kind !== "clear" ? KIND_WORDS[kind] : COVER_WORDS[wx.cover || 0]);
-  if (!wx.wspd || wx.wspd < 3) parts.push("calm");
+  parts.push(t(kind !== "clear" ? KIND_WORDS[kind] : COVER_WORDS[wx.cover || 0]));
+  if (!wx.wspd || wx.wspd < 3) parts.push(t("calm"));
   else {
     const strength = wx.wspd < 8 ? "light wind" : wx.wspd < 16 ? "breezy" : "windy";
-    parts.push(wx.wdir == null ? `${strength}, shifting` : `${strength} from the ${COMPASS[Math.round(wx.wdir / 45) % 8]}`);
+    parts.push(wx.wdir == null ? t(`${strength}, shifting`) : t(`${strength} from the {c}`, { c: t(COMPASS[Math.round(wx.wdir / 45) % 8]) }).replace("{c}", COMPASS[Math.round(wx.wdir / 45) % 8]));
   }
   return parts.join(" · ");
 }

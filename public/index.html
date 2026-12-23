@@ -48,7 +48,7 @@
   <div id="stage" aria-label="3D model of Mumbai airport with live aircraft"></div>
   <div id="labels"></div>
   <div id="compass" aria-hidden="true"><canvas width="520" height="92"></canvas></div>
-  <div id="loading" role="status" aria-live="polite"><div class="load-card"><div class="load-title">Tiny BOM</div><div class="load-sub">A small live model of Mumbai airport</div><span class="load-text">Unrolling the runways…</span><span class="load-bar"><i></i></span><span class="load-step">Step 1 of 4</span></div></div>
+  <div id="loading" role="status" aria-live="polite"><div class="load-card"><div class="load-title">Tiny BOM</div><div class="load-sub" data-i18n>A small live model of Mumbai airport</div><span class="load-text">Unrolling the runways…</span><span class="load-bar"><i></i></span><span class="load-step">Step 1 of 4</span></div></div>
 
   <header class="brand">
     <div>
@@ -57,7 +57,7 @@
     </div>
     <span id="status" class="warn" role="status" aria-live="polite"><i></i>Connecting…</span>
     <p id="wx" class="wx" hidden></p>
-    <p class="credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · flight data <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> · <a href="#about" id="btn-about">more</a></p>
+    <p class="credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <span data-i18n>flight data</span> <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> · <a href="#about" id="btn-about" data-i18n>more</a></p>
   </header>
 
   <div class="tools" role="toolbar" aria-label="View options">
@@ -77,8 +77,8 @@
       <button data-tab="other" role="tab" aria-selected="false" title="Aircraft passing overhead"><span data-i18n>Other</span> <span id="count-other">0</span></button>
       <button data-tab="board" role="tab" aria-selected="false"><span data-i18n>Board</span></button>
     </div>
-    <label class="flight-search"><span class="sr-only">Search flights, airlines, registrations or destinations</span><input id="flight-search" type="search" placeholder="Search flights, tails, airlines…" autocomplete="off" spellcheck="false" /></label>
-    <ul id="list"><li class="empty">Looking for planes…</li></ul>
+    <label class="flight-search"><span class="sr-only" data-i18n>Search flights, airlines, registrations or destinations</span><input id="flight-search" type="search" placeholder="Search flights, tails, airlines…" autocomplete="off" spellcheck="false" /></label>
+    <ul id="list"><li class="empty" data-i18n>Looking for planes…</li></ul>
   </aside>
 
   <section id="card" hidden>
@@ -136,17 +136,17 @@
 
   <dialog id="about">
     <button id="about-close" aria-label="Close">×</button>
-    <h2>About Tiny BOM</h2>
-    <p>A pocket-sized Chhatrapati Shivaji Maharaj International Airport (BOM / VABB), built from open map data, with real aircraft flying in and out. Positions update every few seconds from volunteer ADS-B receivers, so some planes may hop or vanish briefly.</p>
-    <h3>Credits</h3>
+    <h2 data-i18n>About Tiny BOM</h2>
+    <p data-i18n-html="about">A pocket-sized Chhatrapati Shivaji Maharaj International Airport (BOM / VABB), built from open map data, with real aircraft flying in and out. Positions update every few seconds from volunteer ADS-B receivers, so some planes may hop or vanish briefly.</p>
+    <h3 data-i18n>Credits</h3>
     <ul>
-      <li><b>Map:</b> © OpenStreetMap contributors, ODbL.</li>
-      <li><b>Runway positions:</b> OurAirports (public domain).</li>
-      <li><b>Positions:</b> adsb.lol contributors (ODbL 1.0), adsb.fi, and <a href="https://flyitalyadsb.com" target="_blank" rel="noopener">FlyItalyADSB</a> (CC BY-SA 4.0).</li>
-      <li><b>Routes and schedules:</b> AeroDataBox, Flightradar24, adsbdb.com. Planes marked "sched." are placed from the airport's arrivals board, not heard live.</li>
-      <li><b>3D:</b> three.js, MIT licence. Most aircraft shapes adapted from the <a href="https://github.com/oktal3700/bluebell" target="_blank" rel="noopener">Bluebell</a> models by oktal3700 and contributors (CC0, public domain); paint schemes are our own.</li>
+      <li data-i18n-html="map"><b>Map:</b> © OpenStreetMap contributors, ODbL.</li>
+      <li data-i18n-html="rwy"><b>Runway positions:</b> OurAirports (public domain).</li>
+      <li data-i18n-html="pos"><b>Positions:</b> adsb.lol contributors (ODbL 1.0), adsb.fi, and <a href="https://flyitalyadsb.com" target="_blank" rel="noopener">FlyItalyADSB</a> (CC BY-SA 4.0).</li>
+      <li data-i18n-html="routes"><b>Routes and schedules:</b> AeroDataBox, Flightradar24, adsbdb.com. Planes marked "sched." are placed from the airport's arrivals board, not heard live.</li>
+      <li data-i18n-html="three"><b>3D:</b> three.js, MIT licence. Most aircraft shapes adapted from the <a href="https://github.com/oktal3700/bluebell" target="_blank" rel="noopener">Bluebell</a> models by oktal3700 and contributors (CC0, public domain); paint schemes are our own.</li>
     </ul>
-    <p class="small">Building heights are mostly guesses where the map doesn't say. Altitudes are approximate. Not affiliated with the airport, its operator or any airline. Not for navigation. No tracking, no cookies.</p>
+    <p class="small" data-i18n-html="small">Building heights are mostly guesses where the map doesn't say. Altitudes are approximate. Not affiliated with the airport, its operator or any airline. Not for navigation. No tracking, no cookies.</p>
   </dialog>
 
   <script type="module" src="/js/app.js"></script>

@@ -62,6 +62,38 @@ export function collectFlightMatches(board, aircraft) {
   return candidates;
 }
 
+// Last resort for a landing plane whose radio call-sign (e.g. "AIC1LE") tells us the
+// airline but not the flight number, when no lookup knows it either: take the airport
+// board's arrivals for the same airline and aircraft type due about now, and link them
+// only when that leaves exactly one flight for the plane and one plane for the flight.
+//   planes:  [{ id, cs, reg, type, eta, origin }]
+//   records: [{ key, num, reg, type, time, origin }]  (not already linked to a plane)
+export const GUESS_WINDOW_MS = 25 * 60e3;
+export function guessArrivals(planes, records) {
+  const fits = new Map();
+  for (const p of planes) {
+    const cs = normalizeAircraftIdentifier(p.cs), m = cs.match(/^([A-Z]{3})(\d[A-Z0-9]*)$/);
+    // An all-number call-sign normally IS the flight number: if that isn't on the board, don't guess.
+    if (!m || /^\d+$/.test(m[2]) || !p.type) continue;
+    const reg = normalizeAircraftIdentifier(p.reg);
+    fits.set(p.id, records.filter((r) => {
+      const other = normalizeAircraftIdentifier(r.reg);
+      return String(r.num || "").slice(0, 3) === m[1] && /^\d/.test(String(r.num || "").slice(3))
+        && Math.abs(r.time - p.eta) <= GUESS_WINDOW_MS
+        && r.type === p.type
+        && !(reg && other && reg !== other)
+        && !(p.origin && r.origin && p.origin !== r.origin);
+    }));
+  }
+  const out = new Map();
+  for (const [id, list] of fits) {
+    if (list.length !== 1) continue;
+    const rivals = [...fits.values()].filter((l) => l.some((r) => r.key === list[0].key)).length;
+    if (rivals === 1) out.set(id, list[0].key);
+  }
+  return out;
+}
+
 // A lightweight, per-browser aircraft registry. It preserves verified tail
 // identity and observed flight-leg history across reloads without pretending
 // that browser-local history is a shared authoritative database.

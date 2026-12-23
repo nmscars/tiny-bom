@@ -3,7 +3,7 @@ const FIX = {
   Dzhabalpur: "Jabalpur", Dzhaysalmer: "Jaisalmer", Naqpur: "Nagpur", Vidzhayavada: "Vijayawada", Allahabad: "Prayagraj",
   "An-Nadzhaf": "Najaf", Deli: "New Delhi", "Frankfurt-am-Main": "Frankfurt", "Mahe Island": "Mahé", "Aylinglapalap-Aylend": null,
   Mopa: "Goa (Mopa)", "Vasco da Gama": "Goa (Dabolim)", Dabolim: "Goa (Dabolim)",
-  Bangalore: "Bengaluru", Mangalore: "Mangaluru", Trivandrum: "Thiruvananthapuram", Calicut: "Kozhikode", Cochin: "Kochi", Delhi: "New Delhi", Baroda: "Vadodara", Benares: "Varanasi", Male: "Malé",
+  Gannavaram: "Vijayawada", Bangalore: "Bengaluru", Mangalore: "Mangaluru", Trivandrum: "Thiruvananthapuram", Calicut: "Kozhikode", Cochin: "Kochi", Delhi: "New Delhi", Baroda: "Vadodara", Benares: "Varanasi", Male: "Malé",
 };
 const FIX_ANY_CASE = new Map(Object.entries(FIX).map(([k, v]) => [k.toLowerCase(), v]));
 export const tidyCity = (name) => { const k = String(name ?? "").trim().toLowerCase(); return FIX_ANY_CASE.has(k) ? FIX_ANY_CASE.get(k) ?? name : name; };
@@ -22,6 +22,6 @@ const DEV = {
   London: "लंदन", Frankfurt: "फ्रैंकफर्ट", "New York": "न्यूयॉर्क", Singapore: "सिंगापुर", Bangkok: "बैंकॉक", Phuket: "फुकेत", Hanoi: "हनोई", Jakarta: "जकार्ता", Tokyo: "टोक्यो",
   Colombo: "कोलंबो", Kathmandu: "काठमांडू", Dhaka: "ढाका", "Malé": "माले", "Mahé": "माहे", "Port Louis": "पोर्ट लुई", Nairobi: "नैरोबी", "Addis Ababa": "अदीस अबाबा", "Dar es Salaam": "दार एस सलाम",
 };
-Object.assign(DEV, { Bangalore: DEV.Bengaluru, Trivandrum: DEV.Thiruvananthapuram, Calicut: DEV.Kozhikode, Mangalore: DEV.Mangaluru });
-const MR = { "New Delhi": "नवी दिल्ली", Nagpur: "नागपूर", Jaipur: "जयपूर", Kochi: "कोची", Chandigarh: "चंदीगड", Indore: "इंदूर", Raipur: "रायपूर", Jodhpur: "जोधपूर", Udaipur: "उदयपूर", Kanpur: "कानपूर", Jabalpur: "जबलपूर", Gorakhpur: "गोरखपूर", Vijayawada: "विजयवाडा", Singapore: "सिंगापूर", Siliguri: "सिलिगुडी" };
+Object.assign(DEV, { "Adampur": "आदमपुर", "Daman": "दमन", "Darbhanga": "दरभंगा", "Durgapur": "दुर्गापुर", "Ho Chi Minh City": "हो ची मिन्ह सिटी", "Kannur": "कन्नूर", "Kolhapur": "कोल्हापुर", "Kuala Lumpur": "कुआलालंपुर", "Kuwait City": "कुवैत सिटी", "Mundra": "मुंद्रा", "Munich": "म्यूनिख", Bangalore: DEV.Bengaluru, Trivandrum: DEV.Thiruvananthapuram, Calicut: DEV.Kozhikode, Mangalore: DEV.Mangaluru });
+const MR = { Kolhapur: "कोल्हापूर", Adampur: "आदमपूर", Durgapur: "दुर्गापूर", "New Delhi": "नवी दिल्ली", Nagpur: "नागपूर", Jaipur: "जयपूर", Kochi: "कोची", Chandigarh: "चंदीगड", Indore: "इंदूर", Raipur: "रायपूर", Jodhpur: "जोधपूर", Udaipur: "उदयपूर", Kanpur: "कानपूर", Jabalpur: "जबलपूर", Gorakhpur: "गोरखपूर", Vijayawada: "विजयवाडा", Singapore: "सिंगापूर", Siliguri: "सिलिगुडी" };
 export const cityIn = (lang, name) => (lang === "mr" && MR[name]) || (lang !== "en" && DEV[name]) || name;

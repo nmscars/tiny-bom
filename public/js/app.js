@@ -8,7 +8,7 @@ import { evaluatePushbackClearance, sortPushbackQueue } from "./departure-contro
 import { AIRPORT_CITY, cityIn, tidyCity } from "./cities.js";
 import { summarizeStandAvailability } from "./stand-availability.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
-import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, flightRecordMatchesLiveAircraft, normalizeAircraftIdentifier, pairedReturnLeg, sameAircraftIdentity } from "./flight-identity.js";
+import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, flightRecordMatchesLiveAircraft, guessArrivals, normalizeAircraftIdentifier, pairedReturnLeg, sameAircraftIdentity } from "./flight-identity.js";
 import { matchesFlightSearch } from "./flight-search.js";
 import { summarizeTraffic } from "./traffic-summary.js";
 import { describeFeedHealth, describeFeedFailure } from "./feed-health.js";
@@ -441,7 +441,7 @@ function todaySummary(now) {
     [t("Landed so far"), `${arr}`], [t("Taken off so far"), `${dep}`],
     top ? [t("Busiest airline"), `${esc(top[0])} · ${top[1]} ${t("flights")}`] : null,
     big && sizeOf(big.model) >= 60 ? [t("Biggest plane"), `${esc(big.model)} · ${esc(big.label)} ${where(big)}`] : null,
-    far ? [t("Furthest flight"), `${esc(far.f.label)} ${where(far.f)} · ${Math.round(far.k).toLocaleString("en-IN")} km`] : null,
+    far ? [t("Furthest flight"), `${esc(far.f.label)} ${where(far.f)} · ${Math.round(far.k).toLocaleString("en-IN")} ${t("km")}`] : null,
   ].filter(Boolean);
   const note = since > dayStart ? ` <span>${t("since {t}", { t: hmIST(since) })}</span>` : "";
   return `<li class="today"><h3>${t("Today at Mumbai")}${note}</h3><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></li>`;
@@ -469,7 +469,7 @@ function showRouteLine(p, route) {
   const km = Math.round(kmBetween(19.0887, 72.8679, other.latitude, other.longitude));
   const name = other.municipality || other.name || other.iata_code || other.icao_code;
   const inbound = route.destination?.icao_code === "VABB";
-  routeTag.textContent = `${t(inbound ? "from {c}" : "to {c}", { c: city(name) })} · ${km.toLocaleString("en-IN")} km`;
+  routeTag.textContent = `${t(inbound ? "from {c}" : "to {c}", { c: city(name) })} · ${km.toLocaleString("en-IN")} ${t("km")}`;
   routeTag.hidden = false;
 }
 // Each frame: a dashed arc from the selected plane towards the far end of its
@@ -652,7 +652,43 @@ const boardType = (model) => (BOARD_TYPES.find(([re]) => re.test(model || "")) |
 function liveMatchesBoardRecord(record, plane) {
   const remembered = aircraftRegistry.get(plane.hex)?.registration;
   const fr24Identity = state.identityByHex?.get(String(plane.hex || "").toLowerCase());
-  return flightRecordMatchesLiveAircraft(record, plane, remembered || fr24Identity?.r || null);
+  if (flightRecordMatchesLiveAircraft(record, plane, remembered || fr24Identity?.r || null)) return true;
+  return !!guessFor(plane) && record.dir === "arr" && guessedKeys.get(plane.hex).key === arrivalKey(record);
+}
+
+// Landing planes linked to a board flight by elimination: hex -> { key, cs, record, at }.
+// Shown with a question mark, and dropped as soon as a lookup gives the real answer.
+const guessedKeys = new Map(), unnamedSince = new Map();
+function guessFor(p) {
+  const g = guessedKeys.get(p.hex);
+  if (!g || p.scheduled || p.departing) return null;
+  return g.cs === p.ac?.flight && !state.fr24.get(g.cs)?.flight ? g : null;
+}
+function refreshGuesses(now = Date.now()) {
+  for (const [hex, g] of guessedKeys) {
+    const p = fleet.planes.get(hex);
+    if (now - g.at > 4 * 3600e3 || (p && !p.scheduled && !guessFor(p))) guessedKeys.delete(hex);
+  }
+  const planes = [], live = [...fleet.planes.values()].filter((p) => !p.scheduled);
+  for (const p of live) {
+    const cs = p.ac?.flight;
+    if (!cs || p.onGround || p.departing || guessFor(p) || state.fr24.get(cs)?.flight || boardRoute(p) || kmFromBom(p) > 30 || classify(p) !== "arr") continue;
+    // give the flight-number lookup a quarter of a minute to answer first
+    const seen = unnamedSince.get(p.hex) || now; unnamedSince.set(p.hex, seen);
+    const wait = landingMinutes(p) ?? 8, o = state.routes.get(cs)?.origin?.icao_code;
+    planes.push({ id: p.hex, cs, reg: p.ac.r, type: p.ac.t, eta: now + wait * 60e3, origin: o && o !== "VABB" ? o : null, ready: now - seen > 15e3 });
+  }
+  if (!planes.length) return;
+  const free = (state.boardList || []).filter((f) => f.dir === "arr" && Math.abs(f.time - now) < 45 * 60e3 && !f.runwayTime
+    && !/cancel|divert|landed|arrived/i.test(f.status || "") && !arrivalsSeen.has(arrivalKey(f)) && !live.some((p) => liveMatchesBoardRecord(f, p)));
+  const found = guessArrivals(planes, free.map((f) => ({ key: arrivalKey(f), num: f.num, reg: f.reg, type: boardType(f.model), time: f.time, origin: f.ap?.icao || null })));
+  for (const [hex, key] of found) {
+    const q = planes.find((x) => x.id === hex);
+    if (!q.ready) continue;
+    guessedKeys.set(hex, { key, cs: q.cs, record: free.find((f) => arrivalKey(f) === key), at: now });
+    dropScheduledTwins(); scheduleList();
+    if (state.selected === hex) renderCard();
+  }
 }
 
 // A plane placed from the airport board is only a stand-in. As soon as the real
@@ -1012,6 +1048,8 @@ function flightLabel(p) {
   if (d?.flight) return d.flight.replace(/^([A-Z0-9]{2})(\d+[A-Z]?)$/, "$1 $2");
   const b = boardRoute(p);
   if (b?.label) return b.label;
+  const g = guessFor(p);
+  if (g?.record?.label) return `${g.record.label}?`; // our best guess: see refreshGuesses
   return prettyFlight(ac.flight);
 }
 const TWO_WORD = /^(New|Port|Kuala|Abu|Hong|Sao|São|San|Los|Ras|Al|Ho|Sharm|Addis|Dar|Kota|Bandar|Phnom|Siem|Cape)\s/;
@@ -1052,6 +1090,8 @@ function routeFor(p) {
   if (fromBoard) { if (!ac.t) wantFr24(p); return fromBoard; }
   const fromFr24 = fr24Route(p);
   if (fromFr24) return fromFr24;
+  const g = guessFor(p)?.record;
+  if (g?.ap) { wantFr24(p); return { board: true, guessed: true, flightRecord: g, runway: g.runway || null, label: g.label, airline: { name: g.airline }, origin: { icao_code: g.ap.icao, iata_code: g.ap.iata, municipality: g.ap.name, latitude: g.ap.lat, longitude: g.ap.lon }, destination: MUMBAI }; }
   wantFr24(p);
   const r = state.routes.get(ac.flight);
   if (!r || !r.origin || !r.destination) return null;
@@ -1104,8 +1144,8 @@ function renderCard() {
     from = { code: "BOM", city: "Mumbai" }; to = { code: nd.ap.iata || nd.ap.icao || "", city: nd.ap.name };
     shownRoute = { origin: { icao_code: "VABB" }, destination: { icao_code: nd.ap.icao, iata_code: nd.ap.iata, municipality: nd.ap.name, latitude: nd.ap.lat, longitude: nd.ap.lon } };
   }
-  $("#c-flight").textContent = ac.flight ? flightLabel(p) : ac.r || "Mystery aircraft";
-  $("#c-airline").textContent = route?.airline?.name || state.routes.get(ac.flight)?.airline?.name || al?.name || (isHeli(ac) ? "Helicopter" : ac.r ? `Registration ${ac.r}` : "Private or unlisted");
+  $("#c-flight").textContent = ac.flight ? flightLabel(p) : ac.r || t("Mystery aircraft");
+  $("#c-airline").textContent = route?.airline?.name || state.routes.get(ac.flight)?.airline?.name || al?.name || (isHeli(ac) ? t("Helicopter") : ac.r ? `${t("Registration")} ${ac.r}` : t("Private or unlisted"));
   $("#card").style.setProperty("--c", p.color);
   const rt = $("#c-route");
   if (from && to) {
@@ -1113,7 +1153,7 @@ function renderCard() {
   } else {
     rt.innerHTML = `<div class="unknown">${ac.flight ? t("Route not published. It's keeping secrets.") : t("No flight number, so no route. Probably a local hop.")}</div>`;
   }
-  $("#c-status").textContent = statusLine(p, route);
+  $("#c-status").textContent = statusLine(p, route) + (guessFor(p) ? ` ${t("Probably {f}: our best guess from the airport board.", { f: guessFor(p).record.label })}` : "");
   showRouteLine(p, shownRoute);
   const watchKey = watchKeyFor(p);
   const ab = $("#btn-alert");
@@ -1129,11 +1169,11 @@ function renderCard() {
     ["Registration", registration || "—"],
     ["How we know", howWeKnow(p)],
     recentLegs && ["Recent flight legs", recentLegs],
-    !(p.onGround && kt < 1) && ["Altitude", p.onGround ? t("On the ground") : `${altNow.toLocaleString("en-IN")} ft${p.mover ? " (est.)" : ""}`],
-    !(p.onGround && kt < 1) && ["Speed", `${kmh.toLocaleString("en-IN")} km/h (${Math.round(kt)} kt)${p.mover ? " est." : ""}`],
-    ["Climb / descent", rate == null || p.onGround ? "—" : `${rate > 0 ? "▲" : rate < 0 ? "▼" : ""} ${Math.abs(rate).toLocaleString("en-IN")} ft/min`],
+    !(p.onGround && kt < 1) && ["Altitude", p.onGround ? t("On the ground") : `${altNow.toLocaleString("en-IN")} ${t("ft")}${p.mover ? ` (${t("est.")})` : ""}`],
+    !(p.onGround && kt < 1) && ["Speed", `${kmh.toLocaleString("en-IN")} ${t("km/h")} (${Math.round(kt)} kt)${p.mover ? ` ${t("est.")}` : ""}`],
+    ["Climb / descent", rate == null || p.onGround ? "—" : `${rate > 0 ? "▲" : rate < 0 ? "▼" : ""} ${Math.abs(rate).toLocaleString("en-IN")} ${t("ft/min")}`],
     ["Heading", ac.track != null ? `${Math.round(ac.track)}°` : "—"],
-    ["From BOM", `${kmFromBom(p).toFixed(1)} km`],
+    ["From BOM", `${kmFromBom(p).toFixed(1)} ${t("km")}`],
     ["Squawk", ac.squawk || "—"],
   ].filter((row) => row && row[1] !== "—").map(([k, v]) => `<dt>${t(k)}</dt><dd>${v}</dd>`).join("");
 }
@@ -1311,6 +1351,7 @@ function planeForBoard(f, now = Date.now()) {
 const arrivalsSeen = new Map();
 const arrivalKey = (f) => `${f.num || f.cs || f.label}@${f.scheduledTime || f.time}`;
 function noteArrivalsSeen(now = Date.now()) {
+  refreshGuesses(now);
   for (const [k, at] of arrivalsSeen) if (now - at > 3 * 3600e3) arrivalsSeen.delete(k);
   for (const f of state.boardList || []) {
     if (f.dir !== "arr" || Math.abs(f.time - now) > 40 * 60e3 || arrivalsSeen.has(arrivalKey(f))) continue;
@@ -1328,10 +1369,10 @@ function setListHTML(ul, html) {
 // A note when the board's monthly allowance runs low or out (each read costs 2 units).
 function quotaWarning() {
   const q = state.boardQuota;
-  const renews = q?.resetAt ? new Date(q.resetAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" }) : null;
+  const renews = q?.resetAt ? new Date(q.resetAt).toLocaleDateString({ hi: "hi-IN-u-nu-latn", mr: "mr-IN-u-nu-latn" }[getLang()] || "en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" }) : null;
   const out = (q && q.remaining <= 1) || /allowance used up|HTTP 429/i.test(state.boardNote || "");
-  if (out) return `The airport board's free monthly allowance is used up, so arrival and departure times are our own guesses${renews ? ` until it renews on ${renews}` : " until it renews"}.`;
-  if (q && q.remaining <= 40) return `Heads-up: the airport board has about ${Math.floor(q.remaining / 2)} reads left this month (one every 4 hours)${renews ? `. It renews on ${renews}` : ""}.`;
+  if (out) return `${t("The airport board's free monthly allowance is used up, so arrival and departure times are our own guesses.")}${renews ? ` ${t("It renews on {d}.", { d: renews })}` : ""}`;
+  if (q && q.remaining <= 40) return `${t("Heads-up: the airport board has about {n} reads left this month (one every 4 hours).", { n: Math.floor(q.remaining / 2) })}${renews ? ` ${t("It renews on {d}.", { d: renews })}` : ""}`;
   return null;
 }
 function renderBoard(ul) {
@@ -1354,29 +1395,29 @@ function renderBoard(ul) {
     const key = f.num || f.cs || f.label;
     const bell = f.dir === "arr" && note.text !== "Landed" && note.text !== "Cancelled"
       ? `<button class="bell${watches.has(key) ? " on" : ""}" data-bell="${i}" aria-label="${t("Alert me when it lands")}" title="${t("Alert me when it lands")}">${watches.has(key) ? "🔔" : "🔕"}</button>` : "";
-    return `<li class="brow-li">${bell}<button data-board="${i}" class="brow${onMap ? "" : " off"}" title="${onMap ? "Show this plane" : "Not on the map yet"}">
+    return `<li class="brow-li">${bell}<button data-board="${i}" class="brow${onMap ? "" : " off"}" title="${t(onMap ? "Show this plane" : "Not on the map yet")}">
       <span class="bt">${moved ? `<s>${hmIST(f.scheduledTime)}</s>` : ""}${hmIST(at)}</span>
-      <span class="bd" aria-label="${f.dir === "arr" ? "Arriving" : "Departing"}">${f.dir === "arr" ? "↘" : "↗"}</span>
+      <span class="bd" aria-label="${t(f.dir === "arr" ? "Arriving" : "Departing")}">${f.dir === "arr" ? "↘" : "↗"}</span>
       <span class="f">${esc(f.label || f.num || f.cs)}</span>
       <span class="w">${t(f.dir === "arr" ? "from {c}" : "to {c}", { c: where ? esc(city(where)) : "?" })}</span>
-      <span class="bn ${note.cls}">${note.text.endsWith(" late") ? t("{d} late", { d: note.text.slice(0, -5) }) : t(note.text)}</span></button></li>`;
+      <span class="bn ${note.cls}">${note.text.endsWith(" late") ? t("{d} late", { d: note.text.slice(0, -5).replace("min", t("min")).replace(" h ", ` ${t("h")} `) }) : t(note.text)}</span></button></li>`;
   }).join("") + warnLi);
   state.boardShown = rows.map((r) => r.f);
 }
 
 function formatGroundCountdown(seconds) {
   const value = Number(seconds);
-  if (!Number.isFinite(value) || value <= 0) return "now";
-  if (value < 60) return "under 1 min";
+  if (!Number.isFinite(value) || value <= 0) return t("now");
+  if (value < 60) return t("under 1 min");
   const minutes = Math.ceil(value / 60);
-  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 60) return `${minutes} ${t("min")}`;
   const hours = Math.floor(minutes / 60);
   const remainder = minutes % 60;
-  return remainder ? `${hours}h ${remainder}m` : `${hours}h`;
+  return remainder ? `${hours} ${t("h")} ${remainder} ${t("min")}` : `${hours} ${t("h")}`;
 }
 
 function renderGroundTrafficPulse(summary) {
-  return `<li class="ground-pulse" aria-label="Planes moving on the ground">
+  return `<li class="ground-pulse" aria-label="${t("Planes moving on the ground")}">
     <div class="ground-pulse-heading"><strong>${t("Moving about")}</strong></div>
     <div class="ground-pulse-counts"><span><b>${summary.moving}</b> ${t("moving")}</span><span><b>${summary.holding}</b> ${t("waiting")}</span></div>
     <p class="ground-pulse-note">${t("Movements on the ground are our best estimate.")}</p>
@@ -1391,11 +1432,11 @@ function renderStandAvailability(summary) {
     k.total += g.total; k.available += g.available; kinds.set(g.type, k);
   }
   const rows = [...kinds].map(([type, k]) => `<div class="stand-availability-row">
-      <span>${t(SPOT_NAMES[type] || type)}</span><strong>${k.available} of ${k.total}</strong>
+      <span>${t(SPOT_NAMES[type] || type)}</span><strong>${t("{n} of {m}", { n: k.available, m: k.total })}</strong>
       <span class="stand-availability-track"><span style="width:${k.total ? Math.round(k.available / k.total * 100) : 0}%"></span></span>
     </div>`).join("");
-  return `<li class="stand-availability" aria-label="Free parking spots">
-    <div class="stand-availability-heading"><strong>${t("Free parking spots")}</strong><b>${summary.available} of ${summary.total}</b></div>
+  return `<li class="stand-availability" aria-label="${t("Free parking spots")}">
+    <div class="stand-availability-heading"><strong>${t("Free parking spots")}</strong><b>${t("{n} of {m}", { n: summary.available, m: summary.total })}</b></div>
     <div class="stand-availability-grid">${rows}</div>
     <p class="ground-pulse-note">${t("On our model only, not the airport's own gate plan.")}</p>
   </li>`;
@@ -1407,7 +1448,7 @@ function renderGroundOperationFilters(planes) {
     id === "all" ? planes.filter((plane) => plane?.onGround).length
       : planes.filter((plane) => matchesGroundOperationFilter(plane, id)).length,
   ]));
-  return `<li class="ground-filters"><div role="group" aria-label="Filter ground aircraft by operation">
+  return `<li class="ground-filters"><div role="group" aria-label="${t("Filter ground aircraft by operation")}">
     ${GROUND_OPERATION_FILTERS.map(({ id, label }) => `<button type="button" class="ground-filter-btn" data-ground-filter="${id}" aria-pressed="${String(state.groundFilter === id)}">${t(label)}<span>${counts[id]}</span></button>`).join("")}
   </div></li>`;
 }
@@ -1504,10 +1545,10 @@ function renderList() {
         : ` · ${t("due out now")}`)
       : "";
     const pushbackWaitMeta = groundStatus?.pushbackWaitLabel
-      ? ` · ${groundStatus.pushbackWaitLabel}${groundStatus.pushbackWaitSeconds == null ? "" : ` · waiting ~${formatGroundCountdown(groundStatus.pushbackWaitSeconds)}`}`
+      ? ` · ${t(groundStatus.pushbackWaitLabel)}${groundStatus.pushbackWaitSeconds == null ? "" : ` · ${t("waiting ~{d}", { d: formatGroundCountdown(groundStatus.pushbackWaitSeconds) })}`}`
       : "";
     const progressBar = groundStatus?.kind === "servicing" && groundStatus.progressPercent != null
-      ? `<span class="ground-state-progress" role="progressbar" aria-label="${groundStatus.label} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${groundStatus.progressPercent}"><span style="width:${groundStatus.progressPercent}%"></span></span>`
+      ? `<span class="ground-state-progress" role="progressbar" aria-label="${t(groundStatus.label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${groundStatus.progressPercent}"><span style="width:${groundStatus.progressPercent}%"></span></span>`
       : "";
     const groundMeta = groundStatus
       ? `<small class="ground-state ${groundStatus.kind}">${t(groundStatus.label)}${waitMeta}${progressMeta}${stageTimeMeta}${pushbackMeta}${pushbackWaitMeta}</small>${progressBar}`
@@ -1516,7 +1557,7 @@ function renderList() {
       <span class="dot"></span>
       <span class="f">${ac.flight ? flightLabel(p) : registration || ac.hex}</span>
       <span class="w">${where}${groundMeta}</span>
-      <span class="a">${p.onGround ? (p.scheduled && p.nextDep?.time ? t("out {t}", { t: clock(p.nextDep.time) }) : t(altText(p) || "")) : `${kmFromBom(p).toFixed(0)} km${state.tab === "arr" && landingMinutes(p) ? ` · ~${landingMinutes(p)} ${t("min")}` : ""}`}</span></button></li>`;
+      <span class="a">${p.onGround ? (p.scheduled && p.nextDep?.time ? t("out {t}", { t: clock(p.nextDep.time) }) : t(altText(p) || "")) : `${kmFromBom(p).toFixed(0)} ${t("km")}${state.tab === "arr" && landingMinutes(p) ? ` · ~${landingMinutes(p)} ${t("min")}` : ""}`}</span></button></li>`;
   }).join("") + nextUp);
   // kick off route lookups for visible planes
   for (const p of fleet.planes.values()) lookupRoute(p.ac?.flight);
@@ -1706,7 +1747,8 @@ async function poll() {
     pill.className = feedHealth.level === "stale" || feedHealth.level === "unknown" ? "warn" : "live";
     const sourceInfo = feedHealth.sourceDetails.length ? feedHealth.sourceDetails.join(" · ") : "Provider details unavailable";
     pill.title = `Position snapshot ${feedHealth.ageLabel} · ${sourceInfo} · ${traffic.arr} arrivals · ${traffic.dep} departures · ${traffic.ground} on ground · ${traffic.other} overhead`;
-    pill.innerHTML = `<i></i>${feedHealth.statusLabel} · ${traffic.total} tracked · ${traffic.arr} arr · ${traffic.dep} dep`;
+    if (getLang() !== "en") pill.title = t("Plane positions, refreshed every few seconds."); // the English note lists each data source
+    pill.innerHTML = `<i></i>${t(feedHealth.statusLabel)} · ${t("{n} tracked", { n: traffic.total })} · ${t("{n} arr", { n: traffic.arr })} · ${t("{n} dep", { n: traffic.dep })}`;
     for (const a of d.ac) lookupRoute(a.flight);
     if (!state.tabChosen) autoTab();
     renderList();
@@ -1716,9 +1758,9 @@ async function poll() {
     const failure = describeFeedFailure(state.lastOk);
     pill.className = "warn";
     const lastCount = state.lastData?.ac?.length;
-    const suffix = Number.isFinite(lastCount) ? ` · ${lastCount} aircraft in last snapshot` : "";
+    const suffix = Number.isFinite(lastCount) ? ` · ${t("{n} planes last time", { n: lastCount })}` : "";
     pill.title = state.lastOk ? `Last successful position snapshot ${failure.ageSeconds}s ago. Live positions may be outdated.` : "Waiting for the first successful aircraft position snapshot.";
-    pill.innerHTML = `<i></i>${failure.statusLabel}${failure.ageSeconds == null ? "" : ` · ${failure.ageSeconds}s since update`}${suffix}`;
+    pill.innerHTML = `<i></i>${t(failure.statusLabel)}${failure.ageSeconds == null ? "" : ` · ${t("{n}s since update", { n: failure.ageSeconds })}`}${suffix}`;
   }
 }
 setInterval(poll, POLL_MS);
@@ -1788,13 +1830,13 @@ $("#btn-follow").addEventListener("click", (e) => {
   e.currentTarget.classList.toggle("on", !!state.follow);
 });
 // Share: a link that opens the site straight onto this plane, e.g. /?flight=EK500
-const squash = (v) => String(v || "").toUpperCase().replace(/[\s-]+/g, "");
+const squash = (v) => String(v || "").toUpperCase().replace(/[\s?-]+/g, "");
 $("#btn-alert").addEventListener("click", () => {
   const p = fleet.planes.get(state.selected);
   if (p) toggleWatch(watchKeyFor(p), p.ac?.flight ? flightLabel(p) : watchKeyFor(p));
 });
 const langBtn = $("#btn-lang");
-const showLang = () => { searchInput?.setAttribute("placeholder", t("Search flights, tails, airlines…")); langBtn.textContent = LANGS.find(([k]) => k === getLang())[1]; };
+const showLang = () => { searchInput?.setAttribute("placeholder", t("Search flights, tails, airlines…")); renderWeather(); langBtn.textContent = LANGS.find(([k]) => k === getLang())[1]; };
 langBtn.addEventListener("click", () => {
   const i = LANGS.findIndex(([k]) => k === getLang());
   setLang(LANGS[(i + 1) % LANGS.length][0]); showLang();
@@ -1806,7 +1848,7 @@ applyStatic(); showLang();
 $("#btn-share").addEventListener("click", async () => {
   const p = fleet.planes.get(state.selected);
   if (!p) return;
-  const label = flightLabel(p);
+  const label = flightLabel(p)?.replace("?", "");
   const reg = p.ac?.r;
   const url = new URL(location.origin + "/");
   if (label) url.searchParams.set("flight", squash(label)); else if (reg) url.searchParams.set("reg", squash(reg)); else return toast(t("This plane has no flight number or registration to share."));
@@ -2055,15 +2097,15 @@ function renderWeather() {
   if (!el || !wx) return;
   const rw = fleet.airport?.defaultEnd()?.name;
   airportInfo?.setActiveRunway?.(rw);
-  const text = describeWeather(wx);
+  const text = describeWeather(wx, t);
   const freshness = describeWeatherFreshness(wx);
-  const reportLabel = freshness.stale ? `weather report stale · ${freshness.label}` : `weather report ${freshness.label}`;
+  const reportLabel = t(freshness.stale ? "weather report out of date" : wx.obsTime && freshness.ageMs >= 60e3 ? "weather report {n} min ago" : "weather report just in", { n: Math.floor((freshness.ageMs || 0) / 60e3) });
   el.hidden = false;
   // phones have room for one line, so the age of the report is left out there
   const extra = document.createElement("span"); extra.className = "wx-extra"; extra.textContent = ` · ${reportLabel}`;
-  el.replaceChildren(text || "", extra, rw ? ` · runway ${rw}` : "");
-  if (rw) { const use = document.createElement("span"); use.className = "wx-extra"; use.textContent = " in use"; el.append(use); }
-  el.title = wx.raw ? `Airport weather report: ${wx.raw}` : reportLabel;
+  el.replaceChildren(text || "", extra, rw ? ` · ${t("runway {n}", { n: rw })}` : "");
+  if (rw) { const use = document.createElement("span"); use.className = "wx-extra"; use.textContent = ` ${t("in use")}`; el.append(use); }
+  el.title = wx.raw ? `${t("Airport weather report")}: ${wx.raw}` : reportLabel;
 }
 setInterval(renderWeather, 60 * 1000);
 
@@ -2072,8 +2114,8 @@ const LOAD_STEPS = ["Unrolling the runways…", "Folding the paper planes…", "
 function loadStep(i) {
   const el = $("#loading");
   if (!el) return;
-  el.querySelector(".load-text").textContent = LOAD_STEPS[i];
-  el.querySelector(".load-step").textContent = `Step ${i + 1} of ${LOAD_STEPS.length}`;
+  el.querySelector(".load-text").textContent = t(LOAD_STEPS[i]);
+  el.querySelector(".load-step").textContent = t("Step {n} of {m}", { n: i + 1, m: LOAD_STEPS.length });
   el.querySelector(".load-bar i").style.width = `${Math.round(((i + 0.5) / LOAD_STEPS.length) * 100)}%`;
   return new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30))); // let it paint
 }
@@ -2143,5 +2185,5 @@ async function boot() {
 }
 boot().catch((e) => {
   console.error(e);
-  $("#loading").textContent = "The model fell off the shelf. Please refresh.";
+  $("#loading").textContent = t("The model fell off the shelf. Please refresh.");
 });
