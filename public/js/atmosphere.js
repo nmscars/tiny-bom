@@ -1,7 +1,8 @@
 // The world around the airport: sky, sun, sea, hills, distant city and the
 // textured look of the ground. Lighting follows the real sun over Mumbai.
 import * as THREE from "three";
-import { onLandmark } from "./landmarks.js";
+import { onLandmark, inPowaiLake, POWAI_LAKE } from "./landmarks.js";
+import { buildOuterCity } from "./outer-city.js";
 
 const LAT = 19.0887, LON = 72.8679, R = Math.PI / 180;
 
@@ -178,7 +179,7 @@ function landTextures(size, span) {
 }
 
 // The horizon: land, sea, hills and a ring of plain blocks beyond the mapped city.
-export function buildSurroundings(extent, { mobile = false } = {}) {
+export function buildSurroundings(extent, { mobile = false, model = null } = {}) {
   const group = new THREE.Group(), span = 90000;
   const [day, glow] = landTextures(mobile ? 1024 : 2048, span);
   const landMat = surface(new THREE.MeshLambertMaterial({ map: day, emissive: 0xffffff, emissiveMap: glow, emissiveIntensity: 0 }), "land");
@@ -201,24 +202,26 @@ export function buildSurroundings(extent, { mobile = false } = {}) {
   const sg = new THREE.ShapeGeometry(shape); sg.rotateX(-Math.PI / 2); sg.translate(0, -1.6, 0);
   group.add(new THREE.Mesh(sg, waterMaterial(0x27566a)));
 
-  const out = [], { minX, maxX, minY, maxY } = extent, want = mobile ? 3500 : 16000;
-  for (let i = 0; out.length < want && i < want * 6; i++) {
-    const a = h1(i * 2.1 + 3) * 6.283, r = 3300 + h1(i * 1.7 + 8) ** 1.5 * 9500, x = Math.cos(a) * r, y = Math.sin(a) * r;
-    if ((x > minX && x < maxX && y > minY && y < maxY) || inSea(x, y) || inSea(x - 120, y) || onLandmark(x, y)) continue;
-    if (HILLS.some(([hx, hy, q]) => Math.hypot(x - hx, y - hy) < q * 0.9)) continue;
-    out.push([x, y, i]);
+  // The city around the model comes later (see outer-city.js). Its ground is set up now, so
+  // each layer gets its place in the stack; it stays hidden until there is something to show.
+  const hidden = (mat) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), mat); m.visible = false; group.add(m); return m; };
+  const sheet = hidden(surface(new THREE.MeshLambertMaterial({ emissive: 0xffffff, emissiveIntensity: 0 }), "land"));
+  const lakes = hidden(waterMaterial(0x3d5a58));
+  const roads = hidden(new THREE.MeshLambertMaterial({ color: 0x6d6a66, emissive: 0xffa050, emissiveIntensity: 0 }));
+  let city = null, night = false, loading = false;
+  const setNight = (on) => { night = on; landMat.emissiveIntensity = on ? 1.5 : 0; roads.material.emissiveIntensity = on ? 0.16 : 0; city?.setNight(on); };
+  async function loadCity() {
+    if (loading) return;
+    loading = true;
+    const data = await fetch("/data/outer.json").then((r) => r.json());
+    data.shore = POWAI_LAKE; data.wet = inPowaiLake;
+    const hillAt = (x, y) => HILLS.some(([hx, hy, r]) => Math.hypot(x - hx, y - hy) < r * 0.88);
+    const t0 = performance.now();
+    city = await buildOuterCity(data, { mobile, extent, model, inSea: (x, y) => inSea(x, y), hillAt, skip: onLandmark, sheet, roads, lakes, base: { image: day.image, span }, glowBase: { image: glow.image, span } });
+    group.add(city.group); city.setNight(night);
+    return { ...city.counts, ms: Math.round(performance.now() - t0) };
   }
-  const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
-  const blockMat = new THREE.MeshLambertMaterial({ emissive: 0xffb86a, emissiveIntensity: 0 });
-  const blocks = new THREE.InstancedMesh(box, blockMat, out.length);
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
-  out.forEach(([x, y, i], k) => {
-    const tall = h1(i + 41) > 0.965, h = tall ? 45 + h1(i + 5) * 75 : 4 + h1(i + 5) ** 2 * 18;
-    m4.compose(new THREE.Vector3(x, -3, -y), q.setFromAxisAngle(up, h1(i + 9) * 3), new THREE.Vector3(8 + h1(i + 13) ** 2 * 26, h, 8 + h1(i + 17) * 12));
-    blocks.setMatrixAt(k, m4); blocks.setColorAt(k, c.setHex([0xb9b0a1, 0xa39c91, 0xc9c1b2, 0x8f8b84, 0xa58d7b][i % 5]));
-  });
-  group.add(blocks);
-  return { group, setNight(on) { landMat.emissiveIntensity = on ? 1.5 : 0; blockMat.emissiveIntensity = on ? 0.035 : 0; } };
+  return { group, setNight, loadCity };
 }
 
 // ---- sky and light -------------------------------------------------------

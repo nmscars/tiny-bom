@@ -37,7 +37,7 @@ function inside(x, y, p) {
   }
   return ok;
 }
-const inPowaiLake = (x, y) => x > 2850 && y > 3350 && x < 4900 && y < 5270 && inside(x, y, POWAI_LAKE);
+export const inPowaiLake = (x, y) => x > 2850 && y > 3350 && x < 4900 && y < 5270 && inside(x, y, POWAI_LAKE);
 
 // The map has these towers as low blocks of guessed height: swap in the real ones.
 export function withBkcTowers(buildings) {

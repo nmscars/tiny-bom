@@ -413,7 +413,7 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
   slab.receiveShadow = true;
   group.add(slab);
 
-  const around = buildSurroundings(info.extent, { mobile: !!info.mobile });
+  const around = buildSurroundings(info.extent, { mobile: !!info.mobile, model: data });
   group.add(around.group);
 
   const LOOK = { [COLORS.grass]: "grass", [COLORS.park]: "grass", [COLORS.apron]: "concrete", [COLORS.taxiway]: "asphalt", [COLORS.road]: "asphalt" };
@@ -498,6 +498,7 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
     city = buildCity(withBkcTowers(data.buildings), opts);
     group.add(city.group);
     city.setNight(nightNow);
+    setTimeout(() => around.loadCity().then((n) => { info.outerCity = n; window.__outer = n; }).catch((e) => console.warn("outer city", e)), 200);
   };
 
   // Landmarks: named buildings modelled individually (e.g. Terminal 1's main building)
