@@ -260,11 +260,22 @@ function ribbonTexture() {
   });
 }
 function glowTexture(kind) {
+  if (kind === "ribbon") { // office towers: eight floors by eight bays, some lit, some dark
+    const t = canvasTex(256, 256, (g, w, h) => {
+      g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
+      const s = w / 8;
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 16; x++) {
+        const k = hash(x * 7 + y * 31 + 5), c = k > 0.7 ? (k > 0.95 ? "#c9d4ea" : "#ffbe70") : k > 0.45 ? "#4a3820" : "#000";
+        g.fillStyle = c; g.fillRect((x * s) / 2 + 1, y * s + s * 0.14, s / 2 - 2, s * 0.68);
+      }
+    });
+    t.repeat.set(1 / 8, 1 / 8);
+    return t;
+  }
   return canvasTex(128, 128, (g, w, h) => {
     g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
     g.fillStyle = "#ffcf8a";
-    if (kind === "punched") g.fillRect(w * 0.22, h * 0.2, w * 0.56, h * 0.48);
-    else g.fillRect(0, h * 0.12, w, h * 0.72);
+    g.fillRect(w * 0.22, h * 0.2, w * 0.56, h * 0.48);
   });
 }
 
@@ -363,7 +374,7 @@ export function buildCity(buildings, { mobile = false } = {}) {
   tankMesh.count = k;
   tankMesh.castShadow = true;
   group.add(tankMesh);
-  return { group, setNight(night) { for (const m of mats) m.emissiveIntensity = night ? 0.35 : 0; } };
+  return { group, setNight(night) { mats.forEach((m, i) => { m.emissiveIntensity = night ? (i ? 0.5 : 0.35) : 0; m.envMapIntensity = night ? 0.05 : i ? 0.4 : 0.15; m.color.setHex(night && i ? 0x8a94a8 : 0xffffff); }); } };
 }
 
 

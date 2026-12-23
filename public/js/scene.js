@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { loadTerminal2, loadTerminal1, loadTower, loadHangars, buildCity, buildLandmark } from "./buildings.js";
 import { surface, waterMaterial, buildSurroundings } from "./atmosphere.js";
+import { buildPowaiLake, buildSeaLink, withBkcTowers } from "./landmarks.js";
 import { mergeGeometries } from "three/addons/BufferGeometryUtils.js";
 import { buildApronRouteNetwork, routeServiceVehicle, isServiceStandClear, hasVehicleClearance } from "./service-routing.js";
 
@@ -417,6 +418,8 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
 
   const LOOK = { [COLORS.grass]: "grass", [COLORS.park]: "grass", [COLORS.apron]: "concrete", [COLORS.taxiway]: "asphalt", [COLORS.road]: "asphalt" };
   const murky = waterMaterial(COLORS.water); // creeks and tanks are browner than the sea
+  group.add(buildPowaiLake(murky));
+  const seaLink = buildSeaLink(); group.add(seaLink.group);
   // Each ground layer sits a hair above the last. Phones can't tell heights that small apart
   // from far away, so each layer is also pushed back a little, the lowest one furthest.
   // Everything that stands on the ground (planes, lights, markings) stays in front.
@@ -492,7 +495,7 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
   let city = null;
   info.buildCity = (opts) => {
     if (city) return;
-    city = buildCity(data.buildings, opts);
+    city = buildCity(withBkcTowers(data.buildings), opts);
     group.add(city.group);
     city.setNight(nightNow);
   };
@@ -854,7 +857,7 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
   group.add(crowns, trunks);
 
   info.places.center = new THREE.Vector3(0, 0, 0);
-  info.setNight = (night) => { nightLights.visible = !!night; nightNow = !!night; around.setNight(nightNow); city?.setNight(nightNow); for (const m of detailed) m.setNight(nightNow); for (const m of landmarks) m.setNight(nightNow); };
+  info.setNight = (night) => { nightLights.visible = !!night; nightNow = !!night; around.setNight(nightNow); seaLink.setNight(nightNow); city?.setNight(nightNow); for (const m of detailed) m.setNight(nightNow); for (const m of landmarks) m.setNight(nightNow); };
   info.modelsReady = Promise.all(waits);
   const under = new THREE.Vector3();
   const tick = (now, dt, planes = new Map()) => {
