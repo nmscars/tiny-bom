@@ -440,7 +440,7 @@ body.seated::after { content: ""; position: fixed; inset: 0; z-index: 5; pointer
 
 /* first-visit hello, and the Board's moments */
 #hello { left: 50%; transform: translateX(-50%); bottom: 76px; width: min(430px, calc(100vw - 32px)); padding: 14px 16px; z-index: 14; box-shadow: var(--shadow); }
-#hello[hidden], body.riding #hello, body.sheet-flights #hello, body.sheet-more #hello { display: none; }
+#hello[hidden], body.riding #hello, body:has(#card:not([hidden])) #hello, body.sheet-flights #hello, body.sheet-more #hello { display: none; }
 #hello b { font-size: 14px; } #hello ul { margin: 8px 0 2px; padding: 0 0 0 18px; font-size: 13px; line-height: 1.5; color: var(--muted); } #hello li + li { margin-top: 3px; }
 #hello button { flex: 1 1 0; height: 40px; cursor: pointer; } #hello button.on { background: var(--amber); color: var(--on-amber); box-shadow: none; }
 #list button.brow.moment { grid-template-columns: 14px auto 1fr; }
