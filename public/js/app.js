@@ -1997,7 +1997,7 @@ function showRide() {
   $("#r-sound2").hidden = replay.state.active;
   $("#r-auto").setAttribute("aria-pressed", director.on);
   $("#r-auto").classList.toggle("on", director.on);
-  if (replay.state.active) $("#r-note").textContent = t(replay.state.fine ? "In the air this follows recorded positions a few seconds apart. The route on the ground is our best guess." : "Made from positions recorded about once a minute. The path between them, and on the ground, is our best guess.");
+  if (replay.state.active) $("#r-note").textContent = t(replay.state.fine && replay.state.taxiHeard > 1 ? "In the air this follows recorded positions a few seconds apart. The route on the ground follows the few places where it was heard taxiing; the rest is our best guess." : replay.state.fine ? "In the air this follows recorded positions a few seconds apart. The route on the ground is our best guess." : "Made from positions recorded about once a minute. The path between them, and on the ground, is our best guess.");
   $("#r-seat").hidden = seat.on;
   $("#r-side").textContent = "⇄ " + t(seat.side < 0 ? "Left side" : "Right side");
   $("#r-slide").value = Math.round(seat.row * 100);
@@ -2048,7 +2048,7 @@ async function playReplay(found, { pick = null, p = null, title = "" } = {}) {
     b._c = c;
     return b;
   }));
-  setSky(); director.start(); showRide();
+  endWelcome(); setSky(); director.start(); showRide();
 }
 function takeOver() { // the visitor wants the camera
   if (!director.on) return;
@@ -2102,9 +2102,9 @@ function drawRide(now) {
   if (s.active) {
     const i = replay.info();
     $("#r-title").textContent = s.title;
-    $("#r-info").textContent = [`${t("Replay")} · ${clock(i.clock)}`, i.ft ? `${i.ft.toLocaleString("en-IN")} ${t("ft")}` : t("On the ground"), `${i.kmh} ${t("km/h")}`].join(" · ");
+    $("#r-info").textContent = [`${t("Replay")} · ${clock(i.clock)}`, i.ft ? `${i.ft.toLocaleString("en-IN")} ${t("ft")}` : t("On the ground"), `${i.kmh} ${t("km/h")}`, s.rate === "auto" && s.playing && i.speed > 1.6 ? `▸▸ ${Math.round(i.speed)}×` : ""].filter(Boolean).join(" · ");
     $("#r-play").textContent = s.playing ? "❚❚" : "▶";
-    $("#r-rate").textContent = `${s.rate}×`;
+    $("#r-rate").textContent = s.rate === "auto" ? t("Auto") : `${s.rate}×`;
     if (!ride._drag) $("#r-time").value = Math.round((i.t / i.dur) * 1000);
     let cur = null;
     for (const b of $("#r-chapters").children) if (b._c.t <= i.t + 0.3) cur = b;
@@ -2157,7 +2157,7 @@ $("#r-close").addEventListener("click", closeRide);
 $("#r-side").addEventListener("click", () => { seat.side = -seat.side; showRide(); });
 $("#r-slide").addEventListener("input", (e) => { seat.row = e.target.value / 100; });
 $("#r-play").addEventListener("click", () => { const s = replay.state; if (!s.playing && s.t >= s.seq.dur - 0.1) jump(0); s.playing = !s.playing; ride._at = 0; });
-$("#r-rate").addEventListener("click", () => { const s = replay.state, all = [1, 2, 4, 8]; s.rate = all[(all.indexOf(s.rate) + 1) % all.length]; ride._at = 0; });
+$("#r-rate").addEventListener("click", () => { const s = replay.state, all = ["auto", 1, 2, 4, 8]; s.rate = all[(all.indexOf(s.rate) + 1) % all.length]; ride._at = 0; });
 $("#r-time").addEventListener("input", (e) => { ride._drag = true; jump((e.target.value / 1000) * replay.state.seq.dur); });
 $("#r-time").addEventListener("change", () => { ride._drag = false; });
 window.addEventListener("keydown", (e) => {
@@ -2167,13 +2167,59 @@ window.addEventListener("keydown", (e) => {
 });
 window.__ride = { seat, replay, director, sound, info: () => airportInfo, playReplay, takeSeat, jump, closeRide }; // handy for debugging
 
+// The few flights most worth watching again.
+function boardFor(m) {
+  const n = squashNo(prettyFlight(m.flight)), at = m.at;
+  return (state.boardList || []).filter((f) => f.dir === m.kind && (squashNo(f.label) === n || squashNo(f.num) === n || squashNo(f.cs) === squashNo(m.flight))).sort((a, b) => Math.abs(a.time - at) - Math.abs(b.time - at))[0];
+}
+const squashNo = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "") || "?";
+let momentsAt = 0, momentsKept = [];
+function replayMoments() {
+  if (Date.now() - momentsAt < 60e3 && momentsKept.length) return momentsKept;
+  momentsAt = Date.now();
+  return (momentsKept = replay.moments({
+    isAirline: (m) => !!airlineFor(m.flight),
+    sizeOf: (m) => sizeOf(typeName(m.type) || ""),
+    kmOf: (m) => { const a = boardFor(m)?.ap; return a?.lat != null ? kmBetween(19.0887, 72.8679, a.lat, a.lon) : 0; },
+  }));
+}
+function momentNote(q) {
+  const ap = boardFor(q.m)?.ap, city = ap ? String(cityIn(getLang(), ap.name || ap.iata || "")).replace(/[&<>"]/g, "") : "";
+  if (q.what === "Quickest turnaround") return t("{n} min on the ground", { n: q.note });
+  if (q.what === "Longest flight") return `${city ? t(q.m.kind === "arr" ? "from {c}" : "to {c}", { c: city }) + " · " : ""}${q.note.toLocaleString("en-IN")} ${t("km")}`;
+  if (q.what === "Biggest plane") return typeName(q.m.type);
+  return t("went round for another try");
+}
+
+// A short hello on the first visit.
+const TIPS_KEY = "tinybom-hello";
+function welcome() {
+  const box = $("#hello");
+  let seen = true;
+  try { seen = !!localStorage.getItem(TIPS_KEY); } catch {}
+  if (seen || /[?&](replay|sun|wx|flight)=/.test(location.search) && !/[?&]hello/.test(location.search) || rideOpen() || state.selected) return;
+  box.hidden = false;
+}
+function endWelcome() { if ($("#hello").hidden) return; $("#hello").hidden = true; try { localStorage.setItem(TIPS_KEY, "1"); } catch {} }
+$("#hello-ok").addEventListener("click", endWelcome);
+$("#hello-show").addEventListener("click", async () => {
+  endWelcome();
+  await replay.load();
+  const q = replayMoments()[0] || replay.recent().find(({ m }) => airlineFor(m.flight));
+  if (q) playReplay(q, { pick: q.m, title: prettyFlight(q.m.flight) });
+  else toast(t("Nothing recorded yet. Try again in a few minutes."));
+});
+
 // The Board tab's list of finished landings and take-offs that can be watched again.
 function recentReplays() {
   if (!replay.ready) return "";
   const rows = replay.recent().filter(({ m }) => airlineFor(m.flight) && matchesFlightSearch(state.search, m.flight, prettyFlight(m.flight), m.reg)).slice(0, 8);
-  state.replayShown = rows;
+  const best = state.search ? [] : replayMoments();
+  state.replayShown = [...rows, ...best];
   if (!rows.length) return "";
-  return `<li class="again"><h3>${t("Watch again")}</h3></li>` + rows.map(({ m }, i) => `<li class="brow-li"><button data-replay="${i}" class="brow" title="${t("Replay")}">
+  const picks = best.length ? `<li class="again"><h3>${t("Moments from the last three hours")}</h3></li>` + best.map((q, i) => `<li class="brow-li"><button data-replay="${rows.length + i}" class="brow moment" title="${t("Replay")}">
+      <span class="bd">▶</span><span class="f">${t(q.what)}</span><span class="w">${prettyFlight(q.m.flight)} · ${momentNote(q)}</span></button></li>`).join("") : "";
+  return picks + `<li class="again"><h3>${t("Watch again")}</h3></li>` + rows.map(({ m }, i) => `<li class="brow-li"><button data-replay="${i}" class="brow" title="${t("Replay")}">
       <span class="bt">${hmIST(m.at)}</span><span class="bd">▶</span><span class="f">${prettyFlight(m.flight)}</span>
       <span class="w">${typeName(m.type) || ""}</span><span class="bn">${t(m.kind === "arr" ? "Landed" : "Departed")}</span></button></li>`).join("");
 }
@@ -2289,7 +2335,7 @@ function frame(now) {
   else if (director.on && rp.active) {
     tween = null; ring.visible = drop.visible = routeLine.visible = false; routeTag.hidden = true;
     const i = replay.info();
-    director.update(dt, rp.plane, { phase: i.phase, toEvent: i.toEvent / rp.rate, playing: rp.playing });
+    director.update(dt, rp.plane, { phase: i.phase, toEvent: rp.rate === "auto" ? i.toEvent : i.toEvent / rp.rate, playing: rp.playing, speed: i.speed });
   } else {
     stepTween(now);
     stepCamPad(dt);
@@ -2416,6 +2462,7 @@ async function boot() {
   $("#loading .load-bar i").style.width = "100%";
   await new Promise((r) => setTimeout(r, 150));
   document.body.classList.add("ready");
+  setTimeout(welcome, 3500);
   // The detailed terminals keep loading on their own; the city fills in next.
   setTimeout(() => info.buildCity?.({ mobile: isMobileDevice }), 120);
   loadGateMap().finally(loadBoard);

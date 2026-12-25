@@ -4,7 +4,7 @@ import assert from "node:assert";
 import * as THREE from "three";
 import { Airport } from "../public/js/ground.js";
 import { buildJetBridges } from "../public/js/jet-bridges.js";
-import { buildSequence, mergeTrack, movementsIn } from "../public/js/replay-plan.js";
+import { buildSequence, goAround, mergeTrack, movementsIn, pacing } from "../public/js/replay-plan.js";
 import { naturalCoast, shoreStrip } from "../public/js/coast.js";
 import { powerOf } from "../public/js/sound.js";
 import { join, rowsFromTrace } from "../api/_track.js";
@@ -31,6 +31,25 @@ assert.deepEqual(moves.map((m) => m.kind), ["arr"]);
 const seq = buildSequence(ap, moves, { airline: "IGO", intl: false, priv: false, span: 35.8, len: 37.6 });
 assert.ok(seq.legs[0].fine, "marked as finely recorded");
 assert.ok(seq.legs[0].event > 60, "touchdown time known");
+
+// ---- the film: long stretches shortened, landing itself at real speed, nothing skipped
+const pace = pacing(seq), touch = seq.legs[0].event;
+let watched = 0, t = 0;
+while (t < seq.dur && watched < 2000) { const k = pace(t); assert.ok(k >= 1 && k <= 20); if (Math.abs(t - touch) < 12) assert.equal(k, 1, "touchdown at real speed"); t += k / 30; watched += 1 / 30; }
+assert.ok(watched < seq.dur * 0.72, `a ${Math.round(seq.dur)} s visit plays in ${Math.round(watched)} s`);
+
+
+// ---- a go-around: down, up, round the circuit and down again
+const E = ap.resolveRunway("27"), put = (along, side) => ({ x: E.thr.x + E.dir.x * along - E.dir.y * side, z: E.thr.y + E.dir.y * along + E.dir.x * side });
+const fly = [], leg = (n, a0, a1, s0, s1, f0, f1, track) => { for (let k = 0; k < n; k++) { const u = k / n; fly.push({ t: 1.8e12 + fly.length * 10e3, ...put(a0 + (a1 - a0) * u, s0 + (s1 - s0) * u), ft: f0 + (f1 - f0) * u, track, kt: 150, flight: "IGO77", type: "A20N", reg: "" }); } };
+leg(16, -13000, -1500, 0, 0, 2600, 350, 270); leg(8, -1500, 5000, 0, 0, 350, 3000, 270); leg(5, 5000, 5000, 0, 5000, 3000, 3000, 0); leg(24, 5000, -13000, 5000, 5000, 3000, 2800, 90); leg(6, -13000, -13000, 5000, 0, 2800, 2600, 180); leg(17, -13000, -700, 0, 0, 2600, 150, 270);
+const round = movementsIn([...fly, { ...fly.at(-1), t: fly.at(-1).t + 300e3, ft: null, kt: 0, ...put(2500, 300) }]);
+assert.equal(round.length, 1); assert.ok(goAround(round[0].air), "spotted");
+assert.equal(goAround(moves[0].air), null, "an ordinary landing isn't one");
+const again = buildSequence(ap, round, { airline: "IGO", intl: false, priv: false, span: 35.8, len: 37.6 });
+const low = again.legs[0].plan.pts.findIndex((q) => q.y < 150), high = again.legs[0].plan.pts.findIndex((q, i) => i > low && q.y > 800);
+assert.ok(low > 0 && high > low, "the replay climbs away and comes back");
+assert.ok(again.legs[0].event > 400);
 
 // ---- every bridge meets the left side of a parked plane
 const B = buildJetBridges(data.bridgeArms), L = 37.6;

@@ -64,6 +64,47 @@ export function movementsIn(rows) {
   return out.sort((p, q) => p.at - q.at).map((m) => ({ ...m, type: rows.find((r) => r.type)?.type || "", reg: rows.find((r) => r.reg)?.reg || "" }));
 }
 
+// A landing called off: low near the airport, up again, and round for another try.
+export function goAround(air) {
+  let found = null;
+  for (let i = 1; i < air.length - 1; i++) {
+    const r = air[i];
+    if (r.ft > 2000 || hav(r) > 7000 || (found && r.ft >= found.ft)) continue;
+    let from = 0, to = 0;
+    for (let a = i - 1; a >= 0 && r.t - air[a].t < 10 * MIN; a--) from = Math.max(from, air[a].ft);
+    for (let b = i + 1; b < air.length && air[b].t - r.t < 10 * MIN; b++) to = Math.max(to, air[b].ft);
+    if (from > r.ft + 900 && to > r.ft + 900) found = r;
+  }
+  return found;
+}
+
+// How fast to play each part so that a whole visit makes a short film: the long, even
+// stretches run quicker; everything worth watching keeps its real speed.
+// a stage: seconds kept at real speed at its start and end, and what the middle shrinks to
+const PACE = { approach: [6, 24, 9], holding: [2, 2, 3], rollout: [15, 3, 6], taxi: [6, 6, 13], pushback: [9, 7, 7], climb: [24, 4, 7], parked: [16, 2, 3] };
+const RAMP = 1.6, TOP = 20; // seconds of watching to change speed
+export function pacing(seq) {
+  const spans = [];
+  for (const l of seq.legs) l.phases.forEach((p, i) => {
+    const from = l.from + p.t, to = l.from + (l.phases[i + 1]?.t ?? l.dur), last = spans[spans.length - 1];
+    if (last && last.name === p.name && last.to === from) last.to = to; else spans.push({ name: p.name, from, to });
+  });
+  const fast = [];
+  for (const s of spans) {
+    const q = PACE[s.name];
+    if (!q) continue;
+    const from = s.from + q[0], to = s.to - q[1], k = Math.min(TOP, (to - from) / q[2]);
+    if (k > 1.25) fast.push({ from, to, k });
+  }
+  return (t) => {
+    const f = fast.find((q) => t >= q.from && t < q.to);
+    if (!f) return 1;
+    // speed that grows steadily with watching time is a square root of distance covered
+    const grow = (f.k - 1) / RAMP, ease = (d) => Math.sqrt(1 + 2 * grow * Math.max(0, d));
+    return Math.min(f.k, ease(t - f.from), ease(f.to - t));
+  };
+}
+
 // ---- paths ---------------------------------------------------------------
 const dirOf = (deg) => new THREE.Vector2(Math.sin((deg * Math.PI) / 180), -Math.cos((deg * Math.PI) / 180));
 const heightOf = (r) => Math.max(0, r.ft * FT + 25);
@@ -157,6 +198,41 @@ function thin(nodes, apart = 260) {
   nodes.splice(0, nodes.length, ...out);
 }
 
+// Where the plane was heard taxiing, oldest first: not on the runway, not on its stand.
+export function heardTaxiing(ap, move, gate, e) {
+  const rows = move.kind === "arr" ? move.ground.filter((r) => r.t - move.at < 25 * MIN) : move.ground.filter((r) => move.at - r.t < 30 * MIN);
+  // a quick turnaround: keep only this side of the time it stood still
+  const still = rows.map((r) => r.kt <= 1 && Math.hypot(r.x - gate.door.x, r.z - gate.door.y) < 110);
+  const use = move.kind === "arr" ? (still.includes(true) ? rows.slice(0, still.indexOf(true)) : rows) : rows.slice(still.lastIndexOf(true) + 1);
+  return use.filter((r) => {
+    if (r.kt > 60 || Math.hypot(r.x - gate.door.x, r.z - gate.door.y) < 100) return false;
+    const rel = new THREE.Vector2(r.x, r.z).sub(e.thr), along = rel.dot(e.dir);
+    return !(along > -100 && along < e.len + 100 && Math.abs(rel.cross(e.dir)) < 45);
+  });
+}
+const toSegment = (px, py, a, b) => {
+  const dx = b.x - a.x, dy = b.y - a.y, k = THREE.MathUtils.clamp(((px - a.x) * dx + (py - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+  return Math.hypot(px - a.x - dx * k, py - a.y - dy * k);
+};
+// Makes the taxiways the plane was heard on, and those between, the attractive ones.
+function preferHeard(ap, heard, first, last) {
+  if (!heard.length) return null;
+  const line = [first, ...heard.map((r) => new THREE.Vector2(r.x, r.z)), last], on = new Set();
+  for (const p of line.slice(1, -1)) {
+    let best = null, bd = 40;
+    ap.nodes.forEach((a, u) => { for (const [v] of ap.adj[u]) if (v > u) { const d = toSegment(p.x, p.y, a, ap.nodes[v]); if (d < bd) { bd = d; best = [a, ap.nodes[v]]; } } });
+    if (best) { on.add(best[0]).add(best[1]); }
+  }
+  return (a, b, w) => {
+    if (on.has(a) && on.has(b)) return w * 0.2;
+    const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+    let d = Infinity;
+    for (let i = 1; i < line.length; i++) d = Math.min(d, toSegment(x, y, line[i - 1], line[i]));
+    return w * (1 + Math.min(d, 400) / 50);
+  };
+}
+const nearTo = (pts, heard, m = 45) => heard.filter((r) => pts.some((q, i) => i && toSegment(r.x, r.z, { x: pts[i - 1].x, y: pts[i - 1].z }, { x: q.x, y: q.z }) < m)).length;
+
 // Straight-in final approach used when little or nothing of the real one was heard.
 const FINAL_KM = 11;
 
@@ -164,10 +240,15 @@ function arrivalPlan(ap, move, plane, known) {
   const e = runwayFor(ap, move), gate = gateFor(ap, move, plane, known);
   if (!e || !gate) return null;
   const mine = { ...gate, len: plane.len, span: plane.span };
-  const nodes = [];
+  const nodes = [], around = goAround(move.air), again = around ? around.t + 2.5 * MIN : 0;
   for (const r of move.air) {
     const rel = new THREE.Vector2(r.x, r.z).sub(e.thr), along = rel.dot(e.dir), d = hav(r);
-    if (d > 26000 || r.ft > 9000 || along > -900) { if (d > 26000 || r.ft > 9000) nodes.length = 0; continue; }
+    // the first try and the way round again are flown just as recorded
+    if (around && r.t > around.t - 5 * MIN && (r.t < again || Math.abs(rel.cross(e.dir)) > 900)) {
+      nodes.push({ x: r.x, z: r.z, y: Math.max(30, heightOf(r)), v: THREE.MathUtils.clamp(r.kt * KT, 62, 130), dir: dirOf(r.track), t: r.t, along });
+      continue;
+    }
+    if (d > 26000 || r.ft > 9000 || along > -900) { if (!around && (d > 26000 || r.ft > 9000)) nodes.length = 0; continue; }
     const final = 15 + Math.max(0, -along) * 0.0524, u = THREE.MathUtils.clamp((-along - 3000) / 9000, 0, 1);
     nodes.push({ x: r.x, z: r.z, y: final + (heightOf(r) - final) * u, v: THREE.MathUtils.clamp(r.kt * KT, 58, 130), dir: dirOf(r.track), t: r.t, along });
   }
@@ -190,20 +271,27 @@ function arrivalPlan(ap, move, plane, known) {
   const minRoll = plane.span < 30 ? 700 : 1300;
   const exits = e.exits.filter((x) => x.along > 430 + minRoll && x.along < e.len - 200);
   let taxi = null, off = null;
-  for (const x of exits.slice(0, 6)) { taxi = ap.route(x.node, gate.access); if (taxi) { off = x; break; } }
+  const heard = heardTaxiing(ap, move, mine, e);
+  if (heard.length) { // it left the runway a little before the first place it was heard taxiing
+    const f = new THREE.Vector2(heard[0].x, heard[0].z), rel = f.clone().sub(e.thr), side = Math.abs(rel.cross(e.dir));
+    const x = side < 450 ? exits.filter((q) => q.along < rel.dot(e.dir) + 80).sort((a, b) => ap.nodes[a.node].distanceTo(f) - ap.nodes[b.node].distanceTo(f))[0] : null;
+    if (x) { taxi = ap.route(x.node, gate.access, preferHeard(ap, heard, ap.nodes[x.node], ap.nodes[gate.access])); off = taxi && x; }
+  }
+  if (!taxi) for (const x of exits.slice(0, 6)) { taxi = ap.route(x.node, gate.access); if (taxi) { off = x; break; } }
   if (!taxi) return null;
   pts.push(at(off.along - 60, 0, 14));
   const ground = [];
   ap.appendTaxi(ground, taxi, mine);
   const all = [...pts, ...ground].map(({ dir, t, along, ...q }) => q);
-  return { plan: { pts: roundCorners(all), runway: e.name, gate: mine, home: gate }, realPoints: real, anchorT: real ? last.t : move.at, anchorS: last };
+  return { plan: { pts: roundCorners(all), runway: e.name, gate: mine, home: gate }, taxiHeard: nearTo(ground, heard), realPoints: real, anchorT: real ? last.t : move.at, anchorS: last };
 }
 
 function departurePlan(ap, move, plane, known) {
   const e = runwayFor(ap, move), gate = gateFor(ap, move, plane, known);
   if (!e || !gate) return null;
   const mine = { ...gate, len: plane.len, span: plane.span };
-  const plan = ap.planTaxiOut(mine, e.name, "recorded take-off");
+  const taxiing = heardTaxiing(ap, move, mine, e), entry = [...e.exits].sort((a, b) => a.along - b.along)[0];
+  const plan = ap.planTaxiOut(mine, e.name, "recorded take-off", entry && preferHeard(ap, taxiing, ap.nodes[gate.access], ap.nodes[entry.node]));
   if (!plan) return null;
   const lift = plan.pts.findIndex((p) => p.liftoff), rot = plan.pts[lift], made = plan.pts.slice(lift + 1);
   const r0 = new THREE.Vector2(rot.x, rot.z);
@@ -228,7 +316,7 @@ function departurePlan(ap, move, plane, known) {
   const float = { x: rot.x + e.dir.x * 260, z: rot.z + e.dir.y * 260, y: 9, v: 82, dir: e.dir };
   const climb = curve([start, float, ...air]).slice(1);
   const pts = [...plan.pts.slice(0, lift + 1), ...climb].map(({ dir, t, along, ...q }) => q);
-  return { plan: { ...plan, pts: roundCorners(pts), home: gate, wait: gate.bridge ? 14 : 4 }, realPoints: heard, anchorT: real ? nodes[0].t : move.at, anchorS: real ? nodes[0] : float };
+  return { plan: { ...plan, pts: roundCorners(pts), home: gate, wait: gate.bridge ? 14 : 4 }, taxiHeard: nearTo(plan.pts.slice(0, lift), taxiing), realPoints: heard, anchorT: real ? nodes[0].t : move.at, anchorS: real ? nodes[0] : float };
 }
 
 // ---- a leg, played or scrubbed ------------------------------------------
@@ -251,7 +339,7 @@ function timeLeg(kind, built) {
     m.step(STEP); t += STEP;
   }
   if (kind === "dep") t = Math.max(1, t - 1); // stop while it is still flying away
-  return { kind, plan: built.plan, dur: t, keys, phases, startsAt: built.anchorT - anchor.t * 1000, realPoints: built.realPoints, event: phases.find((p) => p.name === (kind === "arr" ? "rollout" : "climb"))?.t ?? null };
+  return { kind, plan: built.plan, dur: t, keys, phases, startsAt: built.anchorT - anchor.t * 1000, realPoints: built.realPoints, taxiHeard: built.taxiHeard || 0, event: phases.find((p) => p.name === (kind === "arr" ? "rollout" : "climb"))?.t ?? null };
 }
 export function moverAt(leg, t) {
   const m = new Mover(leg.plan), i = Math.max(0, Math.min(leg.keys.length - 1, Math.floor(t)));

@@ -5,14 +5,15 @@ import * as THREE from "three";
 const V2 = THREE.Vector2, V3 = THREE.Vector3;
 const HOLD = 8.5, SOONEST = 2.5;
 const PLAN = {
-  approach: ["beside", "seat", "chase", "head"], holding: ["beside", "chase"],
-  rollout: ["wheels", "tail", "tower"], taxi: ["nose", "tower", "beside", "crane", "seat", "wheels"],
+  approach: ["beside", "seat", "flyby", "head", "chase"], holding: ["beside", "chase"],
+  rollout: ["wheels", "tail", "beside", "tower"], taxi: ["nose", "tower", "beside", "crane", "seat", "wheels"],
   parked: ["stand", "crane"], gate: ["stand", "crane"], pushback: ["stand", "nose", "tower"],
-  lineup: ["tail", "wheels"], takeoff: ["wheels", "tail", "seat"], climb: ["beside", "seat", "chase"],
+  lineup: ["tail", "wheels"], takeoff: ["wheels", "tail", "seat"], climb: ["beside", "flyby", "seat", "chase"],
+  fast: ["drone", "tower"], // while the replay runs quicker than life: steady, distant views
 };
 
 export function createDirector({ camera, controls, airport, tower, seatPose, phone = false }) {
-  const d = { on: false, shot: null, age: 0, phase: "", turn: 0, side: 1, spot: null };
+  const d = { on: false, shot: null, age: 0, phase: "", turns: {}, side: 1, spot: null, yaw: 0.6, fast: false };
   const eye = new V3(), aim = new V3(), up = new V3();
   // a point given from the plane: ahead, to its right, and height above the ground or its belly
   const by = (p, ahead, right, high, out) => {
@@ -33,6 +34,10 @@ export function createDirector({ camera, controls, airport, tower, seatPose, pho
     seat: (p) => { seatPose(p, d.side, 0.45, eye, aim, up); return window.innerWidth < window.innerHeight ? 76 : 58; },
     tower: (p, L) => { eye.copy(tower()); by(p, 0, 0, 3, aim); return lens(p, L, 2.6, 5); },
     // beside the runway where the plane touches down or lifts off
+    // a steady view from above that doesn't swing round with the plane's turns
+    drone: (p, L, a) => { const w = d.yaw + a * 0.035; eye.set(p.pos.x + Math.cos(w) * L * 2, p.pos.y + L * 1.35, p.pos.z + Math.sin(w) * L * 2); by(p, 0, 0, 0, aim); return 42; },
+    // stands still in the air while the plane goes by
+    flyby: (p, L) => { eye.copy(d.post); by(p, 0, 0, 2, aim); return lens(p, L, 2.4, 14); },
     trackside: (p, L) => { eye.copy(d.spot); by(p, 0, 0, 2.5, aim); return lens(p, L, 2.1, 9); },
   };
   const lens = (p, L, room, least) => THREE.MathUtils.clamp((2 * Math.atan((L * room * 0.5) / Math.max(1, eye.distanceTo(aim))) * 180) / Math.PI, least, 48);
@@ -47,35 +52,40 @@ export function createDirector({ camera, controls, airport, tower, seatPose, pho
     }
     return null;
   }
+  const L0 = (p) => p.len || 38;
   const allowed = (name, p) => {
     if (name === "tower") return !!tower() && tower().distanceTo(p.pos) < 2600;
     if (name === "trackside") return !!d.spot;
+    if (name === "flyby") return p.pos.y > 130;
     return true;
   };
   function cut(name, p) {
     d.shot = name; d.age = 0;
+    if (name === "drone") { d.yaw += 2.1; return; }
+    if (name === "flyby") { const v = p.mover?.speed || 70; d.post = by(p, v * 4.6, d.side * L0(p) * 1.5, -L0(p) * 0.35, new V3()); d.post.y = Math.max(60, d.post.y); return; }
     if (name !== "tower" && name !== "trackside") {
       SHOT[name](p, p.len || 38, 0);
       if (name !== "seat" && blocked(eye)) d.side = -d.side;
     }
   }
   // phase: what the plane is doing; toEvent: seconds of watching until touchdown or lift-off
+  // (each stage carries on through its own list, so taxiing out doesn't repeat taxiing in)
   function pick(p, phase, toEvent) {
-    const list = PLAN[phase] || PLAN.taxi;
+    const key = d.fast ? "fast" : phase, list = PLAN[key] || PLAN.taxi;
     for (let i = 0; i < list.length; i++) {
-      const name = list[(d.turn++) % list.length];
-      if (name !== d.shot && allowed(name, p)) { d.side = d.turn % 3 === 0 ? -d.side : d.side; return cut(name, p); }
+      const n = (d.turns[key] = (d.turns[key] || 0) + 1), name = list[(n - 1) % list.length];
+      if (name !== d.shot && allowed(name, p)) { d.side = n % 3 === 0 ? -d.side : d.side; return cut(name, p); }
     }
-    cut("chase", p);
+    if (!d.fast || d.shot !== "drone") cut(d.fast ? "drone" : "chase", p);
   }
 
   return {
     get on() { return d.on; },
     get shot() { return d.shot; },
-    start() { d.on = true; d.shot = null; d.phase = ""; d.turn = 0; d.spot = null; },
+    start() { d.on = true; d.shot = null; d.phase = ""; d.turns = {}; d.spot = null; d.fast = false; },
     stop() { if (!d.on) return; d.on = false; d.shot = null; camera.fov = 38; camera.up.set(0, 1, 0); camera.clearViewOffset(); camera.updateProjectionMatrix(); },
     recut(name) { d.shot = null; if (name) d.force = name; },
-    update(dt, p, { phase, toEvent = Infinity, playing = true }) {
+    update(dt, p, { phase, toEvent = Infinity, playing = true, speed = 1 }) {
       const L = p.len || 38;
       if (playing) d.age += dt;
       if (Math.abs(toEvent) < 7 && d.shot !== "trackside" && d.event !== p.mover.pts) {
@@ -84,15 +94,17 @@ export function createDirector({ camera, controls, airport, tower, seatPose, pho
         if (s) { d.spot = s.v; cut("trackside", p); }
       }
       const watching = d.shot === "trackside" && toEvent > -5 && toEvent < 9; // see the touchdown through
+      const fast = d.fast ? speed > 1.6 : speed > 2.6, changed = fast !== d.fast;
+      d.fast = fast;
       if (d.force) { if (d.force === "trackside") d.spot = runwaySpot(p)?.v; if (allowed(d.force, p)) cut(d.force, p); else pick(p, phase); d.phase = phase; d.force = null; }
-      else if (!d.shot) { d.phase = phase; d.turn = 0; pick(p, phase, toEvent); }
-      else if (!watching && phase !== d.phase && d.age > SOONEST) { d.phase = phase; d.turn = 0; pick(p, phase, toEvent); }
+      else if (!d.shot || (changed && !watching)) { d.phase = phase; pick(p, phase, toEvent); }
+      else if (!watching && phase !== d.phase && d.age > SOONEST) { d.phase = phase; pick(p, phase, toEvent); }
       else if (!watching && d.age > HOLD) pick(p, phase, toEvent);
       if (toEvent > 30) d.event = null;
 
       up.set(0, 1, 0);
       const fov = SHOT[d.shot](p, L, d.age);
-      if (d.shot !== "seat") {
+      if (d.shot !== "seat" && d.shot !== "flyby") {
         if (blocked(eye)) { eye.y = 45; }
         eye.y = Math.max(d.shot === "wheels" ? 1.2 : 2.2, eye.y);
       }

@@ -412,6 +412,7 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
   );
   slab.position.set(cx, -slabH / 2, -cy);
   slab.receiveShadow = true;
+  slab.renderOrder = 61;
   group.add(slab);
 
   const around = buildSurroundings(info.extent, { mobile: !!info.mobile, model: data });
@@ -435,6 +436,7 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
     lay(mat);
     const m = new THREE.Mesh(geom, mat);
     m.receiveShadow = true;
+    m.renderOrder = 60 - layers.length; // top layers first: what they cover needn't be painted
     group.add(m);
     return m;
   };
@@ -838,7 +840,7 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
   const treesFinal = treePts.filter(([x, y]) => runwayClear(x, y)).slice(0, 6000);
   const crown = new THREE.IcosahedronGeometry(1, 0);
   crown.translate(0, 1.6, 0);
-  const trunk = new THREE.CylinderGeometry(0.12, 0.16, 1.2, 5);
+  const trunk = new THREE.CylinderGeometry(0.12, 0.16, 1.2, info.mobile ? 3 : 5, 1, true);
   trunk.translate(0, 0.6, 0);
   const crowns = new THREE.InstancedMesh(crown, new THREE.MeshLambertMaterial({ color: COLORS.tree, flatShading: true }), treesFinal.length);
   const trunks = new THREE.InstancedMesh(trunk, new THREE.MeshLambertMaterial({ color: 0x8a6f55 }), treesFinal.length);

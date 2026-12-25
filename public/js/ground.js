@@ -535,7 +535,8 @@ export class Airport {
     return best;
   }
 
-  route(from, to) {
+  // cost(a, b, metres), when given, makes some taxiways more attractive than others
+  route(from, to, cost = null) {
     const n = this.nodes.length;
     const dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1);
     const h = new Heap();
@@ -545,7 +546,7 @@ export class Airport {
       if (u === to) break;
       if (d > dist[u]) continue;
       for (const [v, w] of this.adj[u]) {
-        const nd = d + w;
+        const nd = d + (cost ? cost(this.nodes[u], this.nodes[v], w) : w);
         if (nd < dist[v]) { dist[v] = nd; prev[v] = u; h.push(nd, v); }
       }
     }
@@ -801,11 +802,11 @@ export class Airport {
   }
 
   // Departure from a gate: push back, taxi to the runway in use, take off and climb out.
-  planTaxiOut(gate, runwayName, runwaySource = "estimated default") {
+  planTaxiOut(gate, runwayName, runwaySource = "estimated default", cost = null) {
     const e = this.resolveRunway(runwayName) || this.defaultEnd();
     const entry = [...e.exits].sort((a, b) => a.along - b.along)[0];
     if (!e || !entry) return null;
-    const r = this.route(gate.access, entry.node);
+    const r = this.route(gate.access, entry.node, cost);
     if (!r) return null;
     const sd = this.standDist(gate);
     const stand = gate.door.clone().addScaledVector(gate.out, sd);

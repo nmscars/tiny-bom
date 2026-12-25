@@ -246,7 +246,7 @@ export function buildSurroundings(extent, { mobile = false, model = null } = {})
   const ix = geo.index.array, keep = [];
   for (let i = 0; i < ix.length; i += 3) if (!(under(ix[i]) && under(ix[i + 1]) && under(ix[i + 2]))) keep.push(ix[i], ix[i + 1], ix[i + 2]);
   geo.setIndex(keep);
-  const land = new THREE.Mesh(geo, landMat); land.receiveShadow = false; group.add(land);
+  const land = new THREE.Mesh(geo, landMat); land.receiveShadow = false; land.renderOrder = 62; group.add(land);
   const outline = COAST.map((q) => new THREE.Vector2(q.x, q.y));
   const sg = new THREE.ShapeGeometry(new THREE.Shape(outline)); sg.rotateX(-Math.PI / 2); sg.translate(0, -1.6, 0);
   group.add(new THREE.Mesh(sg, waterMaterial(0x1f4c5c, { sea: true })));

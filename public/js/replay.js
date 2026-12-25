@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { Plane } from "./planes.js";
-import { buildSequence, mergeTrack, moverAt, movementsIn, tracksFrom } from "./replay-plan.js";
+import { buildSequence, mergeTrack, moverAt, movementsIn, tracksFrom, goAround, pacing } from "./replay-plan.js";
 
 // Plays one aircraft's landing and/or take-off again. It draws its own copy of the
 // plane; the live traffic carries on underneath, hidden until the replay is closed.
@@ -56,7 +56,7 @@ export function createReplay({ scene, airport, bridges }) {
     p.ac = { flight: m.flight, t: ac?.t || m.type, r: ac?.r || m.reg, hex: found.hex };
     const seq = p.heli ? null : buildSequence(airport(), found.list, p, { knownGate, pick: m });
     if (!seq) { p.dispose(); return false; }
-    Object.assign(r, { active: true, plane: p, seq, playing: true, rate: 1, leg: null, title, link: `${found.hex}-${found.min ?? Math.round(m.at / 60e3)}-${m.kind[0]}`, fine: seq.legs.some((l) => l.fine) });
+    Object.assign(r, { active: true, plane: p, seq, playing: true, rate: "auto", pace: pacing(seq), leg: null, taxiHeard: seq.legs.reduce((n, l) => n + (l.taxiHeard || 0), 0), title, link: `${found.hex}-${found.min ?? Math.round(m.at / 60e3)}-${m.kind[0]}`, fine: seq.legs.some((l) => l.fine) });
     const own = seq.legs.find((l) => l.kind === m.kind) || seq.legs[0];
     seek(own.from);
     return true;
@@ -68,6 +68,8 @@ export function createReplay({ scene, airport, bridges }) {
     Object.assign(r, { active: false, plane: null, seq: null, leg: null, playing: false });
   }
 
+  // how many times faster than life it is playing
+  const speed = () => (r.rate === "auto" ? r.pace(r.t) : r.rate);
   const legAt = (t) => r.seq.legs.find((l) => t < l.from + l.dur) || r.seq.legs[r.seq.legs.length - 1];
   function setLeg(leg, t) {
     const p = r.plane;
@@ -103,7 +105,7 @@ export function createReplay({ scene, airport, bridges }) {
   // Move on by dt seconds of real time and draw. Returns seconds of replay time passed.
   function tick(dt, camera) {
     if (!r.active) return 0;
-    let step = r.playing ? dt * r.rate : 0;
+    let step = r.playing ? dt * speed() : 0;
     if (r.t + step >= r.seq.dur) { step = Math.max(0, r.seq.dur - r.t); r.playing = false; }
     r.t += step;
     const leg = legAt(r.t);
@@ -120,7 +122,7 @@ export function createReplay({ scene, airport, bridges }) {
   const info = () => {
     const leg = r.leg, local = r.t - leg.from, ph = [...leg.phases].reverse().find((q) => q.t <= local + 0.01) || leg.phases[0];
     const p = r.plane;
-    return { phase: ph.name, toEvent: leg.event === null ? Infinity : leg.event - local, chapter: CHAPTER[leg.kind][ph.name] || "", clock: leg.startsAt + local * 1000, ft: p.onGround ? 0 : Math.round(p.pos.y / 0.3048 / 50) * 50, kmh: Math.round(p.mover.speed * 3.6), t: r.t, dur: r.seq.dur };
+    return { speed: speed(), phase: ph.name, toEvent: leg.event === null ? Infinity : leg.event - local, chapter: CHAPTER[leg.kind][ph.name] || "", clock: leg.startsAt + local * 1000, ft: p.onGround ? 0 : Math.round(p.pos.y / 0.3048 / 50) * 50, kmh: Math.round(p.mover.speed * 3.6), t: r.t, dur: r.seq.dur };
   };
   // Jump points, one for each stage of the sequence.
   const chapters = () => {
@@ -132,7 +134,23 @@ export function createReplay({ scene, airport, bridges }) {
     }
     return out;
   };
+  // Flights worth a look among everything recorded: [{ what, hex, m, list, note }].
+  function moments({ sizeOf, kmOf, isAirline, big = 65 }) {
+    const all = [...moves].flatMap(([hex, list]) => list.map((m) => ({ hex, m, list }))).filter((q) => isAirline(q.m)).sort((a, b) => b.m.at - a.m.at);
+    const used = new Set(), out = [];
+    const add = (what, q, note = 0) => { if (!q || used.has(q.m)) return; used.add(q.m); out.push({ what, ...q, note }); };
+    const top = (score, least) => all.filter((q) => !used.has(q.m)).reduce((b, q) => { const s = score(q); return s > least && s > (b?.s || 0) ? { q, s } : b; }, null);
+    for (const q of all) if (q.m.kind === "arr" && goAround(q.m.air)) add("Called-off landing", q);
+    const size = top((q) => sizeOf(q.m), big - 0.5); if (size) add("Biggest plane", size.q);
+    const far = top((q) => kmOf(q.m), 3000); if (far) add("Longest flight", far.q, Math.round(far.s));
+    const quick = all.reduce((b, q) => {
+      const next = q.m.kind === "arr" && q.list[q.list.indexOf(q.m) + 1], gap = next && next.kind === "dep" ? (next.at - q.m.at) / 60e3 : 0;
+      return gap > 15 && gap < 75 && gap < (b?.gap || 999) && !used.has(next) ? { q: { ...q, m: next }, gap } : b;
+    }, null);
+    if (quick) add("Quickest turnaround", quick.q, Math.round(quick.gap));
+    return out.slice(0, 5);
+  }
   // The newest landings and take-offs, for the Board tab.
   const recent = (n = 8) => [...moves].flatMap(([hex, list]) => list.map((m) => ({ hex, m, list }))).sort((a, b) => b.m.at - a.m.at).slice(0, n * 3);
-  return { state: r, load, find, detail, start, stop, seek, tick, info, chapters, recent, get ready() { return !!tracks; } };
+  return { state: r, load, find, detail, start, stop, seek, tick, info, chapters, recent, moments, get ready() { return !!tracks; } };
 }

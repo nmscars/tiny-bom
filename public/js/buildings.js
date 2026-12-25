@@ -343,16 +343,22 @@ export function buildCity(buildings, { mobile = false } = {}) {
   const mats = [];
   for (const kind of ["punched", "ribbon"]) {
     const list = items.filter((it) => (it.h > 40 || (it.h > 22 && hash(it.i + 9) > 0.6)) === (kind === "ribbon"));
-    const mat = new THREE.MeshStandardMaterial({
+    // phones get a simpler finish
+    const mat = mobile ? new THREE.MeshLambertMaterial({ vertexColors: true, map: kind === "punched" ? punchedTexture() : ribbonTexture(), emissiveMap: glowTexture(kind), emissive: 0xffffff, emissiveIntensity: 0 }) : new THREE.MeshStandardMaterial({
       vertexColors: true, map: kind === "punched" ? punchedTexture() : ribbonTexture(),
       roughness: kind === "ribbon" ? 0.68 : 0.9, metalness: 0,
       envMap: env, envMapIntensity: kind === "ribbon" ? 0.4 : 0.15,
       emissiveMap: glowTexture(kind), emissive: 0xffffff, emissiveIntensity: 0,
     });
     mats.push(mat);
-    const m = new THREE.Mesh(facadeGeometry(list), mat);
-    m.castShadow = m.receiveShadow = !mobile;
-    group.add(m);
+    // in blocks, so that what is behind you isn't drawn
+    const blocks = new Map(), size = mobile ? 1100 : 2200;
+    for (const it of list) { const k = `${Math.floor(it.p[0] / size)},${Math.floor(it.p[1] / size)}`; if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(it); }
+    for (const part of blocks.values()) {
+      const m = new THREE.Mesh(facadeGeometry(part), mat);
+      m.castShadow = m.receiveShadow = !mobile;
+      group.add(m);
+    }
   }
   // rooftop water tanks on many low and mid-rise blocks
   const tanks = mobile ? [] : items.filter((it) => it.h >= 7 && it.h <= 45 && hash(it.i + 11) < 0.45);
