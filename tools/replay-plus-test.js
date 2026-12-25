@@ -7,6 +7,7 @@ import { buildJetBridges } from "../public/js/jet-bridges.js";
 import { buildSequence, goAround, mergeTrack, movementsIn, pacing } from "../public/js/replay-plan.js";
 import { naturalCoast, shoreStrip } from "../public/js/coast.js";
 import { powerOf } from "../public/js/sound.js";
+import { pathBetween, viewFor } from "../public/js/route-map.js";
 import { join, rowsFromTrace } from "../api/_track.js";
 
 const LAT0 = 19.0887, LON0 = 72.8679, at = (x, y) => [LAT0 + y / 110650, LON0 + x / 105250];
@@ -72,4 +73,15 @@ assert.ok(strip.index.count > 100 && Math.max(...strip.index.array) < strip.attr
 
 assert.equal(powerOf({ mover: { phase: "parked", done: true, speed: 0 }, onGround: true }), 0, "parked planes are silent");
 assert.ok(powerOf({ mover: { phase: "takeoff", speed: 40 }, onGround: true }) > powerOf({ mover: { phase: "approach", speed: 70 } }));
-console.log("fine tracks, bridges, coast, sound: ok");
+// ---- the card's map: every route stays whole and north stays up, even over the pole or the date line
+for (const [n, far, km] of [["LHR", [51.47, -0.45], 7210], ["SFO", [37.62, -122.38], 13520], ["SYD", [-33.95, 151.18], 10160], ["PNQ", [18.58, 73.92], 125]]) {
+  const B = [19.0887, 72.8679], line = pathBetween(B, far), see = viewFor(B, far), flat = line.map(see);
+  const len = line.slice(1).reduce((s, q, i) => s + Math.acos(Math.min(1, q[0] * line[i][0] + q[1] * line[i][1] + q[2] * line[i][2])) * 6371, 0);
+  assert.ok(Math.abs(len - km) < km * 0.03 + 3, `${n} ${Math.round(len)} km`);
+  const steps = flat.slice(1).map((q, i) => Math.hypot(q[0] - flat[i][0], q[1] - flat[i][1]));
+  assert.ok(Math.max(...steps) < 2.2 * Math.min(...steps), `${n} is one unbroken line`);
+}
+const shores = JSON.parse(fs.readFileSync(new URL("../public/data/land.json", import.meta.url)));
+assert.ok(shores.rings.length > 200 && shores.rings.every((r) => r.length % 2 === 0));
+
+console.log("route map, fine tracks, bridges, coast, sound: ok");

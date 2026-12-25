@@ -446,3 +446,11 @@ body.seated::after { content: ""; position: fixed; inset: 0; z-index: 5; pointer
 #list button.brow.moment { grid-template-columns: 14px auto 1fr; }
 #list button.brow.moment .w { text-align: right; white-space: normal; line-height: 1.35; }
 @media (max-width: 760px), (max-height: 500px) and (pointer: coarse) { #hello { bottom: calc(var(--foot) + 70px); } }
+
+/* the whole flight, on the card */
+#c-map { margin: 8px 0 0; border-radius: 11px; overflow: hidden; background: #0c121c; position: relative; }
+#c-map[hidden] { display: none; }
+#c-map canvas { display: block; width: 100%; height: 132px; }
+#c-map figcaption { padding: 5px 10px 7px; font-size: 11px; color: var(--muted); }
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) { #c-map canvas { height: 104px; } }
+@media (max-height: 780px) { #c-map canvas { height: 100px; } }

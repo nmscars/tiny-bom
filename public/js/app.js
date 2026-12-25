@@ -1,3 +1,4 @@
+import { createRouteMap } from "./route-map.js";
 import * as THREE from "three";
 import { t, applyStatic, setLang, getLang, LANGS } from "./i18n.js";
 import { OrbitControls } from "three/addons/OrbitControls.js";
@@ -462,6 +463,22 @@ routeTag.className = "route-tag"; routeTag.hidden = true;
 document.body.appendChild(routeTag);
 const routeEnd = new THREE.Vector3(), routeDir = new THREE.Vector3();
 let routeHex = null;
+// The map on the card: the whole flight, with the plane where it is now.
+const routeMap = createRouteMap($("#c-map canvas"));
+function showRouteMap(p, route) {
+  const box = $("#c-map");
+  const end = (a) => a?.icao_code === "VABB" ? { code: "BOM", ll: BOM_LL, city: "Mumbai" }
+    : a?.latitude != null && a.longitude != null ? { code: String(a.iata_code || a.icao_code || "").slice(0, 4), ll: [+a.latitude, +a.longitude], city: tidyCity(a.municipality || a.name || a.iata_code || "") } : null;
+  const from = end(route?.origin), to = end(route?.destination), km = from && to ? gcKm(from.ll, to.ll) : 0;
+  box.hidden = !(km > 20);
+  if (box.hidden) return;
+  // how much of it is behind us
+  const here = [BOM_LL[0] - p.pos.z / 110650, BOM_LL[1] + p.pos.x / 105250], gone = gcKm(from.ll, here), left = gcKm(here, to.ll);
+  const canvas = $("#c-map canvas");
+  canvas.setAttribute("aria-label", `${t("from {c}", { c: city(from.city) })}, ${t("to {c}", { c: city(to.city) })}`);
+  $("#c-map figcaption").textContent = `${Math.round(km).toLocaleString("en-IN")} ${t("km")} · ${t("shortest path, not the exact route")}`;
+  routeMap.show(from, to, p.onGround && gone < 8 ? 0 : p.onGround && left < 8 ? 1 : gone / Math.max(1, gone + left));
+}
 function showRouteLine(p, route) {
   const other = route && (route.origin?.icao_code === "VABB" ? route.destination : route.origin);
   if (!other || other.latitude == null || other.icao_code === "VABB") { routeLine.visible = false; routeTag.hidden = true; routeHex = null; return; }
@@ -1159,6 +1176,7 @@ function renderCard() {
   }
   $("#c-status").textContent = statusLine(p, route) + (guessFor(p) ? ` ${t("Probably {f}: our best guess from the airport board.", { f: guessFor(p).record.label })}` : "");
   showRouteLine(p, shownRoute);
+  showRouteMap(p, shownRoute);
   const watchKey = watchKeyFor(p);
   const ab = $("#btn-alert");
   ab.hidden = !watchKey || (p.onGround && !p.mover) || classify(p) === "dep" || !!p.departing;

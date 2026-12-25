@@ -28,8 +28,11 @@ function icaoOf(a) {
   return FIX_AIRLINE[a?.iata]?.icao || a?.icao || null;
 }
 
+const SMALL = { Adampur: ["VIAX", "AIP", 31.4338, 75.7588], Jalgaon: ["VAJL", "JLG", 20.9619, 75.6267], Durgapur: ["VEDG", "RDP", 23.6225, 87.243] };
 function slimAirport(a) {
   if (!a) return null;
+  const k = a.location?.lat == null ? SMALL[a.name] : null; // the feed names a few small airports without saying where they are
+  if (k) return { icao: k[0], iata: k[1], name: a.name, lat: k[2], lon: k[3] };
   return { icao: a.icao || null, iata: a.iata || null, name: a.name || null, lat: a.location?.lat ?? null, lon: a.location?.lon ?? null };
 }
 
