@@ -9,6 +9,14 @@ import { scheduledPushbackAt } from "../public/js/flight-planning.js";
 const KEY = process.env.AERODATABOX_KEY;
 const HOST = "aerodatabox.p.rapidapi.com";
 const BOARD_REFRESH_SECONDS = 4 * 3600; // 4-hour refresh uses about 360 of the 400 monthly units
+// When the month's allowance is running short, reads are spaced out to last longer, up
+// to nine hours apart (each read looks nine hours ahead, so the board never runs dry).
+const SLOWEST_SECONDS = 9 * 3600;
+export function refreshSeconds(quota, now = Date.now()) {
+  if (!quota?.resetAt || quota.resetAt <= now) return BOARD_REFRESH_SECONDS;
+  const reads = Math.floor((quota.remaining ?? 400) / 2);
+  return Math.round(Math.min(SLOWEST_SECONDS, Math.max(BOARD_REFRESH_SECONDS, (quota.resetAt - now) / 1000 / Math.max(1, reads))));
+}
 let memo = null; // { t, body } while this server instance stays warm
 
 // The board sometimes files an airline under the wrong company when two share an
@@ -90,10 +98,10 @@ export function readQuota(headers) {
 }
 
 export async function getRoutes() {
-  if (memo && Date.now() - memo.t < BOARD_REFRESH_SECONDS * 1000) return memo.body;
+  if (memo && Date.now() - memo.t < refreshSeconds(memo.body.quota) * 1000) return memo.body;
   const cache = await savedBoard();
   const saved = await cache?.get("board-v1").catch(() => null);
-  if (saved?.flights?.length && Date.now() - saved.t < BOARD_REFRESH_SECONDS * 1000) {
+  if (saved?.flights?.length && Date.now() - saved.t < refreshSeconds(saved.quota) * 1000) {
     memo = { t: saved.t, body: saved };
     return saved;
   }
@@ -108,7 +116,7 @@ export async function getRoutes() {
     const body = { t: Date.now(), source: "AeroDataBox", quota, flights: [...slim(d.arrivals, "arr"), ...slim(d.departures, "dep")] };
     if (!body.flights.length) throw new Error("empty board");
     memo = { t: Date.now(), body };
-    await cache?.set("board-v1", body, { ttl: 2 * BOARD_REFRESH_SECONDS, name: "airport-board" }).catch(() => {});
+    await cache?.set("board-v1", body, { ttl: 24 * 3600, name: "airport-board" }).catch(() => {});
     return body;
   } catch (error) {
     // A provider hiccup must not erase a previously valid board.
@@ -122,9 +130,10 @@ export default async function handler(req, res) {
   res.setHeader("Content-Type", "application/json");
   try {
     const body = await getRoutes();
-    // Shared copy for everyone for four hours to stay within the documented monthly allowance.
-    res.setHeader("Cache-Control", body.stale ? "public, s-maxage=300, stale-while-revalidate=600" : `public, s-maxage=${BOARD_REFRESH_SECONDS}, stale-while-revalidate=1800`);
-    res.status(200).send(JSON.stringify(body));
+    // One shared copy for everyone until the next read is due.
+    const every = refreshSeconds(body.quota), due = Math.max(120, Math.round(every - (Date.now() - (body.t || 0)) / 1000));
+    res.setHeader("Cache-Control", body.stale ? "public, s-maxage=300, stale-while-revalidate=600" : `public, s-maxage=${due}, stale-while-revalidate=1800`);
+    res.status(200).send(JSON.stringify({ ...body, every }));
   } catch (e) {
     // out of allowance or the service is down: the page falls back to its own guesses
     res.setHeader("Cache-Control", "public, s-maxage=1800");

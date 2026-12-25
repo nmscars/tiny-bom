@@ -1,4 +1,5 @@
 import { createRouteMap } from "./route-map.js";
+import { pickPinned, pinIsOver, readFlightNo } from "./my-flight.js";
 import * as THREE from "three";
 import { t, applyStatic, setLang, getLang, LANGS } from "./i18n.js";
 import { OrbitControls } from "three/addons/OrbitControls.js";
@@ -333,8 +334,7 @@ function select(hex, fly) {
   const p = fleet.planes.get(hex);
   if (!p) return closeCard();
   card.hidden = false;
-  card.classList.remove("more");
-  $("#btn-details").textContent = t("Details");
+  setMore(false);
   renderCard();
   if (fly) {
     // small jets and turboprops get a closer camera, so they don't look like specks
@@ -463,13 +463,13 @@ routeTag.className = "route-tag"; routeTag.hidden = true;
 document.body.appendChild(routeTag);
 const routeEnd = new THREE.Vector3(), routeDir = new THREE.Vector3();
 let routeHex = null;
+const mapEnd = (a) => a?.icao_code === "VABB" ? { code: "BOM", ll: BOM_LL, city: "Mumbai" }
+    : a?.latitude != null && a.longitude != null ? { code: String(a.iata_code || a.icao_code || "").slice(0, 4), ll: [+a.latitude, +a.longitude], city: tidyCity(a.municipality || a.name || a.iata_code || "") } : null;
 // The map on the card: the whole flight, with the plane where it is now.
 const routeMap = createRouteMap($("#c-map canvas"));
 function showRouteMap(p, route) {
   const box = $("#c-map");
-  const end = (a) => a?.icao_code === "VABB" ? { code: "BOM", ll: BOM_LL, city: "Mumbai" }
-    : a?.latitude != null && a.longitude != null ? { code: String(a.iata_code || a.icao_code || "").slice(0, 4), ll: [+a.latitude, +a.longitude], city: tidyCity(a.municipality || a.name || a.iata_code || "") } : null;
-  const from = end(route?.origin), to = end(route?.destination), km = from && to ? gcKm(from.ll, to.ll) : 0;
+  const from = mapEnd(route?.origin), to = mapEnd(route?.destination), km = from && to ? gcKm(from.ll, to.ll) : 0;
   box.hidden = !(km > 20);
   if (box.hidden) return;
   // how much of it is behind us
@@ -631,7 +631,7 @@ async function loadBoard() {
     const r = await fetch("/api/routes?v=4");
     const d = await r.json();
     state.boardQuota = d.quota || state.boardQuota || null;
-    state.boardNote = d.note || null;
+    state.boardNote = d.note || null; state.boardEvery = d.every || 14400;
     const boardTab = $('.tabs button[data-tab="board"]');
     if (boardTab) boardTab.classList.toggle("warn", !!quotaWarning());
     if (d.flights) {
@@ -654,7 +654,7 @@ async function loadBoard() {
     state.boardFetchedAt = d.t || Date.now();
     state.boardSource = d.source || "AeroDataBox";
     syncScheduled();
-    scheduleList();
+    scheduleList(); drawMine();
   } catch {}
 }
 // ---- planes the board says have landed and are still at the gate ----
@@ -1396,7 +1396,7 @@ function quotaWarning() {
   const renews = q?.resetAt ? new Date(q.resetAt).toLocaleDateString({ hi: "hi-IN-u-nu-latn", mr: "mr-IN-u-nu-latn" }[getLang()] || "en-IN", { day: "numeric", month: "long", timeZone: "Asia/Kolkata" }) : null;
   const out = (q && q.remaining <= 1) || /allowance used up|HTTP 429/i.test(state.boardNote || "");
   if (out) return `${t("The airport board's free monthly allowance is used up, so arrival and departure times are our own guesses.")}${renews ? ` ${t("It renews on {d}.", { d: renews })}` : ""}`;
-  if (q && q.remaining <= 40) return `${t("Heads-up: the airport board has about {n} reads left this month (one every 4 hours).", { n: Math.floor(q.remaining / 2) })}${renews ? ` ${t("It renews on {d}.", { d: renews })}` : ""}`;
+  if (q && q.remaining <= 40) return `${t("Heads-up: the airport board has about {n} reads left this month (one every {h} hours).", { n: Math.floor(q.remaining / 2), h: Math.round((state.boardEvery || 14400) / 3600) })}${renews ? ` ${t("It renews on {d}.", { d: renews })}` : ""}`;
   return null;
 }
 function renderBoard(ul) {
@@ -1871,7 +1871,7 @@ const langBtn = $("#btn-lang");
 const showLang = () => { searchInput?.setAttribute("placeholder", t("Search flights, tails, airlines…")); renderWeather(); langBtn.textContent = LANGS.find(([k]) => k === getLang())[1]; };
 langBtn.addEventListener("click", () => {
   const i = LANGS.findIndex(([k]) => k === getLang());
-  setLang(LANGS[(i + 1) % LANGS.length][0]); showLang();
+  setLang(LANGS[(i + 1) % LANGS.length][0]); showLang(); drawMine();
   $("#btn-night").textContent = nightMode ? t("Day") : t("Night");
   $("#btn-details").textContent = card.classList.contains("more") ? t("Less") : t("Details");
   $("#list")._html = null; renderList(); renderCard(); placeTabInd();
@@ -1917,10 +1917,28 @@ $("#btn-share").addEventListener("click", async () => {
   };
   look();
 })();
-$("#btn-details").addEventListener("click", (e) => {
-  const on = card.classList.toggle("more");
-  e.currentTarget.textContent = on ? t("Less") : t("Details");
-});
+function setMore(on) {
+  card.classList.toggle("more", on);
+  $("#btn-details").textContent = on ? t("Less") : t("Details");
+  $("#card-grip").setAttribute("aria-expanded", String(on));
+  if (!on) card.scrollTop = 0;
+}
+$("#btn-details").addEventListener("click", () => { setMore(!card.classList.contains("more")); renderCard(); });
+$("#card-grip").addEventListener("click", () => { setMore(!card.classList.contains("more")); renderCard(); });
+// Phones: swipe the card up for the map and details, down to shrink it, and down again to close.
+{
+  let from = null;
+  card.addEventListener("touchstart", (e) => { from = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, top: card.scrollTop } : null; }, { passive: true });
+  card.addEventListener("touchend", (e) => {
+    if (!from) return;
+    const dx = e.changedTouches[0].clientX - from.x, dy = e.changedTouches[0].clientY - from.y, more = card.classList.contains("more"), start = from;
+    from = null;
+    if (!matchMedia("(max-width: 760px)").matches || Math.abs(dy) < 45 || Math.abs(dy) < Math.abs(dx) * 1.3) return;
+    if (dy < 0 && !more) { setMore(true); renderCard(); }
+    else if (dy > 0 && more && start.top <= 0) setMore(false);
+    else if (dy > 0 && !more) closeCard();
+  }, { passive: true });
+}
 document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => {
   closeRide();
   state.follow = null;
@@ -2010,6 +2028,7 @@ function showRide() {
   document.body.classList.toggle("riding", on);
   document.body.classList.toggle("seated", seat.on);
   ride.hidden = !on;
+  drawReplayMap();
   $("#r-replay").hidden = !replay.state.active;
   $("#r-window").hidden = !seat.on;
   $("#r-sound2").hidden = replay.state.active;
@@ -2127,7 +2146,7 @@ function drawRide(now) {
     let cur = null;
     for (const b of $("#r-chapters").children) if (b._c.t <= i.t + 0.3) cur = b;
     for (const b of $("#r-chapters").children) if (b.classList.toggle("on", b === cur) && b !== ride._cur) { ride._cur = b; b.parentNode.scrollTo?.({ left: b.offsetLeft - 40, behavior: "smooth" }); }
-    setSky();
+    setSky(); drawReplayMap();
   } else {
     const kt = p.mover ? p.mover.speed / 0.514444 : p.ac?.gs || 0;
     $("#r-title").textContent = p.ac?.flight ? flightLabel(p) : p.ac?.r || "";
@@ -2227,6 +2246,95 @@ $("#hello-show").addEventListener("click", async () => {
   if (q) playReplay(q, { pick: q.m, title: prettyFlight(q.m.flight) });
   else toast(t("Nothing recorded yet. Try again in a few minutes."));
 });
+
+// During a replay: a small map of the whole flight in the corner.
+const replayMap = createRouteMap($("#r-map canvas"));
+let replayMapOff = false; try { replayMapOff = localStorage.getItem("tinybom-rmap") === "off"; } catch {}
+const replayEnds = new Map();
+function replayFarEnd(leg) { // the other airport: from the board, else from the flight-number lookup
+  const key = leg.kind + leg.flight;
+  if (replayEnds.get(key)) return replayEnds.get(key);
+  const ap = boardFor({ flight: leg.flight, kind: leg.kind, at: leg.startsAt + (leg.event || 0) * 1000 })?.ap;
+  let end = ap?.lat != null ? mapEnd({ iata_code: ap.iata, icao_code: ap.icao, municipality: ap.name, latitude: ap.lat, longitude: ap.lon }) : null;
+  if (!end) {
+    const r = state.routes.get(leg.flight), near = leg.kind === "arr" ? r?.destination : r?.origin, far = leg.kind === "arr" ? r?.origin : r?.destination;
+    if (near?.icao_code === "VABB") end = mapEnd(far);
+    if (!replayEnds.has(key)) { replayEnds.set(key, null); lookupRoute(leg.flight); }
+  }
+  if (end) replayEnds.set(key, end);
+  return end;
+}
+function drawReplayMap() {
+  const s = replay.state, box = $("#r-map"), far = s.active && s.leg ? replayFarEnd(s.leg) : null;
+  $("#r-map-on").hidden = !far || !replayMapOff;
+  box.hidden = !far || replayMapOff;
+  if (box.hidden) return;
+  const home = { code: "BOM", ll: BOM_LL }, inbound = s.leg.kind === "arr", p = s.plane, km = gcKm(far.ll, BOM_LL);
+  const here = [BOM_LL[0] - p.pos.z / 110650, BOM_LL[1] + p.pos.x / 105250], out = gcKm(BOM_LL, here), share = p.onGround ? 0 : Math.min(1, out / Math.max(1, out + gcKm(here, far.ll)));
+  const label = `${t(inbound ? "from {c}" : "to {c}", { c: city(far.city) })} · ${Math.round(km).toLocaleString("en-IN")} ${t("km")}`;
+  $("#r-map canvas").setAttribute("aria-label", label); $("#r-map figcaption").textContent = label;
+  replayMap.show(inbound ? far : home, inbound ? home : far, inbound ? 1 - share : share);
+}
+const showReplayMap = (on) => { replayMapOff = !on; try { localStorage.setItem("tinybom-rmap", on ? "on" : "off"); } catch {} drawReplayMap(); };
+$("#r-map-x").addEventListener("click", () => showReplayMap(false));
+$("#r-map-on").addEventListener("click", () => showReplayMap(true));
+
+// ---------------- my flight: one flight number, pinned at the top ----------------
+const MINE_KEY = "tinybom-mine";
+const mineMap = createRouteMap($("#mine-map canvas"));
+let mineMapWanted = false; // stays true while we wait for the board to say where the flight is from
+let mine = null; try { mine = JSON.parse(localStorage.getItem(MINE_KEY) || "null"); } catch {}
+const saveMine = () => { try { mine ? localStorage.setItem(MINE_KEY, JSON.stringify(mine)) : localStorage.removeItem(MINE_KEY); } catch {} };
+function drawMine() {
+  const row = $("#mine-row");
+  if (mine && pinIsOver(mine)) { mine = null; mineMapWanted = false; saveMine(); }
+  row.hidden = !mine; $("#mine-add").hidden = !!mine || !$("#mine-form").hidden;
+  if (!mine) { $("#mine-map").hidden = true; return; }
+  const f = pickPinned(state.boardList, mine), was = JSON.stringify(mine);
+  if (f) Object.assign(mine, { label: f.label || mine.label, dir: f.dir, due: f.scheduledTime || f.time, time: f.time, ap: f.ap });
+  const p = (f && planeForBoard(f)) || (!f && !mine.due && [...fleet.planes.values()].find((q) => q.shown !== false && [flightLabel(q), q.ac?.flight].some((v) => v && squash(v) === mine.no))) || null;
+  const note = f ? boardNote(f, Date.now(), p) : null, over = note && /Landed|Departed/.test(note.text);
+  if (over && !mine.done) mine.done = Date.now();
+  if (JSON.stringify(mine) !== was) saveMine();
+  const b = $("#mine-open");
+  b._hex = p?.hex || null;
+  b.querySelector("b").textContent = mine.label || mine.no;
+  b.querySelector("span").textContent = mine.ap?.name ? t(mine.dir === "arr" ? "from {c}" : "to {c}", { c: city(mine.ap.name) }) : "";
+  const when = mine.time ? t(mine.done ? "at {t}" : mine.dir === "arr" ? "lands about {t}" : "leaves about {t}", { t: clock(mine.time) }) : "";
+  const say = f ? [t(note.text), when] : p ? [t("On the map now")] : mine.due ? [when, state.boardList ? t("not on the board just now") : ""] : [t(state.boardList ? "Not on the airport board yet. It lists the next nine hours or so; we'll keep looking." : "Reading the airport's board…")];
+  b.querySelector("small").textContent = say.filter(Boolean).join(" · ") + (p ? ` · ${t("tap to see it")}` : "");
+  b.classList.toggle("here", !!p); b.classList.toggle("bad", note?.cls === "bad");
+  if (p && !mine.told && !p.onGround && mine.dir === "arr") { mine.told = true; saveMine(); announce(t("{f} is nearly here. Tap it at the top to watch.", { f: mine.label })); }
+  drawMineMap(p);
+}
+function drawMineMap(p = null) {
+  const box = $("#mine-map"), far = mine?.ap?.lat != null ? mapEnd({ iata_code: mine.ap.iata, icao_code: mine.ap.icao, municipality: mine.ap.name, latitude: mine.ap.lat, longitude: mine.ap.lon }) : null;
+  box.hidden = !far || !mineMapWanted;
+  $("#mine-open").setAttribute("aria-expanded", String(!box.hidden));
+  if (box.hidden) return;
+  const home = { code: "BOM", ll: BOM_LL }, inbound = mine.dir === "arr", landed = inbound && (mine.done || p?.onGround);
+  const label = `${Math.round(gcKm(far.ll, BOM_LL)).toLocaleString("en-IN")} ${t("km")} · ${t("shortest path, not the exact route")}`;
+  $("#mine-map canvas").setAttribute("aria-label", label); $("#mine-map figcaption").textContent = p || mine.done ? label : `${label}. ${t("We can only see planes near Mumbai.")}`;
+  // no plane is drawn while we can't see it
+  mineMap.show(inbound ? far : home, inbound ? home : far, landed ? 1 : p ? (inbound ? 0.99 : 0.01) : null);
+}
+const mineForm = (on) => { $("#mine-form").hidden = !on; $("#mine-add").hidden = on || !!mine; if (on) $("#mine-no").focus(); };
+$("#mine-add").addEventListener("click", () => mineForm(true));
+$("#mine-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const no = readFlightNo($("#mine-no").value);
+  if (!no) return toast(t("That doesn't look like a flight number. Try something like 6E 5034."));
+  mine = { no, label: no.replace(/^([A-Z0-9]{2})(\d{1,4}[A-Z]?)$/, "$1 $2"), added: Date.now() };
+  $("#mine-no").value = ""; $("#mine-no").blur(); saveMine(); mineForm(false); mineMapWanted = true; drawMine();
+});
+$("#mine-no").addEventListener("keydown", (e) => { if (e.key === "Escape") mineForm(false); });
+$("#mine-off").addEventListener("click", () => { mine = null; mineMapWanted = false; saveMine(); drawMine(); });
+$("#mine-open").addEventListener("click", (e) => {
+  const hex = e.currentTarget._hex;
+  if (hex && fleet.planes.has(hex)) { mineMapWanted = false; drawMine(); openSheet(null); select(hex, true); return; }
+  mineMapWanted = !mineMapWanted; drawMine();
+});
+setInterval(drawMine, 4000); drawMine();
 
 // The Board tab's list of finished landings and take-offs that can be watched again.
 function recentReplays() {

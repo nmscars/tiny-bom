@@ -40,7 +40,7 @@ export function createRouteMap(canvas) {
   function draw(from, to, done) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    const dpr = Math.min(2.5, window.devicePixelRatio || 1), key = [from.code, to.code, from.ll, to.ll, done.toFixed(2), w, h, dpr, !!land].join();
+    const dpr = Math.min(2.5, window.devicePixelRatio || 1), key = [from.code, to.code, from.ll, to.ll, done === null ? "-" : done.toFixed(2), w, h, dpr, !!land].join();
     if (key === shown) return;
     shown = key;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
@@ -71,17 +71,19 @@ export function createRouteMap(canvas) {
     stroke([...pts.slice(0, i + 1), pos], []);                       // flown
     g.globalAlpha = 0.75; stroke([pos, ...pts.slice(i + 1)], [2, 5]); g.globalAlpha = 1; // still to go
     // the plane, pointing along the line
+    if (done !== null) {
     const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 2)];
     g.save(); g.translate(...pos); g.rotate(Math.atan2(b[1] - a[1], b[0] - a[0]));
     g.beginPath();
     [[9, 0], [6, 1.5], [2, 1.6], [-2.5, 8], [-5, 8], [-2.6, 1.6], [-6, 1.4], [-8, 3.8], [-9.6, 3.8], [-8.4, 0]].forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)));
     [[-8.4, 0], [-9.6, -3.8], [-8, -3.8], [-6, -1.4], [-2.6, -1.6], [-5, -8], [-2.5, -8], [2, -1.6], [6, -1.5]].forEach(([x, y]) => g.lineTo(x, y));
     g.closePath(); g.lineWidth = 3; g.strokeStyle = "rgba(10,14,21,.9)"; g.stroke(); g.fillStyle = amber; g.fill(); g.restore();
+    }
     // the two airports, named on the side away from the line
     g.font = "700 11.5px ui-monospace, Menlo, monospace"; g.textBaseline = "middle"; g.lineWidth = 3.5;
     for (const [end, p, q] of [[from, pts[0], pts[Math.min(6, n)]], [to, pts[n], pts[Math.max(0, n - 6)]]]) {
       g.fillStyle = "#fff";
-      if (Math.hypot(p[0] - pos[0], p[1] - pos[1]) > 11) { g.beginPath(); g.arc(p[0], p[1], 3.2, 0, 7); g.fill(); } // not on top of the plane
+      if (done === null || Math.hypot(p[0] - pos[0], p[1] - pos[1]) > 11) { g.beginPath(); g.arc(p[0], p[1], 3.2, 0, 7); g.fill(); } // not on top of the plane
       const l = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, tw = g.measureText(end.code).width;
       const x = Math.max(5 + tw / 2, Math.min(w - 5 - tw / 2, p[0] + ((p[0] - q[0]) / l) * (12 + tw / 2))), y = Math.max(10, Math.min(h - 10, p[1] + ((p[1] - q[1]) / l) * 21));
       g.textAlign = "center"; g.strokeStyle = "rgba(10,14,21,.85)"; g.strokeText(end.code, x, y); g.fillText(end.code, x, y);

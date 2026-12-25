@@ -57,6 +57,18 @@
     </div>
     <span id="status" class="warn" role="status" aria-live="polite"><i></i>Connecting…</span>
     <p id="wx" class="wx" hidden></p>
+    <div id="mine">
+      <button id="mine-add"><span data-i18n>+ Follow my flight</span></button>
+      <form id="mine-form" hidden>
+        <input id="mine-no" type="text" inputmode="text" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="6E 5034" aria-label="Flight number" />
+        <button type="submit"><span data-i18n>Pin</span></button>
+      </form>
+      <div id="mine-row" hidden>
+        <button id="mine-open" aria-expanded="false"><b></b><span></span><small></small></button>
+        <button id="mine-off" aria-label="Unpin this flight">×</button>
+      </div>
+      <figure id="mine-map" hidden><canvas role="img"></canvas><figcaption></figcaption></figure>
+    </div>
     <p class="credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <span data-i18n>flight data</span> <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> · <a href="#about" id="btn-about" data-i18n>more</a></p>
   </header>
 
@@ -83,6 +95,7 @@
   </aside>
 
   <section id="card" hidden>
+    <button id="card-grip" aria-label="Show more or less" aria-expanded="false"><i></i></button>
     <button id="card-close" aria-label="Close">×</button>
     <div class="c-top">
       <span class="tail"></span>
@@ -114,6 +127,9 @@
     </ul>
     <div class="r-row"><button id="hello-show" class="on"><span data-i18n>Show me a replay</span></button><button id="hello-ok"><span data-i18n>Got it</span></button></div>
   </section>
+
+  <figure id="r-map" hidden><button id="r-map-x" aria-label="Hide the map">×</button><canvas role="img"></canvas><figcaption></figcaption></figure>
+  <button id="r-map-on" hidden><span data-i18n>Map</span></button>
 
   <section id="ride" aria-label="Window seat and replay" hidden>
     <div class="r-top">
