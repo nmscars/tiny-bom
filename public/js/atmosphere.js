@@ -1,6 +1,7 @@
 // The world around the airport: sky, sun, sea, hills, distant city and the
 // textured look of the ground. Lighting follows the real sun over Mumbai.
 import * as THREE from "three";
+import { naturalCoast, shoreStrip } from "./coast.js";
 import { onLandmark, inPowaiLake, POWAI_LAKE } from "./landmarks.js";
 import { buildOuterCity } from "./outer-city.js";
 
@@ -99,33 +100,78 @@ const waterUniforms = {
   uTime: { value: 0 }, uNoise: { value: null }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() },
   uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uLight: { value: 1 }, uFog: { value: new THREE.Vector2(5500, 40000) },
 };
-export function waterMaterial(colour = 0x1d4a58) {
+// sea: open water with a swell. shore: the strip along the coast, with an attribute
+// "shore" (metres out to sea) that turns it from sand to surf to clear water.
+export function waterMaterial(colour = 0x1d4a58, { sea = false, shore = false } = {}) {
   waterUniforms.uNoise.value = noise();
-  const m = new THREE.MeshBasicMaterial({ fog: false }), deep = { value: new THREE.Color(colour) };
+  const m = new THREE.MeshBasicMaterial({ fog: false, transparent: shore, depthWrite: !shore, side: shore ? THREE.DoubleSide : THREE.FrontSide }), deep = { value: new THREE.Color(colour) };
   m.userData.water = true;
+  if (sea || shore) m.defines = { ...(sea || shore ? { SEA: 1 } : {}), ...(shore ? { SHORE: 1 } : {}) };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, waterUniforms, { uDeep: deep });
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vW;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz;");
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>
+      varying vec3 vW;
+      #ifdef SHORE
+      attribute float shore; varying float vS;
+      #endif`)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+      vW = (modelMatrix * vec4(position, 1.0)).xyz;
+      #ifdef SHORE
+      vS = shore;
+      #endif`);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
       varying vec3 vW; uniform float uTime, uLight; uniform vec2 uFog; uniform sampler2D uNoise; uniform vec3 uSun, uSunCol, uZen, uHor, uDeep;
+      #ifdef SHORE
+      varying float vS;
+      #endif
+      // each layer of ripples is turned and sized differently, so no pattern repeats
+      const mat2 T1 = mat2(0.829, 0.559, -0.559, 0.829), T2 = mat2(0.309, 0.951, -0.951, 0.309), T3 = mat2(-0.616, 0.788, -0.788, -0.616);
       vec2 slope(vec2 p) { return texture2D(uNoise, p).rg - 0.5; }`)
       .replace("#include <opaque_fragment>", `{
         vec3 v = cameraPosition - vW; float d = length(v); v /= d;
         vec2 p = vW.xz; float t = uTime;
-        vec2 n = slope(p / 90.0 + vec2(t, t * 0.6) * 0.012) * 0.4 * (1.0 - smoothstep(900.0, 5000.0, d))
-               + slope(p / 430.0 - vec2(t * 0.7, t) * 0.005) * 0.2 * (1.0 - smoothstep(5000.0, 22000.0, d))
-               + slope(p / 2600.0 + vec2(t * 0.001)) * 0.07;
+        float n1 = 1.0 - smoothstep(500.0, 3200.0, d), n2 = 1.0 - smoothstep(2500.0, 12000.0, d), n3 = 1.0 - smoothstep(9000.0, 30000.0, d);
+        vec2 n = slope(T1 * p / 83.0 + vec2(t, t * 0.6) * 0.012) * 0.42 * n1 + slope(T2 * p / 311.0 - vec2(t * 0.7, t) * 0.006) * 0.3 * n2;
+        vec3 body = uDeep; float glitter = 0.0;
+        #ifdef SEA
+        // darker and lighter reaches where the wind ruffles the surface
+        vec2 reach = slope(T3 * p / 7300.0 + t * 0.0004) + slope(T1 * p / 2370.0 - t * 0.0007) * 0.6;
+        n += slope(T3 * p / 1270.0 + vec2(t * 0.002)) * 0.16 * n3 + reach * 0.05;
+        // a long, low swell rolling in from the south-west
+        float bend = dot(reach, vec2(7.0, 5.0)) * 3.0, ph = dot(p, vec2(0.86, -0.51));
+        n += vec2(0.86, -0.51) * (cos(ph * 0.071 + bend - t * 0.75) * 0.075 * n1 + cos(ph * 0.0263 + bend * 1.7 - t * 0.42) * 0.05 * n2);
+        body = mix(uDeep, vec3(0.115, 0.2, 0.17), clamp(0.35 + reach.x * 1.5, 0.0, 0.75));
+        float crest = texture2D(uNoise, T2 * p / 47.0 + t * 0.013).r * texture2D(uNoise, T1 * p / 139.0 - t * 0.008).g;
+        body = mix(body, vec3(0.72, 0.76, 0.76), smoothstep(0.52, 0.66, crest) * 0.32 * (1.0 - smoothstep(300.0, 2200.0, d)));
+        #endif
         vec3 nrm = normalize(vec3(n.x * 0.5, 1.0, n.y * 0.5));
-        float f = 0.04 + 0.96 * pow(1.0 - max(dot(v, nrm), 0.0), 5.0);
+        float f = 0.03 + 0.97 * pow(1.0 - max(dot(v, nrm), 0.0), 5.0);
         vec3 r = reflect(-v, nrm);
-        vec3 sky = mix(uHor, uZen, smoothstep(0.0, 0.55, r.y));
-        vec3 col = mix(uDeep * uLight, sky, clamp(f, 0.0, 0.85));
-        col += uSunCol * (pow(max(dot(r, uSun), 0.0), 220.0) * 1.1 + pow(max(dot(r, uSun), 0.0), 20.0) * 0.22);
-        gl_FragColor = vec4(mix(col, uHor, smoothstep(uFog.x, uFog.y, d)), 1.0);
+        vec3 sky = mix(uHor, uZen, smoothstep(0.0, 0.6, r.y));
+        vec3 col = mix(body * uLight, sky, clamp(f, 0.0, 0.8));
+        float hot = max(dot(r, uSun), 0.0);
+        glitter = pow(hot, 180.0) * 0.9 + pow(hot, 1400.0) * 2.6 * n2 + pow(hot, 16.0) * 0.16;
+        col += uSunCol * glitter;
+        float alpha = 1.0;
+        #ifdef SHORE
+        vec2 fr = slope(T1 * p / 190.0) + slope(T2 * p / 57.0) * 0.5;
+        float s = vS + fr.x * 34.0;
+        // three lines of surf creeping in, broken up by noise; faint, as in Mumbai's calm bays
+        float surf = 0.0;
+        for (int i = 0; i < 3; i++) { float c = mod(110.0 - t * 2.6 + float(i) * 36.7, 110.0); surf += (1.0 - smoothstep(0.0, 5.0 + c * 0.05, abs(s - c))) * (1.0 - c / 110.0); }
+        surf *= smoothstep(0.34, 0.6, texture2D(uNoise, T3 * p / 73.0 + t * 0.004).g);
+        vec3 shallow = vec3(0.3, 0.33, 0.25) * uLight;
+        col = mix(shallow + sky * 0.12, col, smoothstep(0.0, 260.0, s) * 0.75 + 0.1);
+        col = mix(col, vec3(0.86, 0.87, 0.84) * max(uLight, 0.2), clamp(surf, 0.0, 1.0) * 0.75);
+        vec3 sand = mix(vec3(0.36, 0.33, 0.27), vec3(0.52, 0.47, 0.37), texture2D(uNoise, p / 260.0).g) * (1.0 - 0.3 * smoothstep(-16.0, 0.0, s)) * uLight;
+        float wet = smoothstep(-3.0, 4.0, s + sin(t * 0.35 + fr.y * 9.0) * 3.0);
+        col = mix(sand, col, wet);
+        alpha = smoothstep(-46.0, -22.0, s) * (1.0 - smoothstep(190.0, 400.0, vS));
+        #endif
+        gl_FragColor = vec4(mix(col, uHor, smoothstep(uFog.x, uFog.y, d)), alpha);
       }`);
   };
-  m.customProgramCacheKey = () => "water";
+  m.customProgramCacheKey = () => "water" + (sea ? "-sea" : "") + (shore ? "-shore" : "");
   return m;
 }
 
@@ -133,6 +179,9 @@ export function waterMaterial(colour = 0x1d4a58) {
 // Simplified coastline of Mumbai and hills nearby, as [latitude, longitude].
 const at = ([la, lo]) => [(lo - LON) * 105250, (la - LAT) * 110650];
 const SEA = [[19.6, 72.0], [19.6, 72.74], [19.47, 72.765], [19.33, 72.8], [19.31, 72.785], [19.24, 72.778], [19.18, 72.795], [19.145, 72.79], [19.135, 72.812], [19.1, 72.8255], [19.07, 72.822], [19.042, 72.818], [19.047, 72.834], [19.035, 72.8385], [19.026, 72.8375], [19.019, 72.8295], [19.0245, 72.8195], [19.0245, 72.8165], [19.019, 72.8172], [19.0127, 72.8164], [19.006, 72.814], [18.975, 72.808], [18.945, 72.796], [18.955, 72.812], [18.93, 72.823], [18.9, 72.805], [18.893, 72.815], [18.93, 72.838], [18.96, 72.855], [19.0, 72.863], [18.998, 72.9], [18.985, 72.93], [19.035, 72.945], [19.1, 72.965], [19.17, 72.985], [19.17, 72.993], [19.06, 73.0], [19.0, 73.03], [18.95, 73.0], [18.88, 72.94], [18.8, 72.88], [18.5, 72.9], [18.5, 72.0]].map(at);
+// the outer sides of that shape are only the edge of the map, not a shore
+const edgeOfMap = ([ax, ay], [bx, by]) => { const far = (x, y) => x < -60000 || y < -60000 || y > 52000; return far(ax, ay) || far(bx, by); };
+const COAST = naturalCoast(SEA, edgeOfMap);
 const HILLS = [[19.215, 72.905, 4200, 430], [19.17, 72.9, 2600, 250], [19.25, 72.93, 3500, 380], [19.036, 72.918, 1300, 290], [19.13, 73.035, 1700, 210], [19.09, 73.045, 1700, 230], [19.02, 73.06, 1600, 190], [19.05, 73.25, 6000, 720], [18.93, 73.2, 5000, 480], [19.2, 73.2, 6500, 760], [19.29, 73.02, 4200, 460], [18.77, 72.98, 4200, 330]].map(([a, b, r, h]) => [...at([a, b]), r, h]);
 function inSea(x, y) {
   let ok = false;
@@ -198,9 +247,11 @@ export function buildSurroundings(extent, { mobile = false, model = null } = {})
   for (let i = 0; i < ix.length; i += 3) if (!(under(ix[i]) && under(ix[i + 1]) && under(ix[i + 2]))) keep.push(ix[i], ix[i + 1], ix[i + 2]);
   geo.setIndex(keep);
   const land = new THREE.Mesh(geo, landMat); land.receiveShadow = false; group.add(land);
-  const shape = new THREE.Shape(SEA.map(([x, y]) => new THREE.Vector2(x, y)));
-  const sg = new THREE.ShapeGeometry(shape); sg.rotateX(-Math.PI / 2); sg.translate(0, -1.6, 0);
-  group.add(new THREE.Mesh(sg, waterMaterial(0x27566a)));
+  const outline = COAST.map((q) => new THREE.Vector2(q.x, q.y));
+  const sg = new THREE.ShapeGeometry(new THREE.Shape(outline)); sg.rotateX(-Math.PI / 2); sg.translate(0, -1.6, 0);
+  group.add(new THREE.Mesh(sg, waterMaterial(0x1f4c5c, { sea: true })));
+  const strip = new THREE.Mesh(shoreStrip(COAST, !THREE.ShapeUtils.isClockWise(outline)), waterMaterial(0x1f4c5c, { shore: true }));
+  strip.position.y = -1.3; group.add(strip);
 
   // The city around the model comes later (see outer-city.js). Its ground is set up now, so
   // each layer gets its place in the stack; it stays hidden until there is something to show.

@@ -7,6 +7,7 @@ import { getHistory, recordHistory } from "../api/_history.js";
 import { getRoutes } from "../api/routes.js";
 import { lookupFr24 } from "../api/fr24.js";
 import { checkDeparture } from "../api/flightaware.js";
+import trackHandler from "../api/track.js";
 import weatherHandler from "../api/weather.js";
 import { getGateMap } from "../api/_gatemap.js";
 const root = path.resolve("public");
@@ -36,6 +37,10 @@ http.createServer(async (req, res) => {
   if (url.pathname === "/api/weather") {
     const fake = { setHeader() {}, status() { return fake; }, json(d) { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(d)); } };
     return weatherHandler(req, fake);
+  }
+  if (url.pathname === "/api/track") {
+    const fake = { setHeader() {}, status() { return fake; }, send(d) { res.writeHead(200, { "content-type": "application/json" }); res.end(d); } };
+    return trackHandler(req, fake);
   }
   if (url.pathname === "/api/history") {
     // ?fake=1 makes up an hour from the live picture, to try the replay locally

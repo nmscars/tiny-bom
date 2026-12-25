@@ -77,13 +77,13 @@ export function buildJetBridges(arms) {
     const c = Math.cos(p.heading), s = Math.sin(p.heading);
     const nose = { x: c, z: -s }, right = { x: s, z: c };
     const cx = p.pos.x, cz = p.pos.z;
-    const side = Math.sign((b.root.x - cx) * right.x + (b.root.y - cz) * right.z) || -1;
+    const side = (b.root.x - cx) * right.x + (b.root.y - cz) * right.z > 6 ? 1 : -1; // the left, unless the bridge is plainly on the right
     const off = door.r + 3.0; // cab centre to the skin, canopy touching it
     const at = new THREE.Vector2(cx + nose.x * door.x + right.x * side * off, cz + nose.z * door.x + right.z * side * off);
     const d = at.distanceTo(b.root);
     if (d < 6 || d > 48) return null;
     let bend = Math.abs(nearAngle(0, angleTo(b.root, at) - b.restAngle, 1));
-    if (bend > 1.35) return null;
+    if (bend > 1.6) return null;
     return { at, d, side, angle: Math.atan2(right.z * side, -right.x * side), floor: THREE.MathUtils.clamp(door.y - 0.05, 1.7, 5.6) };
   }
 

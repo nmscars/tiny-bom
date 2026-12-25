@@ -21,21 +21,22 @@ export function createWindowSeat({ camera, controls, dom, phone = false }) {
   window.addEventListener("pointercancel", stop);
 
   // Local frame: x towards the nose, y up, +z the plane's right-hand side.
-  function place(p) {
+  function place(p, side = s.side, row = s.row, look = s, eye_ = eye, aim_ = aim, up_ = up) {
     const L = p.len || 38, R = p.bodyR || 2, front = L * 0.33, back = -L * 0.3;
-    const x = THREE.MathUtils.lerp(front, back, s.row), y = (p.doorY || 3.6) + R * 0.3;
+    const x = THREE.MathUtils.lerp(front, back, row), y = (p.doorY || 3.6) + R * 0.3;
     const tip = p.wingTip || { x: -L * 0.12, y: y + 1, z: -(p.span || 34) / 2 };
     const half = Math.abs(tip.z);
     // glance towards the outer wing, but never so far round that the cabin wall fills the view
     const lean = THREE.MathUtils.clamp(Math.atan2(tip.x * 0.8 - x, half * 0.72), -0.72, 0.72);
-    const yaw = lean + s.yaw * s.side, tilt = -0.07 + s.pitch;
-    eye.set(x, y, s.side * (R * 1.03 + 0.35));
-    aim.set(eye.x + Math.sin(yaw) * Math.cos(tilt), eye.y + Math.sin(tilt), eye.z + s.side * Math.cos(yaw) * Math.cos(tilt));
+    const yaw = lean + look.yaw * side, tilt = -0.07 + look.pitch;
+    eye_.set(x, y, side * (R * 1.03 + 0.35));
+    aim_.set(eye_.x + Math.sin(yaw) * Math.cos(tilt), eye_.y + Math.sin(tilt), eye_.z + side * Math.cos(yaw) * Math.cos(tilt));
     p.group.updateMatrixWorld(true);
-    eye.applyMatrix4(p.model.matrixWorld); aim.applyMatrix4(p.model.matrixWorld);
+    eye_.applyMatrix4(p.model.matrixWorld); aim_.applyMatrix4(p.model.matrixWorld);
     p.model.getWorldQuaternion(q);
-    up.set(0, 1, 0).applyQuaternion(q);
+    up_.set(0, 1, 0).applyQuaternion(q);
   }
+  const straight = { yaw: 0, pitch: 0 };
 
   return {
     get on() { return s.on; },
@@ -43,6 +44,8 @@ export function createWindowSeat({ camera, controls, dom, phone = false }) {
     set side(v) { s.side = v; s.yaw = 0; },
     set row(v) { s.row = THREE.MathUtils.clamp(v, 0, 1); },
     get row() { return s.row; },
+    // the same view for the automatic camera, without taking the seat
+    pose(p, side, row, e, a, u) { place(p, side, row, straight, e, a, u); a.sub(e).multiplyScalar(220).add(e); },
     plane: () => (s.on ? s.get() : null),
     enter(get) {
       s.get = get; s.yaw = s.pitch = 0;

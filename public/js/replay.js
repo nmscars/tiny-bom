@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { Plane } from "./planes.js";
-import { buildSequence, moverAt, movementsIn, tracksFrom } from "./replay-plan.js";
+import { buildSequence, mergeTrack, moverAt, movementsIn, tracksFrom } from "./replay-plan.js";
 
 // Plays one aircraft's landing and/or take-off again. It draws its own copy of the
 // plane; the live traffic carries on underneath, hidden until the replay is closed.
@@ -33,6 +33,20 @@ export function createReplay({ scene, airport, bridges }) {
     return null;
   }
 
+  // The finer track for one landing or take-off, worked into the same shape as find()'s
+  // answer. Gives back what we already had if it can't be fetched in time.
+  const fetched = new Map();
+  async function detail(hex, kind, at, have = null, ms = 4500) {
+    const min = Math.round(at / 60e3), key = `${hex}:${min}`;
+    if (!fetched.has(key)) fetched.set(key, fetch(`/api/track?hex=${hex}&at=${min}`).then((x) => (x.ok ? x.json() : null)).catch(() => null));
+    const d = await Promise.race([fetched.get(key), new Promise((done) => setTimeout(done, ms))]);
+    if (d && !d.final) setTimeout(() => fetched.delete(key), 90e3);
+    if (!d?.rows?.length) return have;
+    const list = movementsIn(mergeTrack(tracks?.get(hex), d.rows, d));
+    const m = list.filter((q) => q.kind === kind && Math.abs(q.at - at) < 8 * 60e3).sort((a, b) => Math.abs(a.at - at) - Math.abs(b.at - at))[0];
+    return m ? { hex, list, m, min } : have;
+  }
+
   function start(found, { pick, ac, knownGate = null, intl = false, title = "" }) {
     stop();
     const m = pick || found.list[found.list.length - 1];
@@ -42,7 +56,7 @@ export function createReplay({ scene, airport, bridges }) {
     p.ac = { flight: m.flight, t: ac?.t || m.type, r: ac?.r || m.reg, hex: found.hex };
     const seq = p.heli ? null : buildSequence(airport(), found.list, p, { knownGate, pick: m });
     if (!seq) { p.dispose(); return false; }
-    Object.assign(r, { active: true, plane: p, seq, playing: true, rate: 1, leg: null, title });
+    Object.assign(r, { active: true, plane: p, seq, playing: true, rate: 1, leg: null, title, link: `${found.hex}-${found.min ?? Math.round(m.at / 60e3)}-${m.kind[0]}`, fine: seq.legs.some((l) => l.fine) });
     const own = seq.legs.find((l) => l.kind === m.kind) || seq.legs[0];
     seek(own.from);
     return true;
@@ -106,7 +120,7 @@ export function createReplay({ scene, airport, bridges }) {
   const info = () => {
     const leg = r.leg, local = r.t - leg.from, ph = [...leg.phases].reverse().find((q) => q.t <= local + 0.01) || leg.phases[0];
     const p = r.plane;
-    return { chapter: CHAPTER[leg.kind][ph.name] || "", clock: leg.startsAt + local * 1000, ft: p.onGround ? 0 : Math.round(p.pos.y / 0.3048 / 50) * 50, kmh: Math.round(p.mover.speed * 3.6), t: r.t, dur: r.seq.dur };
+    return { phase: ph.name, toEvent: leg.event === null ? Infinity : leg.event - local, chapter: CHAPTER[leg.kind][ph.name] || "", clock: leg.startsAt + local * 1000, ft: p.onGround ? 0 : Math.round(p.pos.y / 0.3048 / 50) * 50, kmh: Math.round(p.mover.speed * 3.6), t: r.t, dur: r.seq.dur };
   };
   // Jump points, one for each stage of the sequence.
   const chapters = () => {
@@ -120,5 +134,5 @@ export function createReplay({ scene, airport, bridges }) {
   };
   // The newest landings and take-offs, for the Board tab.
   const recent = (n = 8) => [...moves].flatMap(([hex, list]) => list.map((m) => ({ hex, m, list }))).sort((a, b) => b.m.at - a.m.at).slice(0, n * 3);
-  return { state: r, load, find, start, stop, seek, tick, info, chapters, recent, get ready() { return !!tracks; } };
+  return { state: r, load, find, detail, start, stop, seek, tick, info, chapters, recent, get ready() { return !!tracks; } };
 }

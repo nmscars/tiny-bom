@@ -25,6 +25,14 @@ export function tracksFrom(snaps) {
   return out;
 }
 
+// Rows from /api/track ([t, lat, lon, ft | "g", track, kt, flight]) laid over what we had.
+export function mergeTrack(rows, fine, { type = "", reg = "" } = {}) {
+  const snaps = fine.map(([t, lat, lon, alt, track, kt, flight]) => ({ t, a: [["x", lat, lon, alt, track, kt, flight, type, reg]] }));
+  const dense = tracksFrom(snaps).get("x") || [];
+  const near = (t) => { let a = 0, b = dense.length; while (a < b) { const m = (a + b) >> 1; if (dense[m].t < t) a = m + 1; else b = m; } return [dense[a - 1], dense[a]].some((q) => q && Math.abs(q.t - t) < 25e3); };
+  return [...dense, ...(rows || []).filter((r) => !near(r.t))].sort((a, b) => a.t - b.t);
+}
+
 // Every landing and take-off found in one aircraft's track, oldest first.
 export function movementsIn(rows) {
   const runs = [];
@@ -138,6 +146,17 @@ function gateFor(ap, move, plane, known) {
   return pool.find((g) => !g.busy) || pool[0] || null;
 }
 
+// Positions a second or two apart are more than the curve needs (and their small wobbles
+// would show): keep one every few hundred metres, and always the last.
+function thin(nodes, apart = 260) {
+  const keep = nodes.filter((n, i, all) => i === 0 || i === all.length - 1 || (n._d = Math.hypot(n.x - all[i - 1].x, n.z - all[i - 1].z)) >= 0);
+  let run = 0;
+  const out = keep.filter((n, i) => { if (i === 0) return true; run += n._d || 0; if (run < apart && i < keep.length - 1) return false; run = 0; return true; });
+  if (out.length > 2 && Math.hypot(out.at(-1).x - out.at(-2).x, out.at(-1).z - out.at(-2).z) < apart * 0.5) out.splice(-2, 1);
+  for (const n of out) delete n._d;
+  nodes.splice(0, nodes.length, ...out);
+}
+
 // Straight-in final approach used when little or nothing of the real one was heard.
 const FINAL_KM = 11;
 
@@ -152,6 +171,7 @@ function arrivalPlan(ap, move, plane, known) {
     const final = 15 + Math.max(0, -along) * 0.0524, u = THREE.MathUtils.clamp((-along - 3000) / 9000, 0, 1);
     nodes.push({ x: r.x, z: r.z, y: final + (heightOf(r) - final) * u, v: THREE.MathUtils.clamp(r.kt * KT, 58, 130), dir: dirOf(r.track), t: r.t, along });
   }
+  thin(nodes);
   // forget anything heard before a long silence
   for (let i = nodes.length - 1; i > 0; i--) if (nodes[i].t - nodes[i - 1].t > 3.2 * MIN) { nodes.splice(0, i); break; }
   const real = nodes.length;
@@ -198,6 +218,8 @@ function departurePlan(ap, move, plane, known) {
     nodes.push({ x: r.x, z: r.z, y: Math.min(y, 10 + d * 0.16), v: THREE.MathUtils.clamp(r.kt * KT, 82, 150), dir: dirOf(r.track), t: r.t });
     if (y > 2300 || d > 24000) break;
   }
+  const heard = nodes.length;
+  thin(nodes);
   const real = nodes.length;
   const start = { ...rot, y: 0, dir: e.dir };
   const air = real ? nodes : made.map((q) => ({ ...q, dir: e.dir }));
@@ -206,7 +228,7 @@ function departurePlan(ap, move, plane, known) {
   const float = { x: rot.x + e.dir.x * 260, z: rot.z + e.dir.y * 260, y: 9, v: 82, dir: e.dir };
   const climb = curve([start, float, ...air]).slice(1);
   const pts = [...plan.pts.slice(0, lift + 1), ...climb].map(({ dir, t, along, ...q }) => q);
-  return { plan: { ...plan, pts: roundCorners(pts), home: gate, wait: gate.bridge ? 14 : 4 }, realPoints: real, anchorT: real ? nodes[0].t : move.at, anchorS: real ? nodes[0] : float };
+  return { plan: { ...plan, pts: roundCorners(pts), home: gate, wait: gate.bridge ? 14 : 4 }, realPoints: heard, anchorT: real ? nodes[0].t : move.at, anchorS: real ? nodes[0] : float };
 }
 
 // ---- a leg, played or scrubbed ------------------------------------------
@@ -229,7 +251,7 @@ function timeLeg(kind, built) {
     m.step(STEP); t += STEP;
   }
   if (kind === "dep") t = Math.max(1, t - 1); // stop while it is still flying away
-  return { kind, plan: built.plan, dur: t, keys, phases, startsAt: built.anchorT - anchor.t * 1000, realPoints: built.realPoints };
+  return { kind, plan: built.plan, dur: t, keys, phases, startsAt: built.anchorT - anchor.t * 1000, realPoints: built.realPoints, event: phases.find((p) => p.name === (kind === "arr" ? "rollout" : "climb"))?.t ?? null };
 }
 export function moverAt(leg, t) {
   const m = new Mover(leg.plan), i = Math.max(0, Math.min(leg.keys.length - 1, Math.floor(t)));
@@ -255,6 +277,7 @@ export function buildSequence(ap, moves, plane, { knownGate = null, pick = null 
     const built = m.kind === "arr" ? arrivalPlan(ap, m, plane, gate) : departurePlan(ap, m, plane, gate);
     if (!built) continue;
     const leg = timeLeg(m.kind, built);
+    leg.fine = m.air.length > 8 && (m.air.at(-1).t - m.air[0].t) / (m.air.length - 1) < 20e3;
     leg.flight = m.flight; leg.from = at; at += leg.dur;
     legs.push(leg);
   }

@@ -64,6 +64,7 @@
     <button id="btn-labels" class="on" aria-pressed="true" title="Show or hide plane labels"><span data-i18n>Labels</span></button>
     <button id="btn-turn" aria-pressed="false" title="Slowly turn the model"><span data-i18n>Turn</span></button>
     <button id="btn-night" aria-pressed="false" title="Day or night. It follows the real sunset in Mumbai until you press it."><span data-i18n>Night</span></button>
+    <button class="btn-sound" aria-pressed="false" title="Engine and airport sounds"><span data-i18n>Sound</span></button>
     <button id="btn-reset" title="Back to the full view"><span data-i18n>Reset</span></button>
     <button id="btn-lang" title="Language / भाषा">English</button>
   </div>
@@ -114,17 +115,24 @@
         <button id="r-play" aria-label="Play or pause">❚❚</button>
         <input id="r-time" type="range" min="0" max="1000" value="0" aria-label="Move through the replay" />
         <button id="r-rate" title="Playback speed">1×</button>
-        <button id="r-seat"><span data-i18n>Window seat</span></button>
       </div>
-      <small id="r-note" data-i18n>Made from positions recorded about once a minute. The path between them, and on the ground, is our best guess.</small>
+      <div class="r-row r-extra">
+        <button id="r-auto" aria-pressed="true" title="Let the camera choose its own views. Drag the picture to take over."><span data-i18n>Auto camera</span></button>
+        <button id="r-seat"><span data-i18n>Window seat</span></button>
+        <button id="r-share"><span data-i18n>Share</span></button>
+        <button class="btn-sound" aria-pressed="false"><span data-i18n>Sound</span></button>
+      </div>
+      <small id="r-note"></small>
     </div>
     <div id="r-window" class="r-row" hidden>
       <button id="r-side"></button>
       <span data-i18n>Front</span>
       <input id="r-slide" type="range" min="0" max="100" value="42" aria-label="Move your seat forward or back" />
       <span data-i18n>Back</span>
+      <button class="btn-sound" id="r-sound2" aria-pressed="false"><span data-i18n>Sound</span></button>
       <button id="r-leave"><span data-i18n>Leave seat</span></button>
     </div>
+    <small id="r-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="https://www.adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL)</small>
   </section>
 
   <nav class="views" aria-label="Camera views">

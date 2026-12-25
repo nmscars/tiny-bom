@@ -232,10 +232,42 @@ export class Airport {
       // how much room there is in front of the door before the terminal wall
       let room = 0;
       while (room < 60 && !within(door.clone().addScaledVector(out, -(room + 0.5)))) room += 0.5;
-      const gate = { door, out, term: term.name, busy: null, bridge: true, room };
+      const gate = { door, out, term: term.name, busy: null, bridge: true, room, lane };
       gates.push(gate);
       addArm(bi, line, gate);
     }
+    // Passengers board on the left. Where the map paired a stand with a bridge on the
+    // plane's right (usually its neighbour's), move the bridge to the stand it belongs to.
+    const armsOf = (g) => data.bridgeArms.filter((a) => a.gate === g);
+    const onLeft = (root, at, away) => (root.y - at.y) * away.x - (root.x - at.x) * away.y > 4; // away: from the nose to the tail
+    // a bridge that starts straight ahead of the nose can still curl round to the left door
+    const dead = (root, at, away) => at.clone().sub(root).dot(away) > 18 && Math.abs((root.y - at.y) * away.x - (root.x - at.x) * away.y) <= 4;
+    const wrong = gates.filter((g) => { const m = g.door.clone().addScaledVector(g.out, 14), a = armsOf(g); return a.length && !a.some((q) => onLeft(q.root, m, g.out)); });
+    const homes = [];
+    for (const g of wrong) {
+      const arm = armsOf(g)[0];
+      let best = null;
+      for (const ln of lanes) {
+        const holder = gates.find((q) => q.lane === ln);
+        const along = THREE.MathUtils.clamp(arm.cab.clone().sub(ln.end).dot(ln.out), -8, 14), door = ln.end.clone().addScaledVector(ln.out, along);
+        // where the front door would be: on the left, a little behind the stand's nose mark
+        const skin = door.clone().addScaledVector(ln.out, 3).add(new THREE.Vector2(-ln.out.y, ln.out.x).multiplyScalar(5));
+        const d = skin.distanceTo(arm.root), turn = Math.abs(arm.cab.clone().sub(arm.root).angleTo(skin.clone().sub(arm.root)));
+        if (d < 6 || d > 42 || Math.min(turn, Math.PI * 2 - turn) > 1.55 || !(onLeft(arm.root, door, ln.out) || dead(arm.root, door, ln.out))) continue;
+        if (!best || d < best.d) best = { ln, holder, door, d };
+      }
+      homes.push({ g, arm, best });
+    }
+    for (const { g } of homes) g.was = { door: g.door, out: g.out, lane: g.lane };
+    for (const { g, arm, best } of homes) {
+      const keeper = best && best.holder && !wrong.includes(best.holder) ? best.holder : null;
+      if (keeper) { arm.gate = keeper; g.bridge = false; } // a big jet there uses it for its second door
+      else if (best) { g.door = best.door; g.out = best.ln.out.clone(); g.lane = best.ln; }
+      else g.bridge = false;
+    }
+    // a stand that lost its bridge this way is still a stand: passengers use steps there
+    for (const { g } of homes) if (g.bridge && !gates.some((q) => q !== g && q.door.distanceTo(g.was.door) < 30) && g.door.distanceTo(g.was.door) > 30)
+      gates.push({ ...g, door: g.was.door, out: g.was.out, lane: g.was.lane, bridge: false, was: undefined });
     // access point: the taxiway node in front of each gate
     for (const g of gates) {
       const front = g.door.clone().addScaledVector(g.out, 70);

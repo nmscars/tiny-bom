@@ -1,5 +1,12 @@
 // On-page words in English, Hindi and Marathi. t("from {c}", { c: "Delhi" }) fills the gaps.
 const HI = {
+  "Auto camera": "ऑटो कैमरा",
+  "Sound": "आवाज़",
+  "In the air this follows recorded positions a few seconds apart. The route on the ground is our best guess.": "हवा में यह कुछ-कुछ सेकंड पर दर्ज स्थितियों के अनुसार चलता है। ज़मीन पर का रास्ता हमारा अनुमान है।",
+  "Fetching the track…": "उड़ान का रास्ता लाया जा रहा है…",
+  "This browser can't play sound here.": "यह ब्राउज़र यहाँ आवाज़ नहीं चला सकता।",
+  "Replay link copied. It should work for about a week.": "लिंक कॉपी हो गया। यह लगभग एक हफ़्ते तक चलना चाहिए।",
+  "That replay isn't available any more. Pick a recent one from the Board.": "वह रीप्ले अब उपलब्ध नहीं है। बोर्ड से कोई हाल की उड़ान चुनें।",
   "Window seat": "खिड़की वाली सीट",
   "Replay": "फिर से देखें",
   "Landing": "लैंडिंग",
@@ -276,6 +283,13 @@ const HI = {
   "A small live model of Mumbai airport": "मुंबई हवाई अड्डे का एक छोटा लाइव मॉडल",
 };
 const MR = {
+  "Auto camera": "ऑटो कॅमेरा",
+  "Sound": "आवाज",
+  "In the air this follows recorded positions a few seconds apart. The route on the ground is our best guess.": "हवेत हे काही सेकंदांच्या अंतराने नोंदवलेल्या स्थानांनुसार चालते. जमिनीवरचा मार्ग हा आमचा अंदाज आहे.",
+  "Fetching the track…": "उड्डाणाचा मार्ग आणत आहोत…",
+  "This browser can't play sound here.": "हा ब्राउझर येथे आवाज वाजवू शकत नाही.",
+  "Replay link copied. It should work for about a week.": "लिंक कॉपी झाली. ती साधारण आठवडाभर चालायला हवी.",
+  "That replay isn't available any more. Pick a recent one from the Board.": "तो रीप्ले आता उपलब्ध नाही. बोर्डवरून अलीकडचे उड्डाण निवडा.",
   "Window seat": "खिडकीची सीट",
   "Replay": "पुन्हा पहा",
   "Landing": "लँडिंग",
