@@ -798,7 +798,7 @@ function syncScheduled() {
   for (const f of list) {
     if (f.dir !== "arr" || !f.time) continue;
     const age = now - f.time;
-    if (age < 5 * 60e3 || age > 4 * 3600e3) continue; // landed 5 min to 4 h ago
+    if (age < 5 * 60e3 || age > 8 * 3600e3) continue; // landed 5 min to 8 h ago
     // Same tail first; failing that, the return leg numbered one away (LH 766 -> LH 767)
     // when the board doesn't say which aircraft flies that departure.
     let d = (f.reg || f.hex) && deps.find((x) => sameAircraftIdentity(f, x) && !claimed.has(x));
@@ -831,7 +831,7 @@ function syncScheduled() {
       const lastRead = Math.max(state.boardFetchedAt || 0, d.faCheckedAt || 0);
       const boardOld = !confirmed || pushbackAt - lastRead > 30 * 60e3;
       if (now < pushbackAt) {
-        if (age <= 3 * 3600e3) want.set(key, { f, d });
+        want.set(key, { f, d }); // it is still waiting for its next flight, however long ago it landed
       } else if (boardOld) {
         if (now - pushbackAt < 3 * 3600e3) want.set(key, { f, d, holding: true });
       } else if (now - pushbackAt < 18 * 60e3) {
@@ -842,7 +842,8 @@ function syncScheduled() {
 
     // If the board has no planned departure time, do not invent one. Known tails
     // can remain parked (night stop/maintenance); unidentifiable arrivals fade out.
-    if (!d && known && age <= 3 * 3600e3) want.set(key, { f, d: null });
+    // One already on this page stays put: only a real take-off should make it go.
+    if (!d && known && (age <= 3 * 3600e3 || fleet.planes.has(key))) want.set(key, { f, d: null });
   }
   askFlightAware(linkedDeps);
   const pushbackQueue = sortPushbackQueue([...leave.entries()].map(([hex, { d }]) => ({ hex, pushbackAt: d.pushbackAt, d })));
