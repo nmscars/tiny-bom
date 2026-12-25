@@ -1119,9 +1119,16 @@ function engines(s, f, w, liv) {
   return { parts, props, fanRotors, reverserPoints };
 }
 
+// Every piece is tagged with the axle (or the nose leg) it belongs to, so close up
+// the wheels can roll and the nose leg can steer.
 function gearGeometry(s, f, w, bottom) {
   const parts = [];
-  const add = (g, color) => parts.push(colorize(clean(g), color));
+  let axle = null, onNose = false;
+  const add = (g, color, detail = false) => {
+    const q = colorize(clean(g), color);
+    q.userData = { axle, nose: onNose, detail };
+    parts.push(q);
+  };
   const rod = (a, b, radius, color, radial = 8) => {
     const from = new THREE.Vector3(a[0], a[1], a[2]);
     const to = new THREE.Vector3(b[0], b[1], b[2]);
@@ -1134,6 +1141,7 @@ function gearGeometry(s, f, w, bottom) {
     add(g, color);
   };
   const wheel = (x, z, r, wdt) => {
+    axle = { key: `${x.toFixed(2)}`, x, r };
     const tire = new THREE.CylinderGeometry(r, r, wdt, 20, 1);
     tire.rotateX(Math.PI / 2);
     tire.translate(x, r, z);
@@ -1152,7 +1160,15 @@ function gearGeometry(s, f, w, bottom) {
       cap.rotateX(Math.PI / 2);
       cap.translate(x, r, z + side * (wdt * 0.59));
       add(cap, "#c2c8cd");
+      // openings in the wheel rim: what makes a turning wheel look like it turns
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2, hole = new THREE.CylinderGeometry(r * 0.09, r * 0.09, Math.max(0.03, wdt * 0.1), 6);
+        hole.rotateX(Math.PI / 2);
+        hole.translate(x + Math.cos(a) * r * 0.52, r + Math.sin(a) * r * 0.52, z + side * (wdt * 0.505));
+        add(hole, i ? "#4a5259" : "#dfe4e7", true);
+      }
     }
+    axle = null;
   };
   const leg = (x, z, h) => {
     const strutR = Math.max(0.055, f.R * 0.06);
@@ -1168,11 +1184,13 @@ function gearGeometry(s, f, w, bottom) {
   const r = Math.max(0.3, f.R * 0.28);
   const noseX = f.L / 2 - f.noseLen * 1.6;
   const noseHeight = bottom + f.R * 0.58;
+  onNose = true;
   leg(noseX, 0, noseHeight);
   rod([noseX + r * 0.62, noseHeight * 0.9, 0], [noseX, r, 0], r * 0.17, "#7e878e");
   rod([noseX - r * 0.95, noseHeight * 0.72, 0], [noseX - r * 0.25, r * 1.35, 0], r * 0.075, "#b9c0c5");
   wheel(noseX, -r * 0.72, r * 0.75, r * 0.72);
   wheel(noseX, r * 0.72, r * 0.75, r * 0.72);
+  onNose = false;
 
   const mainX = s.engPos === "rear" ? w.xLE - w.cr * 0.8 : w.xLE - w.cr * 0.75;
   const baseZ = s.wing === "high" ? f.R * 0.9 : Math.max(f.R * 1.1, s.span * 0.1);
@@ -1214,6 +1232,27 @@ function gearGeometry(s, f, w, bottom) {
     }
   }
   return parts;
+}
+
+// The same undercarriage twice: one simple piece for a distance, and a set of
+// moving parts (legs, nose leg, one piece per axle) for close up.
+function gearSet(parts) {
+  const far = mergeGeometries(parts.filter((q) => !q.userData.detail));
+  const still = mergeGeometries(parts.filter((q) => !q.userData.axle && !q.userData.nose));
+  const axles = new Map();
+  let noseX = 0;
+  for (const q of parts) {
+    const a = q.userData.axle;
+    if (!a) continue;
+    if (q.userData.nose) noseX = a.x;
+    if (!axles.has(a.key)) axles.set(a.key, { x: a.x, r: a.r, nose: q.userData.nose, geos: [] });
+    axles.get(a.key).geos.push(q.clone().translate(-a.x, -a.r, 0));
+  }
+  const nose = mergeGeometries(parts.filter((q) => q.userData.nose && !q.userData.axle).map((q) => q.clone().translate(-noseX, 0, 0)));
+  const list = [...axles.values()].map(({ x, r, nose: n, geos }) => ({ x, r, nose: n, geo: mergeGeometries(geos) }));
+  const mains = list.filter((a) => !a.nose);
+  const mainX = mains.reduce((m, a) => m + a.x, 0) / Math.max(1, mains.length);
+  return { far, still, nose, noseX, axles: list, wheelbase: Math.max(4, noseX - mainX) };
 }
 
 // --------------------------------------------------------------------------
@@ -3008,7 +3047,7 @@ function template(spec, liv, typeKey) {
     const wingTex = wingBody ? wingPicture(typeKey, wingBody, f.R) : null;
     wingBody?.translate(0, lift, 0);
     const paintBody = paint ? fus.clone().translate(0, lift, 0) : null;
-    const gear = mergeGeometries(gearGeometry(spec, f, w, lift - f.R));
+    const gear = gearSet(gearGeometry(spec, f, w, lift - f.R));
     const flightControls = f.wing ? { flaps: [], slats: [], spoilers: [] } : buildFlightControls(spec, w, lift);
     // titles & windows along the body
     const x0 = f.xTail + f.L * 0.02, x1 = f.xNose - f.L * 0.02;
@@ -3072,7 +3111,10 @@ function template(spec, liv, typeKey) {
     const fwdDoor = builtIn && /^AT[47]/.test(typeKey || "") ? Math.min(...(spec.doors || [0.06, 0.94])) : Math.max(...(spec.doors || [0.06, 0.94]));
     const dx = cabinStart + fwdDoor * (cabinEnd - cabinStart), dAt = f.at(dx);
     const stairDoor = { x: dx, y: lift + dAt.cy + Math.cos(1.5) * dAt.rz, z: -(dAt.rz + 0.15), builtIn };
-    t = { stairDoor, body, wingBody, wingTex, paintBody, paintTex, fin: fin.geo, gear, flightControls, fanRotors: eng.fanRotors.map((q) => ({ ...q, y: q.y + lift })), reverserPoints: eng.reverserPoints.map((q) => ({ ...q, y: q.y + lift })), strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), wingTipLights: [{ x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: -w.semi - 0.08 }, { x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: w.semi + 0.08 }], beaconPoints: [{ x: -f.L * 0.12, y: lift + f.R * 0.94, z: 0 }, { x: -f.L * 0.12, y: lift - f.R * 0.94, z: 0 }], landingLightPoints: [{ x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: -(w.z0 + f.R * 0.6) }, { x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: (w.z0 + f.R * 0.6) }], L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
+    // the doors a jet bridge can use, front to back
+    const doors = (spec.doors || [0.06, 0.94]).map((k) => cabinStart + k * (cabinEnd - cabinStart)).sort((a, b) => b - a)
+      .map((x) => { const at = f.at(x); return { x, y: lift + at.cy + Math.cos(1.5) * at.rz, r: at.rz }; });
+    t = { stairDoor, doors, body, wingBody, wingTex, paintBody, paintTex, fin: fin.geo, gear, flightControls, fanRotors: eng.fanRotors.map((q) => ({ ...q, y: q.y + lift })), reverserPoints: eng.reverserPoints.map((q) => ({ ...q, y: q.y + lift })), strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), wingTipLights: [{ x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: -w.semi - 0.08 }, { x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: w.semi + 0.08 }], beaconPoints: [{ x: -f.L * 0.12, y: lift + f.R * 0.94, z: 0 }, { x: -f.L * 0.12, y: lift - f.R * 0.94, z: 0 }], landingLightPoints: [{ x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: -(w.z0 + f.R * 0.6) }, { x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: (w.z0 + f.R * 0.6) }], L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
   }
   cache.set(key, t);
   return t;
@@ -3149,9 +3191,20 @@ export function buildAircraft(ac, airline) {
     group.add(mesh);
     closeDetailMeshes.push(mesh);
   }
-  const gearMesh = new THREE.Mesh(t.gear, bodyMat);
   const gear = new THREE.Group();
-  gear.add(gearMesh);
+  const gearFar = new THREE.Mesh(t.gear.far, bodyMat), gearNear = new THREE.Group(), noseLeg = new THREE.Group();
+  gearNear.add(new THREE.Mesh(t.gear.still, bodyMat), noseLeg);
+  noseLeg.position.x = t.gear.noseX;
+  noseLeg.add(new THREE.Mesh(t.gear.nose, bodyMat));
+  const axles = t.gear.axles.map((a) => {
+    const mesh = new THREE.Mesh(a.geo, bodyMat);
+    mesh.position.set(a.nose ? 0 : a.x, a.r, 0);
+    (a.nose ? noseLeg : gearNear).add(mesh);
+    return { mesh, r: a.r };
+  });
+  gearNear.visible = false;
+  gear.add(gearFar, gearNear);
+  const wheels = { far: gearFar, near: gearNear, noseLeg, axles, wheelbase: t.gear.wheelbase };
   group.add(gear);
   const pushbackTug = buildPushbackTug(t.L);
   group.add(pushbackTug);
@@ -3271,7 +3324,7 @@ export function buildAircraft(ac, airline) {
     return rotor;
   });
   group.traverse((o) => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
-  return { group, rotor: null, gear, pushbackTug, stairTruck, props, fanRotors, reverserPanels, flaps, slats, spoilers, strobeLights, beaconLights, landingLights, closeDetailMeshes, L: t.L, span: t.span, top: t.top, R: t.R, doorY: t.stairDoor ? t.stairDoor.y : null, heli: false };
+  return { group, rotor: null, gear, wheels, doors: t.doors, wingTip: t.wingTipLights?.[0] || null, pushbackTug, stairTruck, props, fanRotors, reverserPanels, flaps, slats, spoilers, strobeLights, beaconLights, landingLights, closeDetailMeshes, L: t.L, span: t.span, top: t.top, R: t.R, doorY: t.stairDoor ? t.stairDoor.y : null, heli: false };
 }
 
 // The soft sky reflection used by the aircraft, shared with the buildings.

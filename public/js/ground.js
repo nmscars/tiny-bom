@@ -136,7 +136,23 @@ export class Airport {
       if (n.distanceTo(back) < 12) return;
       lanes.push({ end: n, out: back.clone().sub(n).normalize(), used: false });
     });
-    data.bridgeLinks = [];
+    // Each gate's bridge ends in an arm that can move (see jet-bridges.js). The
+    // rest of the bridge, up to where the arm is hinged, never moves.
+    data.bridgeArms = [];
+    data.bridgeFixed = data.bridges.map((br) => br);
+    const addArm = (bi, line, gate) => {
+      const cab = line[line.length - 1];
+      let i = line.length - 1;
+      while (i > 0 && line[i - 1].distanceTo(cab) < 10) i--;
+      if (i === 0) return; // too short to move
+      const a = line[i - 1], d = a.distanceTo(cab);
+      // hinge: at a corner of the bridge, or part of the way along a long straight one
+      const root = d > 26 ? cab.clone().lerp(a, 24 / d) : a.clone();
+      const fixed = line.slice(0, i).map((q) => q.clone());
+      if (d > 26) fixed.push(root);
+      data.bridgeFixed[bi] = fixed.length > 1 ? fixed.flatMap((q) => [q.x, -q.y]) : [];
+      data.bridgeArms.push({ gate, root, cab: cab.clone() });
+    };
     for (const [bi, br] of data.bridges.entries()) {
       const s = W(br[0], br[1]), e = W(br[br.length - 2], br[br.length - 1]);
       let term = null, dS = Infinity, dE = Infinity;
@@ -210,21 +226,15 @@ export class Airport {
         out.copy(lane.out);
         door = centre;
       }
-      if (gates.some((g) => g.door.distanceTo(door) < 28)) continue;
-      if (lane) {
-        lane.used = true;
-        // short telescopic arm from the fixed bridge to the side of the fuselage
-        const side = cab.clone().sub(door);
-        const toward = side.clone().sub(out.clone().multiplyScalar(side.dot(out)));
-        if (toward.length() > 4) {
-          const dock = door.clone().addScaledVector(toward.normalize(), 2.6);
-          data.bridgeLinks.push([cab.x, -cab.y, dock.x, -dock.y]);
-        }
-      }
+      const shared = gates.find((g) => g.door.distanceTo(door) < 28);
+      if (shared) { addArm(bi, line, shared); continue; } // a second bridge at the same stand
+      if (lane) lane.used = true;
       // how much room there is in front of the door before the terminal wall
       let room = 0;
       while (room < 60 && !within(door.clone().addScaledVector(out, -(room + 0.5)))) room += 0.5;
-      gates.push({ door, out, term: term.name, busy: null, bridge: true, room });
+      const gate = { door, out, term: term.name, busy: null, bridge: true, room };
+      gates.push(gate);
+      addArm(bi, line, gate);
     }
     // access point: the taxiway node in front of each gate
     for (const g of gates) {
@@ -773,7 +783,8 @@ export class Airport {
       { x: back.x, y: 0, z: back.y, v: 1, rev: true }, // pushback: moving tail-first
     ];
     this.runwayTail(pts, r, e, entry);
-    return { pts, runway: e.name, gate, depart: true, runwaySource };
+    // the jet bridge needs a moment to pull clear before the tug pushes
+    return { pts, runway: e.name, gate, depart: true, runwaySource, wait: gate.bridge ? 13 : 0 };
   }
 
   // taxi along r to the runway entry, line up, roll, lift off and climb away
@@ -857,7 +868,8 @@ export class Mover {
     this.holdingEndS = holdingEnd >= 0 ? this.cum[holdingEnd] : Infinity;
     this.depart = !!plan.depart;
     this.s = 0;
-    this.speed = pts[0].v;
+    this.wait = plan.wait || 0; // seconds to sit still before setting off
+    this.speed = this.wait ? 0 : pts[0].v;
     this.done = false;
   }
 
@@ -869,6 +881,7 @@ export class Mover {
 
   step(dt) {
     if (this.done) return;
+    if (this.wait > 0) { this.wait -= dt; this.speed = 0; return; }
     // Pause an arrival at its planned final hold-short point, never mid-approach.
     if (this.arrivalHoldS !== Infinity && !this.arrivalHoldComplete && this.s >= this.arrivalHoldS - 0.05) {
       this.s = this.arrivalHoldS;
@@ -889,6 +902,8 @@ export class Mover {
     const segLen = Math.max(1e-3, this.cum[i] - this.cum[i - 1]);
     const k = THREE.MathUtils.clamp((this.s - this.cum[i - 1]) / segLen, 0, 1);
     let target = THREE.MathUtils.lerp(this.v[i - 1], this.v[i], k);
+    // take-off power: accelerate steadily from the start of the roll
+    if (this.depart && this.lineupComplete && this.v[i] >= 60 && this.s < this.liftoffS) target = this.v[i];
     // look ahead: brake early for slow points coming up
     for (let j = i; j < this.v.length; j++) {
       const dist = this.cum[j] - this.s;

@@ -96,8 +96,34 @@
     <div class="c-actions">
       <button id="btn-follow"><span data-i18n>Follow</span></button>
       <button id="btn-details"><span data-i18n>Details</span></button>
+      <button id="btn-seat" title="See what a passenger at the window sees"><span data-i18n>Window seat</span></button>
+      <button id="btn-replay" title="Watch this plane's landing or take-off again" hidden><span data-i18n>Replay</span></button>
       <button id="btn-share" title="Copy a link that opens Tiny BOM on this plane"><span data-i18n>Share</span></button>
       <button id="btn-alert" title="Get a chime and a message when this flight lands and reaches its gate" hidden>Alert</button>
+    </div>
+  </section>
+
+  <section id="ride" aria-label="Window seat and replay" hidden>
+    <div class="r-top">
+      <b id="r-title"></b><span id="r-info"></span>
+      <button id="r-close" aria-label="Close">×</button>
+    </div>
+    <div id="r-replay">
+      <div id="r-chapters"></div>
+      <div class="r-row">
+        <button id="r-play" aria-label="Play or pause">❚❚</button>
+        <input id="r-time" type="range" min="0" max="1000" value="0" aria-label="Move through the replay" />
+        <button id="r-rate" title="Playback speed">1×</button>
+        <button id="r-seat"><span data-i18n>Window seat</span></button>
+      </div>
+      <small id="r-note" data-i18n>Made from positions recorded about once a minute. The path between them, and on the ground, is our best guess.</small>
+    </div>
+    <div id="r-window" class="r-row" hidden>
+      <button id="r-side"></button>
+      <span data-i18n>Front</span>
+      <input id="r-slide" type="range" min="0" max="100" value="42" aria-label="Move your seat forward or back" />
+      <span data-i18n>Back</span>
+      <button id="r-leave"><span data-i18n>Leave seat</span></button>
     </div>
   </section>
 

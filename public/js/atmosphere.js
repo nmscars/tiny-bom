@@ -224,6 +224,9 @@ export function buildSurroundings(extent, { mobile = false, model = null } = {})
   return { group, setNight, loadCity };
 }
 
+// The time of day the sky shows. A replay sets it to the moment being replayed.
+export const skyClock = { at: null };
+
 // ---- sky and light -------------------------------------------------------
 export function createAtmosphere(scene, { sun, hemi, ambient }) {
   const u = { uZen: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uStars: { value: 0 }, uCover: { value: 0.2 }, uDisc: { value: 1 }, uTime: { value: 0 }, uNoise: { value: noise() } };
@@ -252,7 +255,7 @@ export function createAtmosphere(scene, { sun, hemi, ambient }) {
   const HAZE = { smoke: [0xcfcac0, 0.25], haze: [0xd3d0c8, 0.2], mist: [0xccd2d6, 0.6], fog: [0xc9ced1, 0.85], rain: [0x9aa5ae, 0.8], storm: [0x7d8790, 0.9] };
 
   function apply({ night, chosen, wx, state }) {
-    let { el, az } = sunPosition(Date.now());
+    let { el, az } = sunPosition(skyClock.at ?? Date.now());
     if (chosen && night && el > -5) { el = -14; az = 140; }
     if (chosen && !night && el < 3) { el = 32; az = 215; }
     const test = new URLSearchParams(location.search).get("sun"); // testing aid: ?sun=3 puts the sun 3 degrees up

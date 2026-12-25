@@ -1,5 +1,5 @@
 import { createTurnaround, scheduledTurnaround } from "./turnaround.js";
-import { buildServiceVehicles, updateServiceVehicles } from "./service-vehicles.js";
+import { buildServiceVehicles, crewMember, updateServiceVehicles } from "./service-vehicles.js";
 import { resolveTaxiwayReservations, taxiwayEdgeKey, taxiwayNodeKey } from "./taxiway-control.js";
 import { aircraftConflict, aircraftFootprintsOverlap } from "./ground-conflict.js";
 import { isImplausibleFixJump } from "./motion-sanity.js";
@@ -66,7 +66,7 @@ const hitGeo = new THREE.SphereGeometry(1, 8, 6);
 const hitMat = new THREE.MeshBasicMaterial({ visible: false });
 
 // ---------- one aircraft ----------
-class Plane {
+export class Plane {
   constructor(ac, scene, fleet) {
     this.hex = ac.hex;
     this.fleet = fleet;
@@ -120,6 +120,11 @@ class Plane {
     this.rotor = m.rotor;
     this.tailRotor = m.tailRotor || null;
     this.gear = m.gear;
+    this.wheels = m.wheels || null;
+    this.doors = m.doors || [];
+    this.wingTip = m.wingTip;
+    this.bodyR = m.R;
+    this.doorY = m.doorY;
     this.props = m.props;
     this.strobeLights = m.strobeLights || [];
     this.beaconLights = m.beaconLights || [];
@@ -134,6 +139,8 @@ class Plane {
     this.stairTruck = m.stairTruck || null;
     this.services = m.heli || this.priv ? null : buildServiceVehicles({ L: m.L, span: m.span, R: m.R, doorY: m.doorY });
     if (this.services) this.model.add(this.services.group);
+    if (this.marshaller) this.scene.remove(this.marshaller);
+    this.marshaller = null; this.walker = null;
     this.gearExtension = 1;
     this.fanSpeed = 8;
     this.lodLevel = -1;
@@ -272,7 +279,9 @@ class Plane {
     let d = target - this.heading;
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
-    const turn = d * Math.min(1, dt * 2);
+    let turn = d * Math.min(1, dt * 2);
+    // a big jet on the ground swings round slowly, it doesn't snap
+    if (this.onGround && this.mover) turn = THREE.MathUtils.clamp(turn, -0.42 * dt, 0.42 * dt);
     this.heading += turn;
     const desiredBank = this.onGround ? 0 : THREE.MathUtils.clamp((-turn / Math.max(dt, 1e-3)) * 2.2, -0.45, 0.45);
     this.bank += (desiredBank - this.bank) * Math.min(1, dt * 2);
@@ -291,6 +300,12 @@ class Plane {
       for (const mesh of this.closeDetailMeshes || []) mesh.visible = lod === 2;
       for (const fan of this.fanRotors || []) fan.visible = lod >= 1;
       this.lodLevel = lod;
+    }
+    // turning wheels only where they can be made out: they cost extra to draw
+    if (this.wheels) {
+      const fine = dist < 420;
+      if (this.wheels.near.visible !== fine) { this.wheels.near.visible = fine; this.wheels.far.visible = !fine; }
+      if (fine) this.turnWheels(dt, turn);
     }
     // Gear comes up soon after lift-off (positive climb, ~100 m up) and goes down
     // again on approach, about 700 m up (roughly 4 km out on the glide path).
@@ -343,6 +358,7 @@ class Plane {
       this.pushbackTug.visible = pushing;
       if (pushing) for (const wheel of this.pushbackTug.userData.wheels || []) wheel.rotation.z += dt * 5.5;
     }
+    this.showCrew(lod, dist, movementPhase, now);
     for (const panel of this.reverserPanels || []) {
       panel.visible = reverserOn;
       panel.position.x += ((panel.userData.stowedX - (reverserOn ? 0.42 : 0)) - panel.position.x) * smooth;
@@ -384,6 +400,43 @@ class Plane {
     }
   }
 
+  // Someone with lit wands guides a plane onto its stand, and one of the crew
+  // walks out beside the tug on pushback. Only made when seen from close by.
+  showCrew(lod, dist, phase, now) {
+    const m = this.mover, close = lod === 2 && dist < 1500 && m && this.plan?.gate && !this.heli;
+    const left = close && !this.departing ? m.total - m.s : Infinity;
+    const guiding = left < 75 && (left > 0.3 || (m.done && this.parkedAt && Date.now() - this.parkedAt < 6000));
+    if (guiding && !this.marshaller) { this.marshaller = crewMember(true); this.scene.add(this.marshaller); }
+    if (this.marshaller) {
+      this.marshaller.visible = guiding;
+      if (guiding) {
+        const pts = m.pts, end = pts[pts.length - 1], g = this.plan.gate.out, k = (this.len || 38) / 2 - 1;
+        this.marshaller.position.set(end.x - g.x * k + g.y * 6.5, 0, end.z - g.y * k - g.x * 6.5);
+        this.marshaller.rotation.set(0, Math.atan2(-g.y, g.x), Math.sin(now / 260) * 0.09);
+      }
+    }
+    const walking = close && phase === "pushback";
+    if (walking && !this.walker) { this.walker = crewMember(); this.model.add(this.walker); }
+    if (this.walker) {
+      this.walker.visible = walking;
+      if (walking) { this.walker.position.set((this.len || 38) / 2 + 1, Math.abs(Math.sin(now / 240)) * 0.06, -5.5); this.walker.rotation.y = Math.PI; }
+    }
+  }
+
+  // Wheels roll at the speed the plane is moving, and the nose leg points into the turn.
+  turnWheels(dt, turn) {
+    const w = this.wheels;
+    if (!w || dt <= 0) return;
+    let v = this.mover ? this.mover.speed : (this.ac?.gs || 0) * KT;
+    if (this.mover?.phase === "pushback") v = -v;
+    const spin = this.onGround ? v : (this.wheelSpin || 0) * Math.max(0, 1 - dt * 0.6); // still turning after lift-off
+    this.wheelSpin = spin;
+    for (const a of w.axles) a.mesh.rotation.z -= (spin / a.r) * dt;
+    const rolling = this.onGround && Math.abs(v) > 0.4;
+    const want = rolling ? THREE.MathUtils.clamp(Math.atan((w.wheelbase * turn) / dt / v), -1.1, 1.1) : this.onGround ? w.noseLeg.rotation.y : 0;
+    w.noseLeg.rotation.y += (want - w.noseLeg.rotation.y) * Math.min(1, dt * 3);
+  }
+
   // Hidden planes keep being tracked (so they appear smoothly) but aren't drawn.
   setShown(v) {
     if (v && this.shown === false) { this.trailPts = []; this.trailGeo.setDrawRange(0, 0); }
@@ -395,6 +448,7 @@ class Plane {
   dispose() {
     this.scene.remove(this.group);
     this.scene.remove(this.trail);
+    if (this.marshaller) this.scene.remove(this.marshaller);
     this.trailGeo.dispose();
     this.trail.material.dispose();
     this.disposeModelResources();

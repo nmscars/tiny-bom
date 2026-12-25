@@ -1,0 +1,72 @@
+import * as THREE from "three";
+
+// The view from a passenger's window: the camera rides along just outside the
+// cabin wall, looking out over the wing. A slider moves the seat from front to
+// back, a button swaps sides, and dragging looks around.
+export function createWindowSeat({ camera, controls, dom, phone = false }) {
+  const s = { on: false, get: null, side: -1, row: 0.42, yaw: 0, pitch: 0, saved: null };
+  const eye = new THREE.Vector3(), aim = new THREE.Vector3(), up = new THREE.Vector3(), q = new THREE.Quaternion();
+  let drag = null;
+
+  const down = (e) => { if (s.on) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: s.yaw, pitch: s.pitch }; } };
+  const move = (e) => {
+    if (!s.on || !drag || drag.id !== e.pointerId) return;
+    s.yaw = THREE.MathUtils.clamp(drag.yaw + ((e.clientX - drag.x) / window.innerWidth) * 1.7, -1.15, 1.15);
+    s.pitch = THREE.MathUtils.clamp(drag.pitch + ((e.clientY - drag.y) / window.innerHeight) * 1.1, -0.55, 0.5);
+  };
+  const stop = () => { drag = null; };
+  dom.addEventListener("pointerdown", down);
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", stop);
+  window.addEventListener("pointercancel", stop);
+
+  // Local frame: x towards the nose, y up, +z the plane's right-hand side.
+  function place(p) {
+    const L = p.len || 38, R = p.bodyR || 2, front = L * 0.33, back = -L * 0.3;
+    const x = THREE.MathUtils.lerp(front, back, s.row), y = (p.doorY || 3.6) + R * 0.3;
+    const tip = p.wingTip || { x: -L * 0.12, y: y + 1, z: -(p.span || 34) / 2 };
+    const half = Math.abs(tip.z);
+    // glance towards the outer wing, but never so far round that the cabin wall fills the view
+    const lean = THREE.MathUtils.clamp(Math.atan2(tip.x * 0.8 - x, half * 0.72), -0.72, 0.72);
+    const yaw = lean + s.yaw * s.side, tilt = -0.07 + s.pitch;
+    eye.set(x, y, s.side * (R * 1.03 + 0.35));
+    aim.set(eye.x + Math.sin(yaw) * Math.cos(tilt), eye.y + Math.sin(tilt), eye.z + s.side * Math.cos(yaw) * Math.cos(tilt));
+    p.group.updateMatrixWorld(true);
+    eye.applyMatrix4(p.model.matrixWorld); aim.applyMatrix4(p.model.matrixWorld);
+    p.model.getWorldQuaternion(q);
+    up.set(0, 1, 0).applyQuaternion(q);
+  }
+
+  return {
+    get on() { return s.on; },
+    get side() { return s.side; },
+    set side(v) { s.side = v; s.yaw = 0; },
+    set row(v) { s.row = THREE.MathUtils.clamp(v, 0, 1); },
+    get row() { return s.row; },
+    plane: () => (s.on ? s.get() : null),
+    enter(get) {
+      s.get = get; s.yaw = s.pitch = 0;
+      if (!s.on) s.saved = { fov: camera.fov, near: camera.near };
+      s.on = true; controls.enabled = false;
+    },
+    leave() {
+      if (!s.on) return;
+      s.on = false; controls.enabled = true; drag = null;
+      camera.fov = s.saved.fov; camera.near = s.saved.near; camera.up.set(0, 1, 0); camera.clearViewOffset(); camera.updateProjectionMatrix();
+    },
+    // Puts the camera at the window. False when the plane has gone.
+    update() {
+      const p = s.get();
+      if (!p) return false;
+      place(p);
+      camera.position.copy(eye); camera.up.copy(up); camera.lookAt(aim);
+      controls.target.copy(eye).add(aim.sub(eye).multiplyScalar(220));
+      const fov = window.innerWidth < window.innerHeight ? 78 : 58, near = phone ? 1.1 : 0.5;
+      if (camera.fov !== fov || camera.near !== near) { camera.fov = fov; camera.near = near; camera.clearViewOffset(); camera.updateProjectionMatrix(); }
+      // tall phone screens: raise the picture so the controls don't sit over the wing
+      const w = window.innerWidth, h = window.innerHeight;
+      if (w < h) camera.setViewOffset(w, h, 0, Math.round(h * 0.11), w, h); else if (camera.view?.enabled) camera.clearViewOffset();
+      return true;
+    },
+  };
+}

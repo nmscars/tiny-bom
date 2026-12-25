@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/BufferGeometryUtils.js";
 
 // Ground-handling vehicles that drive up to a parked plane for each stage of
 // its turnaround and leave again: a belt loader with baggage carts at the rear
@@ -47,6 +48,9 @@ function beltLoader(h) {
   box(g, 5.0, 0.5, 1.6, yellow, 0, 0.6, 0);
   const run = Math.hypot(6.5, h - 0.9), belt = box(g, run, 0.15, 0.9, dark, -0.4, (h + 0.9) / 2, 0);
   belt.rotation.z = -Math.atan2(h - 0.9, 6.5); // high end at the back (-x) where the hold door is
+  // suitcases riding up the belt
+  g.userData.bags = ["#8c2f39", "#2f5d8c", "#3d3d3d", "#b0793a"].map((c, i) => box(g, 0.7, 0.42, 0.5, mat("bag" + i, c), 0, 0, 0));
+  g.userData.beltH = h;
   box(g, 1.2, 1.1, 1.4, yellow, 1.8, 1.4, 0);
   wheels(g, [1.7, -1.6], 0.75, 0.38);
   return g;
@@ -71,6 +75,30 @@ function apronBus() {
   return g;
 }
 
+// ---- ground crew: small figures in orange vests. "wave" holds two lit wands up.
+const tint = (g, hex) => { const c = new THREE.Color(hex), a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) c.toArray(a, i); g.setAttribute("color", new THREE.BufferAttribute(a, 3)); return g; };
+const crewMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+const crewGeo = {};
+function crewShape(wave) {
+  const b = (w, h, d, x, y, z, c, rx = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (rx) { g.translate(0, h / 2, 0); g.rotateX(rx); } return tint(g.translate(x, y, z), c); };
+  const parts = [
+    b(0.17, 0.82, 0.17, 0, 0.41, -0.11, "#24364f"), b(0.17, 0.82, 0.17, 0, 0.41, 0.11, "#24364f"),
+    b(0.27, 0.62, 0.46, 0, 1.12, 0, "#ff7a1f"), b(0.28, 0.07, 0.47, 0, 1.05, 0, "#f2f3e4"), b(0.28, 0.07, 0.47, 0, 1.27, 0, "#f2f3e4"),
+    tint(new THREE.SphereGeometry(0.13, 10, 8).translate(0, 1.58, 0), "#8a5a3c"), tint(new THREE.SphereGeometry(0.145, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.6, 0), "#f0c419"),
+  ];
+  for (const s of [-1, 1]) {
+    if (wave) { parts.push(b(0.12, 0.6, 0.12, 0.05, 1.36, s * 0.28, "#ff7a1f", s * 0.55), b(0.06, 0.55, 0.06, 0.08, 1.86, s * 0.58, "#ff4a26", s * 0.2)); }
+    else parts.push(tint(new THREE.BoxGeometry(0.12, 0.6, 0.12).rotateZ(0.35).translate(0.1, 1.1, s * 0.3), "#ff7a1f"));
+  }
+  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+}
+export function crewMember(wave = false) {
+  const key = wave ? "wave" : "stand";
+  const m = new THREE.Mesh(crewGeo[key] ||= crewShape(wave), crewMat);
+  m.castShadow = true;
+  return m;
+}
+
 // park: where it stops ([x, z] in the plane's frame), face: its heading when
 // parked, from: the direction it drives in from (unit [x, z]).
 export function buildServiceVehicles({ L = 38, span = 36, R, doorY } = {}) {
@@ -86,8 +114,12 @@ export function buildServiceVehicles({ L = 38, span = 36, R, doorY } = {}) {
   };
   const aftX = -L * 0.27, fwdX = L * 0.3;
   // baggage: belt loader square to the fuselage at the aft hold, carts alongside
-  add("baggage", beltLoader(holdY), [aftX, r + 4.2], -Math.PI / 2, [0.3, 1]);
+  add("baggage", beltLoader(holdY), [aftX, r + 3.7], -Math.PI / 2, [0.3, 1]);
   add("baggage", cartTrain(), [aftX - 2, r + 11], 0, [-1, 0.25], 50);
+  // two people loading: one feeding the belt, one at the carts
+  add("baggage", crewMember(), [aftX + 1.1, r + 8.3], Math.PI * 0.9, [0.5, 1], 30);
+  add("baggage", crewMember(), [aftX - 2.2, r + 9.2], Math.PI * 0.3, [-0.6, 1], 34);
+  add("fuel", crewMember(), [L * 0.1 - 5.6, Math.max(r + 7, span * 0.3) - 0.6], Math.PI / 2, [0.6, 1], 30);
   // fuel: truck parked parallel under the right wing, pointing to the nose
   add("fuel", fuelTruck(), [L * 0.1, Math.max(r + 7, span * 0.3)], 0, [1, 0.4]);
   // catering: box end against the front right door
@@ -120,6 +152,10 @@ export function updateServiceVehicles(sv, wanted, dt) {
     const leaving = v.k < k0;
     m.rotation.y = !moving ? v.face : leaving ? travel + Math.PI : v.k > 0.85 ? v.face : travel;
     const u = m.userData;
+    if (u.bags) {
+      u.run = (u.run || 0) + (v.k >= 1 ? dt * 0.09 : 0);
+      u.bags.forEach((b, i) => { const q = (u.run + i / u.bags.length) % 1, h = u.beltH; b.position.set(2.7 - q * 6.2, 0.9 + (h - 0.9) * q + 0.32, 0); b.rotation.z = -Math.atan2(h - 0.9, 6.5); });
+    }
     if (u.lift) {
       const up = v.k >= 1 ? Math.min(1, (u.liftT = (u.liftT || 0) + dt / 6)) : (u.liftT = Math.max(0, (u.liftT || 0) - dt / 3));
       const y = 1.0 + (Math.max(1, u.sill - 1.2) - 1.0) * ease(up);

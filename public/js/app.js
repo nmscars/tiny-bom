@@ -13,7 +13,9 @@ import { matchesFlightSearch } from "./flight-search.js";
 import { summarizeTraffic } from "./traffic-summary.js";
 import { describeFeedHealth, describeFeedFailure } from "./feed-health.js";
 import { nextTabIndex } from "./tab-navigation.js";
-import { createAtmosphere } from "./atmosphere.js";
+import { createAtmosphere, skyClock } from "./atmosphere.js";
+import { createReplay } from "./replay.js";
+import { createWindowSeat } from "./window-seat.js";
 import { createWeather, describeWeather, isDarkInMumbai } from "./weather.js";
 import { describeWeatherFreshness } from "./weather-freshness.js";
 import { summarizeGroundTraffic } from "./ground-traffic-summary.js";
@@ -71,7 +73,7 @@ const sunDir = new THREE.Vector3();
 const sunTest = new URLSearchParams(location.search).get("sun"); // testing aid, see atmosphere.js
 let nightMode = sunTest ? +sunTest < -4 : isDarkInMumbai();
 let nightChosen = false;
-setInterval(() => { if (!nightChosen && !sunTest) setNightMode(isDarkInMumbai()); }, 60 * 1000); // the light changes through the day
+setInterval(() => { if (!nightChosen && !sunTest) setNightMode(isDarkInMumbai(skyClock.at ?? Date.now())); }, 60 * 1000); // the light changes through the day
 let airportInfo = null;
 let airportTick = () => {};
 function setNightMode(enabled) {
@@ -92,7 +94,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = !reduceMotion;
 controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI * 0.47;
-controls.minDistance = 60;
+controls.minDistance = 26;
 controls.maxDistance = 26000;
 controls.autoRotateSpeed = 0.5;
 controls.screenSpacePanning = false;
@@ -245,7 +247,7 @@ function updateLabels() {
   for (const [hex, el] of labelEls) if (!fleet.planes.has(hex)) { el.remove(); labelEls.delete(hex); }
   for (const p of fleet.planes.values()) {
     const el = labelFor(p.hex);
-    const show = p.shown !== false && (state.labels || p.hex === state.selected);
+    const show = p.shown !== false && p.group.visible && !seat.on && (state.labels || p.hex === state.selected);
     v3.copy(p.pos);
     v3.y += ((p.height || 12) + 3) * p.group.scale.y;
     v3.project(camera);
@@ -1149,7 +1151,7 @@ function renderCard() {
   $("#card").style.setProperty("--c", p.color);
   const rt = $("#c-route");
   if (from && to) {
-    rt.innerHTML = `<div><b>${from.code}</b><span>${t(city(from.city))}</span></div><i></i><div><b>${to.code}</b><span>${t(city(to.city))}</span></div>${came ? `<small>${came}</small>` : ""}`;
+    rt.innerHTML = `<div><b>${from.code || "—"}</b><span>${t(city(from.city))}</span></div><i></i><div><b>${to.code || "—"}</b><span>${t(city(to.city))}</span></div>${came ? `<small>${came}</small>` : ""}`;
   } else {
     rt.innerHTML = `<div class="unknown">${ac.flight ? t("Route not published. It's keeping secrets.") : t("No flight number, so no route. Probably a local hop.")}</div>`;
   }
@@ -1160,6 +1162,8 @@ function renderCard() {
   ab.hidden = !watchKey || (p.onGround && !p.mover) || classify(p) === "dep" || !!p.departing;
   ab.classList.toggle("on", !!(watchKey && watches.has(watchKey)));
   ab.textContent = watchKey && watches.has(watchKey) ? t("Alert on") : t("Alert");
+  $("#btn-replay").hidden = !replayable(p);
+  $("#btn-seat").hidden = !!p.heli;
   const kt = p.mover ? p.mover.speed / 0.514444 : ac.gs ?? 0;
   const kmh = Math.round(kt * 1.852);
   const rate = p.mover ? null : ac.baro_rate ?? ac.geom_rate;
@@ -1401,7 +1405,8 @@ function renderBoard(ul) {
       <span class="f">${esc(f.label || f.num || f.cs)}</span>
       <span class="w">${t(f.dir === "arr" ? "from {c}" : "to {c}", { c: where ? esc(city(where)) : "?" })}</span>
       <span class="bn ${note.cls}">${note.text.endsWith(" late") ? t("{d} late", { d: note.text.slice(0, -5).replace("min", t("min")).replace(" h ", ` ${t("h")} `) }) : t(note.text)}</span></button></li>`;
-  }).join("") + warnLi);
+  }).join("") + recentReplays() + warnLi);
+  replay.load();
   state.boardShown = rows.map((r) => r.f);
 }
 
@@ -1582,6 +1587,12 @@ $("#list").addEventListener("click", (e) => {
   if (bell) {
     const f = state.boardShown?.[+bell.dataset.bell];
     if (f) toggleWatch(f.num || f.cs || f.label, f.label || f.num || f.cs);
+    return;
+  }
+  const again = e.target.closest("button[data-replay]");
+  if (again) {
+    const row = state.replayShown?.[+again.dataset.replay];
+    if (row) playReplay(row, { pick: row.m, p: fleet.planes.get(row.hex) || null, title: prettyFlight(row.m.flight) });
     return;
   }
   const bb = e.target.closest("button[data-board]");
@@ -1777,6 +1788,7 @@ const ndc = new THREE.Vector2();
 let downAt = null;
 renderer.domElement.addEventListener("pointerdown", (e) => { downAt = [e.clientX, e.clientY]; });
 renderer.domElement.addEventListener("pointerup", (e) => {
+  if (seat.on || replay.state.active) return;
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
   ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
@@ -1890,6 +1902,7 @@ $("#btn-details").addEventListener("click", (e) => {
   e.currentTarget.textContent = on ? t("Less") : t("Details");
 });
 document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => {
+  closeRide();
   state.follow = null;
   $("#btn-follow").classList.remove("on");
   VIEWS[b.dataset.view]();
@@ -1957,6 +1970,156 @@ function toast(msg) {
   }, 3600);
 }
 
+// ---------------- window seat and replay ----------------
+const seat = createWindowSeat({ camera, controls, dom: renderer.domElement, phone: isMobileDevice });
+const replay = createReplay({ scene, airport: () => fleet.airport, bridges: () => airportInfo?.bridges });
+const ride = $("#ride");
+const rideOpen = () => seat.on || replay.state.active;
+let rideFrom = null; // the live plane to go back to afterwards
+
+const replayFor = (p) => (p && !p.heli ? replay.find({ hex: p.ac?.hex || p.hex, reg: p.ac?.r || aircraftRegistry.get(p.hex)?.registration, flight: p.ac?.flight }) : null);
+// Only offered once there is a finished landing, or a take-off, to show.
+const replayable = (p) => !!replayFor(p) && !(p.mover?.phase === "approach");
+
+function showRide() {
+  const on = rideOpen();
+  document.body.classList.toggle("riding", on);
+  document.body.classList.toggle("seated", seat.on);
+  ride.hidden = !on;
+  $("#r-replay").hidden = !replay.state.active;
+  $("#r-window").hidden = !seat.on;
+  $("#r-seat").hidden = seat.on;
+  $("#r-side").textContent = "⇄ " + t(seat.side < 0 ? "Left side" : "Right side");
+  $("#r-slide").value = Math.round(seat.row * 100);
+}
+function chase(p, ms) {
+  // from behind and a little to one side, near enough to see the wheels
+  const k = Math.max(0.6, p.size), back = new THREE.Vector3(-Math.cos(p.heading), 0, Math.sin(p.heading));
+  const side = new THREE.Vector3(Math.sin(p.heading), 0, Math.cos(p.heading));
+  flyTo(p.pos.clone(), back.multiplyScalar(105 * k).addScaledVector(side, -62 * k).add(new THREE.Vector3(0, 40 * k, 0)), ms);
+}
+function takeSeat() {
+  const live = state.selected;
+  const get = replay.state.active ? () => replay.state.plane : () => fleet.planes.get(live) || null;
+  if (!get()) return;
+  if (!replay.state.active) rideFrom = live;
+  seat.enter(get);
+  openSheet(null); showRide();
+}
+function leaveSeat() {
+  const p = seat.plane();
+  seat.leave();
+  showRide();
+  if (p) { lastFollowPos = null; controls.target.copy(p.pos); chase(p, 900); if (!replay.state.active && fleet.planes.has(p.hex)) { state.follow = p.hex; $("#btn-follow").classList.add("on"); } }
+  else VIEWS.home();
+}
+async function playReplay(found, { pick = null, p = null, title = "" } = {}) {
+  if (!found) return;
+  const latest = found.list[found.list.length - 1];
+  const gate = p?.plan?.gate && (!pick || pick === latest) ? p.plan.gate.home || p.plan.gate : null;
+  const ac = p?.ac ? { t: p.ac.t, r: p.ac.r, category: p.ac.category, liveryVariant: p.ac.liveryVariant, flight: (pick || latest).flight || p.ac.flight } : { flight: (pick || latest).flight };
+  rideFrom = p?.hex || null;
+  const name = title || (p ? flightLabel(p)?.replace("?", "") : null) || prettyFlight(ac.flight) || (pick || latest).reg;
+  if (seat.on) seat.leave();
+  closeCard(); openSheet(null);
+  if (!replay.start(found, { pick, ac, knownGate: gate, intl: p?.intl, title: name })) return toast(t("We don't have enough recorded for that one."));
+  $("#r-chapters").replaceChildren(...replay.chapters().map((c) => {
+    const b = document.createElement("button");
+    b.textContent = t(c.name); b.onclick = () => { jump(c.t); replay.state.playing = true; };
+    b._c = c;
+    return b;
+  }));
+  setSky(); showRide();
+  chase(replay.state.plane, 1200);
+}
+function jump(at) {
+  const before = replay.state.plane.pos.clone(), h = replay.state.plane.heading;
+  replay.seek(at);
+  setSky();
+  // a long jump: come round behind the plane again rather than keep the old angle
+  if (!seat.on && (before.distanceTo(replay.state.plane.pos) > 400 || Math.abs(h - replay.state.plane.heading) > 0.8)) { lastFollowPos = null; chase(replay.state.plane, 1); }
+}
+// The sky shows the time of day being replayed (a finished landing may have been at dusk).
+let skyFor = null;
+function setSky() {
+  const at = replay.state.active ? replay.info().clock : null;
+  if (at === null ? skyFor === null : skyFor !== null && Math.abs(at - skyFor) < 4 * 60e3) return;
+  skyFor = skyClock.at = at;
+  if (!nightChosen && !sunTest) setNightMode(isDarkInMumbai(at ?? Date.now()));
+}
+function closeRide() {
+  if (!rideOpen()) return;
+  if (seat.on) seat.leave();
+  const back = rideFrom;
+  if (replay.state.active) {
+    replay.stop();
+    for (const p of fleet.planes.values()) { p.group.visible = p.trail.visible = p.shown !== false; }
+    setSky();
+  }
+  rideFrom = null; lastFollowPos = null; showRide();
+  if (back && fleet.planes.has(back)) select(back, true); else VIEWS.home();
+}
+// During a replay the live planes that are moving, or standing where the replayed
+// plane goes, step out of the picture.
+function hideForReplay() {
+  const me = replay.state.plane, ap = fleet.airport, gate = me.plan.gate, spot = ap.footprint(gate, me.span, me.len);
+  for (const p of fleet.planes.values()) {
+    const g = p.plan?.gate;
+    const still = p.onGround && p.mover?.done && g;
+    p.group.visible = !!(still && p.shown !== false && g.door !== gate.door && !ap.clash(spot, ap.footprint(g, p.span, p.len)));
+    p.trail.visible = false;
+  }
+}
+function drawRide(now) {
+  const s = replay.state, p = s.active ? s.plane : seat.plane();
+  if (!p || now - (ride._at || 0) < 150) return;
+  ride._at = now;
+  if (s.active) {
+    const i = replay.info();
+    $("#r-title").textContent = s.title;
+    $("#r-info").textContent = [`${t("Replay")} · ${clock(i.clock)}`, i.ft ? `${i.ft.toLocaleString("en-IN")} ${t("ft")}` : t("On the ground"), `${i.kmh} ${t("km/h")}`].join(" · ");
+    $("#r-play").textContent = s.playing ? "❚❚" : "▶";
+    $("#r-rate").textContent = `${s.rate}×`;
+    if (!ride._drag) $("#r-time").value = Math.round((i.t / i.dur) * 1000);
+    let cur = null;
+    for (const b of $("#r-chapters").children) if (b._c.t <= i.t + 0.3) cur = b;
+    for (const b of $("#r-chapters").children) if (b.classList.toggle("on", b === cur) && b !== ride._cur) { ride._cur = b; b.parentNode.scrollTo?.({ left: b.offsetLeft - 40, behavior: "smooth" }); }
+    setSky();
+  } else {
+    const kt = p.mover ? p.mover.speed / 0.514444 : p.ac?.gs || 0;
+    $("#r-title").textContent = p.ac?.flight ? flightLabel(p) : p.ac?.r || "";
+    $("#r-info").textContent = [p.onGround ? t("On the ground") : `${(Math.round(p.pos.y / 0.3048 / 50) * 50).toLocaleString("en-IN")} ${t("ft")}`, `${Math.round(kt * 1.852)} ${t("km/h")}`].join(" · ");
+  }
+}
+$("#btn-seat").addEventListener("click", takeSeat);
+$("#btn-replay").addEventListener("click", () => { const p = fleet.planes.get(state.selected); if (p) playReplay(replayFor(p), { p }); });
+$("#r-seat").addEventListener("click", takeSeat);
+$("#r-leave").addEventListener("click", leaveSeat);
+$("#r-close").addEventListener("click", closeRide);
+$("#r-side").addEventListener("click", () => { seat.side = -seat.side; showRide(); });
+$("#r-slide").addEventListener("input", (e) => { seat.row = e.target.value / 100; });
+$("#r-play").addEventListener("click", () => { const s = replay.state; if (!s.playing && s.t >= s.seq.dur - 0.1) jump(0); s.playing = !s.playing; ride._at = 0; });
+$("#r-rate").addEventListener("click", () => { const s = replay.state, all = [1, 2, 4, 8]; s.rate = all[(all.indexOf(s.rate) + 1) % all.length]; ride._at = 0; });
+$("#r-time").addEventListener("input", (e) => { ride._drag = true; jump((e.target.value / 1000) * replay.state.seq.dur); });
+$("#r-time").addEventListener("change", () => { ride._drag = false; });
+window.addEventListener("keydown", (e) => {
+  if (!rideOpen() || /INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== "range") return;
+  if (e.key === "Escape") { if (seat.on) leaveSeat(); else closeRide(); }
+  if (e.key === " " && replay.state.active && e.target.tagName !== "BUTTON") { e.preventDefault(); $("#r-play").click(); }
+});
+window.__ride = { seat, replay, info: () => airportInfo, playReplay, takeSeat, jump, closeRide }; // handy for debugging
+
+// The Board tab's list of finished landings and take-offs that can be watched again.
+function recentReplays() {
+  if (!replay.ready) return "";
+  const rows = replay.recent().filter(({ m }) => airlineFor(m.flight) && matchesFlightSearch(state.search, m.flight, prettyFlight(m.flight), m.reg)).slice(0, 8);
+  state.replayShown = rows;
+  if (!rows.length) return "";
+  return `<li class="again"><h3>${t("Watch again")}</h3></li>` + rows.map(({ m }, i) => `<li class="brow-li"><button data-replay="${i}" class="brow" title="${t("Replay")}">
+      <span class="bt">${hmIST(m.at)}</span><span class="bd">▶</span><span class="f">${prettyFlight(m.flight)}</span>
+      <span class="w">${typeName(m.type) || ""}</span><span class="bn">${t(m.kind === "arr" ? "Landed" : "Departed")}</span></button></li>`).join("");
+}
+
 // ---------------- resize & loop ----------------
 window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -2018,15 +2181,20 @@ function frame(now) {
   // estimated planes on by the time we missed, and jump live ones to where they are now.
   if (real > 1) fleet.fastForward(real - dt);
   fleet.tick(dt, camera, state.labels);
+  const rp = replay.state;
+  let replayDt = 0;
+  if (rp.active) { replayDt = replay.tick(dt, camera); hideForReplay(); }
   airportTick(now, dt, fleet.planes);
+  airportInfo?.bridges?.tick(rp.active && replayDt ? replayDt : dt, rp.active ? [...[...fleet.planes.values()].filter((p) => p.group.visible), rp.plane] : fleet.planes.values());
   weather.tick(dt, controls.target, camera.position.distanceTo(controls.target));
   placeRouteTag();
 
   // follow mode: carry the camera along with the plane, but let the user orbit
-  const fp = state.follow && fleet.planes.get(state.follow);
+  const fp = rp.active ? rp.plane : state.follow && fleet.planes.get(state.follow);
   // a different plane (or the same flight handed to a new record): start afresh,
   // or the distance between the two would be added to the camera as a jump
-  if (state.follow !== lastFollowHex) { lastFollowPos = null; lastFollowHex = state.follow; }
+  const followKey = rp.active ? rp.plane.hex : state.follow;
+  if (followKey !== lastFollowHex) { lastFollowPos = null; lastFollowHex = followKey; }
   if (fp) {
     if (lastFollowPos && !tween) {
       const delta = fp.pos.clone().sub(lastFollowPos);
@@ -2055,17 +2223,25 @@ function frame(now) {
     if (Math.floor(now / 1000) !== Math.floor((now - dt * 1000) / 1000)) renderCard();
   }
 
-  stepTween(now);
-  stepCamPad(dt);
-  controls.update();
-  keepPlaneInView(now);
+  if (seat.on) {
+    tween = null;
+    ring.visible = drop.visible = routeLine.visible = false; routeTag.hidden = true;
+    if (!seat.update()) { leaveSeat(); toast(t("That plane has left the model, so we've put you back outside.")); }
+  }
+  if (!seat.on) {
+    stepTween(now);
+    stepCamPad(dt);
+    controls.update();
+    keepPlaneInView(now);
+  }
+  if (rideOpen()) drawRide(now);
   // shadow camera follows the view target so shadows stay crisp where you look
   sun.target.position.set(controls.target.x * 0.5, 0, controls.target.z * 0.5);
   sun.position.copy(sun.target.position).addScaledVector(sunDir.copy(atmosphere.light), 7500);
   atmosphere.tick(now);
   // keep fine ground markings steady when looking from far away
-  const near = THREE.MathUtils.clamp(camera.position.y * 0.05, 5, 220);
-  if (Math.abs(near - camera.near) > camera.near * 0.15) { camera.near = near; camera.updateProjectionMatrix(); }
+  const near = Math.max(2, Math.min(THREE.MathUtils.clamp(camera.position.y * 0.05, 5, 220), camera.position.distanceTo(controls.target) * 0.2));
+  if (!seat.on && Math.abs(near - camera.near) > camera.near * 0.15) { camera.near = near; camera.updateProjectionMatrix(); }
   // Shadows creep along slowly: phones refresh them every third picture.
   if (isMobileDevice) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = shadowTurn++ % 3 === 0; }
   renderer.render(scene, camera);
@@ -2168,6 +2344,7 @@ async function boot() {
     }
   };
   setupViews(info);
+  setTimeout(() => replay.load().then(renderCard), 9000); // so the Replay button is ready
   requestAnimationFrame(frame);
   VIEWS.home();
   loadWeather();

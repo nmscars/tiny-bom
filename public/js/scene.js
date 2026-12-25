@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { loadTerminal2, loadTerminal1, loadTower, loadHangars, buildCity, buildLandmark } from "./buildings.js";
 import { surface, waterMaterial, buildSurroundings } from "./atmosphere.js";
 import { buildPowaiLake, buildSeaLink, withBkcTowers } from "./landmarks.js";
+import { buildJetBridges } from "./jet-bridges.js";
 import { mergeGeometries } from "three/addons/BufferGeometryUtils.js";
 import { buildApronRouteNetwork, routeServiceVehicle, isServiceStandClear, hasVehicleClearance } from "./service-routing.js";
 
@@ -549,7 +550,7 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
 
   // Jet bridges with dark window bands, raised roof rails and support legs.
   const bridgeGeos = [], bridgeWindowGeos = [], bridgeSupportGeos = [];
-  for (const p of [...data.bridges, ...(data.bridgeLinks || [])]) {
+  for (const p of data.bridgeFixed || data.bridges) {
     for (let i = 0; i + 3 < p.length; i += 2) {
       const ax = p[i], az = -p[i + 1], bx = p[i + 2], bz = -p[i + 3];
       const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
@@ -861,6 +862,10 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
   info.setNight = (night) => { nightLights.visible = !!night; nightNow = !!night; around.setNight(nightNow); seaLink.setNight(nightNow); city?.setNight(nightNow); for (const m of detailed) m.setNight(nightNow); for (const m of landmarks) m.setNight(nightNow); };
   info.modelsReady = Promise.all(waits);
   const under = new THREE.Vector3();
+  const bridges = buildJetBridges(data.bridgeArms || []);
+  group.add(bridges.group);
+  info.bridges = bridges;
+
   const tick = (now, dt, planes = new Map()) => {
     stepRabbit(now);
     // Assign only compatible vehicles to active tasks and require a safe stand approach.
