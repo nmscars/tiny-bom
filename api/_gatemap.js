@@ -94,11 +94,22 @@ async function store() {
   catch { return null; }
 }
 
+// The two terminals are 2 km apart. A "Terminal 2" gate learned beside Terminal 1
+// (a bus gate, or the board listing the plane's next flight) says nothing useful.
+const BETWEEN_LON = 72.8641;
+export function wrongTerminal(key, lon) {
+  return (key.startsWith("T2|") && lon < BETWEEN_LON) || (key.startsWith("T1|") && lon > BETWEEN_LON);
+}
+function dropWrong(map) {
+  for (const [k, v] of Object.entries(map)) if (wrongTerminal(k, v.lon)) delete map[k];
+  return map;
+}
+
 export async function getGateMap() {
   if (!learned || Date.now() - loadedAt > 10 * 60e3) {
     const cache = await store();
     const saved = await cache?.get(KEY).catch(() => null);
-    learned = { ...(saved || {}), ...(learned || {}) };
+    learned = dropWrong({ ...(saved || {}), ...(learned || {}) });
     loadedAt = Date.now();
   }
   return learned;
@@ -128,6 +139,7 @@ export async function learnGates(acList) {
       if (!f) continue;
       lastSeen.set(a.hex, now);
       const key = `T${f.terminal || "?"}|${String(f.gate).toUpperCase()}`;
+      if (wrongTerminal(key, a.lon)) continue;
       const g = map[key] || { lat: a.lat, lon: a.lon, n: 0 };
       // A spot far from the running average is a different stand (or a wrong
       // gate on the board); start afresh only if the old one was a single sighting.
@@ -140,6 +152,7 @@ export async function learnGates(acList) {
       const cache = await store();
       const saved = (await cache?.get(KEY).catch(() => null)) || {};
       for (const [k, v] of Object.entries(map)) if (!saved[k] || saved[k].n <= v.n) saved[k] = v;
+      dropWrong(saved);
       await cache?.set(KEY, saved, { ttl: 180 * 86400, name: "gate-map" }).catch(() => {});
       learned = saved; dirty = false; savedAt = now;
     }
