@@ -4,13 +4,13 @@ import * as THREE from "three";
 import { t, applyStatic, setLang, getLang, LANGS } from "./i18n.js";
 import { OrbitControls } from "three/addons/OrbitControls.js";
 import { buildScene } from "./scene.js";
-import { Fleet, toWorld } from "./planes.js";
+import { Fleet, standsOnSpot, toWorld } from "./planes.js";
 import { Airport, Mover } from "./ground.js";
 import { evaluatePushbackClearance, sortPushbackQueue } from "./departure-control.js";
 import { AIRPORT_CITY, cityIn, tidyCity } from "./cities.js";
 import { summarizeStandAvailability } from "./stand-availability.js";
 import { airlineFor, prettyFlight, typeName, isHeli } from "./info.js";
-import { AircraftRegistry, collectFlightMatches, flightRecordMatchesAircraft, flightRecordMatchesLiveAircraft, guessArrivals, normalizeAircraftIdentifier, pairedReturnLeg, sameAircraftIdentity } from "./flight-identity.js";
+import { AircraftRegistry, arrivalHasLanded, collectFlightMatches, flightRecordMatchesAircraft, flightRecordMatchesLiveAircraft, guessArrivals, normalizeAircraftIdentifier, pairedReturnLeg, sameAircraftIdentity } from "./flight-identity.js";
 import { matchesFlightSearch } from "./flight-search.js";
 import { summarizeTraffic } from "./traffic-summary.js";
 import { describeFeedHealth, describeFeedFailure } from "./feed-health.js";
@@ -115,16 +115,27 @@ function noteAirborne(list, t) {
     const flying = (typeof alt === "number" && alt > 200) || (alt !== "ground" && (x.gs ?? 0) > 60);
     if (!flying) continue;
     const prev = airborneSeen.get(x.hex);
-    if (!prev || prev.t < t) airborneSeen.set(x.hex, { ac: { hex: x.hex, r: x.r || "", flight: x.flight || "" }, t });
+    if (!prev || prev.t < t) airborneSeen.set(x.hex, { ac: { hex: x.hex, r: x.r || "", flight: x.flight || "" }, t, alt: typeof alt === "number" ? alt : null });
   }
 }
 // Seed from the server's recorded hour, so a page opened after a take-off knows about it.
 fetch("/api/history?airborne=1").then((r) => (r.ok ? r.json() : null)).then((d) => {
-  for (const [hex, [t, flight, r]] of Object.entries(d?.last || {})) noteAirborne([{ hex, alt_baro: 1000, gs: 200, flight, r }], t);
+  for (const [hex, [t, flight, r, alt]] of Object.entries(d?.last || {})) noteAirborne([{ hex, alt_baro: alt ?? 1000, gs: 200, flight, r }], t);
+  const first = Math.min(...Object.values(d?.last || {}).map((v) => v[0]));
+  if (Number.isFinite(first)) { airborneFrom = first; scheduleList(); }
 }).catch(() => {});
+// Recordings reach back about three hours before the page opened, once they have loaded.
+let airborneFrom = Infinity;
+function lastAirborne(record) {
+  let last = null;
+  for (const x of airborneSeen.values()) if (!(last?.t >= x.t) && flightRecordMatchesAircraft(record, x.ac, x.ac.hex)) last = x;
+  return last;
+}
 function tookOffAfter(records, since) {
+  const [arr] = records, inbound = arr && { cs: arr.cs, num: arr.num, label: arr.label };
   for (const { ac, t } of airborneSeen.values()) {
     if (t <= since) continue;
+    if (inbound && flightRecordMatchesAircraft(inbound, ac, null)) continue; // the arrival itself, running late
     if (records.some((f) => f && flightRecordMatchesAircraft(f, ac, ac.hex))) return true;
   }
   return false;
@@ -798,7 +809,8 @@ function syncScheduled() {
   for (const f of list) {
     if (f.dir !== "arr" || !f.time) continue;
     const age = now - f.time;
-    if (age < 5 * 60e3 || age > 8 * 3600e3) continue; // landed 5 min to 8 h ago
+    const air = lastAirborne(f);
+    if (age > 8 * 3600e3 || !arrivalHasLanded(f, { now, heardAt: air?.t, heardAlt: air?.alt, boardReadAt: state.boardFetchedAt, coveredSince: airborneFrom })) continue;
     // Same tail first; failing that, the return leg numbered one away (LH 766 -> LH 767)
     // when the board doesn't say which aircraft flies that departure.
     let d = (f.reg || f.hex) && deps.find((x) => sameAircraftIdentity(f, x) && !claimed.has(x));
@@ -814,7 +826,8 @@ function syncScheduled() {
 
     const known = !!(f.reg || f.hex);
     const alreadyDeparted = d && (
-      (d.runwayTime && d.runwayTime <= now) || /departed|en.?route/i.test(d.status || "")
+      // a take-off time later than our board reading is only a forecast, which we can check for a known tail
+      (d.runwayTime && d.runwayTime <= now && !(known && d.runwayTime > (state.boardFetchedAt || Infinity))) || /departed|en.?route/i.test(d.status || "")
     );
     if (alreadyDeparted) continue; // never replay an actual departure as a simulated pushback
 
@@ -844,6 +857,11 @@ function syncScheduled() {
     // can remain parked (night stop/maintenance); unidentifiable arrivals fade out.
     // One already on this page stays put: only a real take-off should make it go.
     if (!d && known && (age <= 3 * 3600e3 || fleet.planes.has(key))) want.set(key, { f, d: null });
+  }
+  // A real plane has pulled into a spot where we only guessed one: the guess moves elsewhere.
+  for (const [hex, p] of [...fleet.planes]) {
+    if (!p.scheduled || p.departing || !live.some((q) => standsOnSpot(q, p.pos))) continue;
+    ap.release(hex); fleet.remove(hex);
   }
   askFlightAware(linkedDeps);
   const pushbackQueue = sortPushbackQueue([...leave.entries()].map(([hex, { d }]) => ({ hex, pushbackAt: d.pushbackAt, d })));

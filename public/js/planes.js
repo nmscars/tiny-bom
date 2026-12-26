@@ -465,6 +465,11 @@ export class Plane {
   }
 }
 
+// A real plane standing (or creeping in) where another plane would be parked.
+export function standsOnSpot(q, spot) {
+  return !q.scheduled && q.onGround && q.shown !== false && (q.ac?.gs ?? 0) < 12 && Math.hypot(q.pos.x - spot.x, q.pos.z - spot.z) < 25;
+}
+
 export class Fleet {
   constructor(scene) {
     this.scene = scene;
@@ -515,7 +520,9 @@ export class Fleet {
     const al = airlineFor(ac.flight);
     const term = ap.terminalFor(al ? al.code : null, ac.intl, isPrivate(ac, al));
     const span = specFor(ac).span;
-    const free = ap.standPool(term, span, !isPrivate(ac, al) && specFor(ac).engPos === "prop", !isPrivate(ac, al) && ap.t2Yields(al ? al.code : null), specFor(ac).L);
+    const real = [...this.planes.values()].filter((q) => !q.scheduled);
+    const free = ap.standPool(term, span, !isPrivate(ac, al) && specFor(ac).engPos === "prop", !isPrivate(ac, al) && ap.t2Yields(al ? al.code : null), specFor(ac).L)
+      .filter((g) => { const s = g.door.clone().addScaledVector(g.out, ap.standDist(g)); return !real.some((q) => standsOnSpot(q, { x: s.x, z: s.y })); });
     if (!free.length) return false; // terminal full: leave it off rather than park it at the wrong one
     // Board-only aircraft have no precise stand position; choose the stable
     // central stand in their assigned terminal rather than a random gate.

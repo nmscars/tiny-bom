@@ -172,3 +172,21 @@ export function pairedReturnLeg(arr, dep) {
   const gap = (dep.time || 0) - (arr.time || 0);
   return gap > 20 * 60e3 && gap < 8 * 3600e3;
 }
+
+// Has an arrival on the board really landed? The board is only re-read every few
+// hours, so an "expected" time that has passed proves nothing: the flight may be late.
+//   heardAt      when this aircraft was last heard flying (or null)
+//   heardAlt     how high it was then, in feet
+//   boardReadAt  when the board was read: any time later than that is a forecast
+//   coveredSince from when our own recordings would have caught it flying
+export function arrivalHasLanded(rec, { now, heardAt = null, heardAlt = null, boardReadAt = Infinity, coveredSince = Infinity }) {
+  if (!rec?.time) return false;
+  if ((rec.runwayTime && rec.runwayTime <= boardReadAt) || /landed|arrived/i.test(rec.status || "")) return now - rec.time >= 5 * 60e3;
+  // Still in the air. One last heard high up is probably circling out of earshot.
+  const quiet = heardAlt > 3500 ? 20 * 60e3 : 4 * 60e3;
+  if (heardAt && heardAt <= now && now - heardAt < quiet) return false;
+  if (!(rec.hex || rec.reg)) return now - rec.time >= 20 * 60e3; // can't be checked: allow for a short delay
+  if (heardAt && heardAt >= rec.time - 60 * 60e3) return true; // heard coming in, now quiet
+  if (rec.time - 45 * 60e3 >= coveredSince) return false; // we'd have heard it: not here yet
+  return now - rec.time >= 5 * 60e3;
+}

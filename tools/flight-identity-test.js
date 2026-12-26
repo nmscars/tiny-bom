@@ -86,3 +86,21 @@ assert.equal(restored.get("abc123").flights.length, 2, "flight-leg history shoul
   assert.equal(got([{ ...plane, origin: "VIDP" }], [rec("AIC2478")]), undefined, "known to come from elsewhere");
   assert.equal(got([{ ...plane, cs: "AIC999" }], [rec("AIC2478")]), undefined, "a plain number is already a flight number");
 }
+
+{
+  const { arrivalHasLanded } = await import("../public/js/flight-identity.js");
+  const M = 60e3, now = 1e12, base = { now, coveredSince: now - 170 * M };
+  const f = (min, extra = {}) => ({ hex: "abc", status: "Expected", time: now - min * M, ...extra });
+  const is = (got, want, why) => { if (got !== want) throw new Error("arrivalHasLanded: " + why); };
+  is(arrivalHasLanded(f(6), base), false, "expected time passed but never heard: not here yet");
+  is(arrivalHasLanded(f(6), { ...base, heardAt: now - 1 * M }), false, "still flying");
+  is(arrivalHasLanded(f(6), { ...base, heardAt: now - 8 * M }), true, "heard coming in, now quiet");
+  is(arrivalHasLanded(f(6, { status: "Arrived" }), base), true, "board says arrived");
+  is(arrivalHasLanded(f(200), base), true, "landed before our recordings begin");
+  is(arrivalHasLanded(f(12, { hex: null }), base), false, "unknown aircraft waits a little");
+  is(arrivalHasLanded(f(25, { hex: null }), base), true, "unknown aircraft after a while");
+  is(arrivalHasLanded(f(6), { now }), true, "no recordings: trust the board");
+  is(arrivalHasLanded(f(6), { ...base, heardAt: now - 8 * M, heardAlt: 8000 }), false, "last heard high up: circling");
+  is(arrivalHasLanded(f(6, { runwayTime: now - 6 * M }), { ...base, boardReadAt: now - 60 * M }), false, "forecast runway time is no proof");
+  is(arrivalHasLanded(f(-10, { status: "Arrived" }), base), false, "future time");
+}

@@ -12,7 +12,7 @@ export default async function handler(req, res) {
       const last = {};
       for (const s of snaps) for (const r of s.a) {
         if (r[3] === "g" || !(r[3] > 200 || r[5] > 60)) continue;
-        last[r[0]] = [s.t, r[6] || "", r[8] || ""];
+        last[r[0]] = [s.t, r[6] || "", r[8] || "", r[3]];
       }
       return res.status(200).send(JSON.stringify({ now: Date.now(), last }));
     }
