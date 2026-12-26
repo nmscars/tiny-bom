@@ -749,6 +749,15 @@ export class Fleet {
     }
     for (const [hex, p] of this.planes) {
       if (!p.giveUp) continue;
+      // An arrival jammed while taxiing in goes to the gate kept for it, rather than vanishing.
+      const m = p.mover, end = m?.pts?.[m.pts.length - 1];
+      if (m && !m.depart && !p.departing && p.plan?.gate && end &&
+        ![...this.planes.values()].some((q) => q !== p && q.onGround && q.shown !== false && Math.hypot(q.pos.x - end.x, q.pos.z - end.z) < 25)) {
+        m.s = m.total; m.done = true; m.speed = 0; m.hold = false;
+        m.position(p.pos);
+        p.giveUp = false; p.waited = 0; p.groundHoldReason = p.groundHoldWith = null;
+        continue;
+      }
       if (this.airport) this.airport.release(hex);
       this.remove(hex);
       if (this.onGaveUp) this.onGaveUp(p);
