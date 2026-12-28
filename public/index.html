@@ -112,6 +112,7 @@
       <button id="btn-follow"><span data-i18n>Follow</span></button>
       <button id="btn-details"><span data-i18n>Details</span></button>
       <button id="btn-seat" title="See what a passenger at the window sees"><span data-i18n>Window seat</span></button>
+      <button id="btn-know" title="Cut this plane open: seats, cockpit, engines and more"><span data-i18n>Know more</span></button>
       <button id="btn-replay" title="Watch this plane's landing or take-off again" hidden><span data-i18n>Replay</span></button>
       <button id="btn-share" title="Copy a link that opens Tiny BOM on this plane"><span data-i18n>Share</span></button>
       <button id="btn-alert" title="Get a chime and a message when this flight lands and reaches its gate" hidden>Alert</button>
@@ -130,6 +131,22 @@
 
   <figure id="r-map" hidden><button id="r-map-x" aria-label="Hide the map">×</button><canvas role="img"></canvas><figcaption></figcaption></figure>
   <button id="r-map-on" hidden><span data-i18n>Map</span></button>
+
+  <section id="know" role="dialog" aria-modal="true" aria-labelledby="k-title" hidden>
+    <div id="k-stage"></div>
+    <div id="k-labels" aria-hidden="true"></div>
+    <p id="k-wait" data-i18n>Opening it up…</p>
+    <div id="k-stops">
+      <button data-know="whole"><span data-i18n>Whole</span></button>
+      <button data-know="open"><span data-i18n>Cut open</span></button>
+      <button data-know="apart"><span data-i18n>Take apart</span></button>
+      <button data-know="cockpit"><span data-i18n>Cockpit</span></button>
+    </div>
+    <aside id="k-panel">
+      <header><div><h2 id="k-title"></h2><p id="k-sub"></p></div><button id="k-close" aria-label="Close">×</button></header>
+      <div id="k-body" tabindex="0"></div>
+    </aside>
+  </section>
 
   <section id="ride" aria-label="Window seat and replay" hidden>
     <div class="r-top">

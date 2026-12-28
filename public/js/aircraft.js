@@ -103,6 +103,7 @@ const HELI_TYPES = /^(B412|B429|B407|B206|AS65|AS50|AS55|AS35|EC35|EC45|EC30|EC5
 const SIBLING = { A318: "A319", A30B: "A306", B733: "B737", B734: "B738", B735: "B737", B736: "B737", B3XM: "B39M", B753: "B752", B762: "B763", B764: "B763", B773: "B77W", B778: "B779" };
 const typeOf = (t) => { t = String(t || "").trim().toUpperCase(); return SIBLING[t] || t; };
 
+export const knownType = (t) => !!TYPE_SPECS[typeOf(t)];
 export function specFor(ac) {
   const t = typeOf(ac.t);
   if (HELI_SPECS[t]) return HELI_SPECS[t];
@@ -2992,10 +2993,12 @@ function modelSkin(model, liv, f, intakes) {
       if (intakes.length) g = clearIntakes(g, intakes);
       if (!g.attributes.position.count) continue;
       if (f.hull && role === "nacelle") g = refineSkin(g);
-      out.push(colorize(g, role === "intake" && intakes.length ? colours.lip : col));
+      g = colorize(g, role === "intake" && intakes.length ? colours.lip : col);
+      g.userData.role = role;
+      out.push(g);
     }
   }
-  for (const e of intakes) for (const [g, col] of intakeParts(e)) out.push(colorize(clean(g), col));
+  for (const e of intakes) for (const [g, col] of intakeParts(e)) { const q = colorize(clean(g), col); q.userData.role = "intake"; out.push(q); }
   return out;
 }
 
@@ -3034,9 +3037,13 @@ function template(spec, liv, typeKey) {
       eng.fanRotors = intakes.map((e) => ({ x: e.x - e.R * 0.5, y: e.y, z: e.z, radius: e.R, blades: e.R > 1.2 ? 20 : 18, deep: true }));
       eng.reverserPoints = intakes.map((e) => ({ x: e.x - e.L * 0.58, y: e.y, z: e.z, radius: e.R, length: e.L }));
     }
-    const body = mergeGeometries(model
-      ? [...modelSkin(model, liv, f, intakes), ...(model.roles.has("winglet") ? [] : w.tipParts), ...(model.roles.has("nacelle") ? [] : eng.parts), ...stab]
-      : [fus, ...w.parts, ...stab, ...eng.parts]);
+    const tag = (list, role) => list.map((g) => { g.userData.role ||= role; return g; });
+    const bits = model
+      ? [...modelSkin(model, liv, f, intakes), ...(model.roles.has("winglet") ? [] : tag(w.tipParts, "winglet")), ...(model.roles.has("nacelle") ? [] : tag(eng.parts, "nacelle")), ...tag(stab, "tail")]
+      : [...tag([fus], "hull"), ...tag(w.parts, "wing"), ...tag(stab, "tail"), ...tag(eng.parts, "nacelle")];
+    const body = mergeGeometries(bits);
+    // which stretch of the merged shape is which part, for the cut-open view
+    const ranges = bits.map((g) => ({ role: g.userData.role, count: g.attributes.position.count }));
     // lift the whole aircraft so the wheels touch y = 0
     const lowest = f.engines && spec.engPos === "wing" ? Math.min(-f.R, ...f.engines.map((e) => e.y - e.R))
       : spec.engPos === "wing" ? Math.min(-f.R, w.y0 - spec.engR * 2.2) : -f.R;
@@ -3114,7 +3121,7 @@ function template(spec, liv, typeKey) {
     // the doors a jet bridge can use, front to back
     const doors = (spec.doors || [0.06, 0.94]).map((k) => cabinStart + k * (cabinEnd - cabinStart)).sort((a, b) => b - a)
       .map((x) => { const at = f.at(x); return { x, y: lift + at.cy + Math.cos(1.5) * at.rz, r: at.rz }; });
-    t = { stairDoor, doors, body, wingBody, wingTex, paintBody, paintTex, fin: fin.geo, gear, flightControls, fanRotors: eng.fanRotors.map((q) => ({ ...q, y: q.y + lift })), reverserPoints: eng.reverserPoints.map((q) => ({ ...q, y: q.y + lift })), strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), wingTipLights: [{ x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: -w.semi - 0.08 }, { x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: w.semi + 0.08 }], beaconPoints: [{ x: -f.L * 0.12, y: lift + f.R * 0.94, z: 0 }, { x: -f.L * 0.12, y: lift - f.R * 0.94, z: 0 }], landingLightPoints: [{ x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: -(w.z0 + f.R * 0.6) }, { x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: (w.z0 + f.R * 0.6) }], L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
+    t = { ranges, frame: f, lift, stairDoor, doors, body, wingBody, wingTex, paintBody, paintTex, fin: fin.geo, gear, flightControls, fanRotors: eng.fanRotors.map((q) => ({ ...q, y: q.y + lift })), reverserPoints: eng.reverserPoints.map((q) => ({ ...q, y: q.y + lift })), strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), wingTipLights: [{ x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: -w.semi - 0.08 }, { x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: w.semi + 0.08 }], beaconPoints: [{ x: -f.L * 0.12, y: lift + f.R * 0.94, z: 0 }, { x: -f.L * 0.12, y: lift - f.R * 0.94, z: 0 }], landingLightPoints: [{ x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: -(w.z0 + f.R * 0.6) }, { x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: (w.z0 + f.R * 0.6) }], L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
   }
   cache.set(key, t);
   return t;
@@ -3154,6 +3161,7 @@ export function buildAircraft(ac, airline) {
   const finBack = material("paintFinBack" + lk, () => softenHighlights(new THREE.MeshStandardMaterial({ map: drawFin(liv, true), roughness: 0.42, metalness: 0.025, envMap: aircraftEnv, envMapIntensity: envLevel })));
   const finEdge = material("finEdge" + lk, () => softenHighlights(new THREE.MeshStandardMaterial({ color: liv.fin.c[0], roughness: 0.6, metalness: 0.02 })));
   group.add(new THREE.Mesh(t.fin, [finFront, finBack, finEdge]));
+  group.children.at(-1).userData.part = "tail";
   for (const strip of t.strips) {
     const m = material(`title${strip.side}${lk}`, () => new THREE.MeshBasicMaterial({ map: titleTexture(liv, strip.side < 0), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, toneMapped: false }));
     group.add(new THREE.Mesh(strip.geo, m));
@@ -3324,7 +3332,7 @@ export function buildAircraft(ac, airline) {
     return rotor;
   });
   group.traverse((o) => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
-  return { group, rotor: null, gear, wheels, doors: t.doors, wingTip: t.wingTipLights?.[0] || null, pushbackTug, stairTruck, props, fanRotors, reverserPanels, flaps, slats, spoilers, strobeLights, beaconLights, landingLights, closeDetailMeshes, L: t.L, span: t.span, top: t.top, R: t.R, doorY: t.stairDoor ? t.stairDoor.y : null, heli: false };
+  return { group, template: t, spec, rotor: null, gear, wheels, doors: t.doors, wingTip: t.wingTipLights?.[0] || null, pushbackTug, stairTruck, props, fanRotors, reverserPanels, flaps, slats, spoilers, strobeLights, beaconLights, landingLights, closeDetailMeshes, L: t.L, span: t.span, top: t.top, R: t.R, doorY: t.stairDoor ? t.stairDoor.y : null, heli: false };
 }
 
 // The soft sky reflection used by the aircraft, shared with the buildings.

@@ -26,7 +26,7 @@ import { summarizeGroundTraffic } from "./ground-traffic-summary.js";
 import {
   describeGroundOperation, GROUND_OPERATION_FILTERS, matchesGroundOperationFilter,
 } from "./ground-operation-status.js";
-import { loadAircraftModels, onAircraftModel, setAircraftEnvironment, setAircraftNight } from "./aircraft.js";
+import { loadAircraftModels, onAircraftModel, setAircraftEnvironment, setAircraftNight, specFor } from "./aircraft.js";
 
 window.__tinyBomStarted = true;
 const $ = (s) => document.querySelector(s);
@@ -1203,6 +1203,7 @@ function renderCard() {
   ab.textContent = watchKey && watches.has(watchKey) ? t("Alert on") : t("Alert");
   $("#btn-replay").hidden = !replayable(p);
   $("#btn-seat").hidden = !!p.heli;
+  $("#btn-know").hidden = !!p.heli || !ac.t;
   const kt = p.mover ? p.mover.speed / 0.514444 : ac.gs ?? 0;
   const kmh = Math.round(kt * 1.852);
   const rate = p.mover ? null : ac.baro_rate ?? ac.geom_rate;
@@ -1827,6 +1828,7 @@ const ndc = new THREE.Vector2();
 let downAt = null;
 renderer.domElement.addEventListener("pointerdown", (e) => { downAt = [e.clientX, e.clientY]; });
 renderer.domElement.addEventListener("pointerup", (e) => {
+  if (know?.on) return;
   if (seat.on || replay.state.active) return;
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
   ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
@@ -1896,6 +1898,23 @@ langBtn.addEventListener("click", () => {
   $("#list")._html = null; renderList(); renderCard(); placeTabInd();
 });
 applyStatic(); showLang();
+// "Know more": the plane on the card, cut open. Its code only loads when first asked for.
+let know = null, knowFrom = 0;
+$("#btn-know").addEventListener("click", async () => {
+  const p = fleet.planes.get(state.selected);
+  if (!p?.ac?.t) return;
+  const ac = { ...p.ac, r: p.ac.r || aircraftRegistry.get(p.ac.hex)?.registration || "" };
+  try {
+    if (!know) {
+      const { createKnowMore } = await import("./know-more.js");
+      know = createKnowMore({ renderer, reduced: reduceMotion, mobile: isMobileDevice, onClose: () => { controls.enabled = true; tween = null; fleet.fastForward((performance.now() - knowFrom) / 1000); } });
+      if (/[?&]debug/.test(location.search)) window.__know = know;
+    }
+    controls.enabled = false; controls.autoRotate = false; $("#btn-turn").classList.remove("on"); knowFrom = performance.now();
+    await know.open({ ac, airline: airlineFor(ac.flight), name: typeName(ac.t), spec: specFor(ac) });
+  } catch (e) { console.warn("know more", e); know?.close(); controls.enabled = true; toast(t("Couldn't open this plane up. Please try again.")); }
+});
+window.addEventListener("keydown", (e) => { if (e.key === "Escape" && know?.on) { e.stopImmediatePropagation(); know.close(); } }, true);
 $("#btn-share").addEventListener("click", async () => {
   const p = fleet.planes.get(state.selected);
   if (!p) return;
@@ -2374,6 +2393,7 @@ window.addEventListener("resize", () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  know?.resize();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, sharpest));
 });
 
@@ -2426,6 +2446,7 @@ function frame(now) {
   if (document.body.classList.contains("ready")) watchSpeed(now - last);
   const dt = Math.min(0.1, real);
   last = now;
+  if (know?.on) { know.tick(dt); requestAnimationFrame(frame); return; } // the airport waits, and catches up after
   // Back from another tab (or the page stalled): the browser paused us, so move the
   // estimated planes on by the time we missed, and jump live ones to where they are now.
   if (real > 1) fleet.fastForward(real - dt);
