@@ -566,3 +566,4 @@ button.k-chip { pointer-events: auto; cursor: pointer; box-shadow: 0 0 0 1px var
   .k-chip { font-size: 11px; padding: 4px 7px; }
 }
 .k-heads { margin: 14px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--tray); color: #d5dae2; font-size: 13px; }
+#know.loading #k-stage { background: #10151d; }

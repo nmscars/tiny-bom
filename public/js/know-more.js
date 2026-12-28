@@ -11,7 +11,7 @@ const num = (n) => n.toLocaleString("en-IN");
 export function createKnowMore({ renderer, reduced, mobile, onClose }) {
   const root = $("#know"), body = $("#k-body");
   const cut = createCutaway({ renderer, stage: $("#k-stage"), labels: $("#k-labels"), reduced, mobile });
-  let sections = {}, back = null;
+  let sections = {}, back = null, on = false;
 
   function mark(v) { root.querySelectorAll("[data-know]").forEach((b) => { const on = b.dataset.know === v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); }
   function go(v) {
@@ -73,7 +73,7 @@ export function createKnowMore({ renderer, reduced, mobile, onClose }) {
     return { cabin, facts, ck };
   }
   async function open(info) {
-    back = document.activeElement;
+    back = document.activeElement; on = true;
     root.hidden = false; document.body.classList.add("knowing"); root.classList.add("loading");
     const { facts, ck } = fill(info); body.scrollTop = 0; mark("open"); $("#k-close").focus({ preventScroll: true });
     const model = await cut.show(info.ac, info.airline, (m) => ({
@@ -87,8 +87,8 @@ export function createKnowMore({ renderer, reduced, mobile, onClose }) {
     return model;
   }
   function close() {
-    if (root.hidden) return;
-    cut.close(); root.hidden = true; document.body.classList.remove("knowing"); back?.focus?.({ preventScroll: true }); onClose?.();
+    if (!on) return;
+    on = false; root.classList.remove("loading"); cut.close(); root.hidden = true; document.body.classList.remove("knowing"); back?.focus?.({ preventScroll: true }); onClose?.();
   }
-  return { get on() { return !root.hidden; }, open, close, go, tick: cut.tick, resize: cut.measure, get debug() { return cut.debug; } };
+  return { get on() { return on; }, open, close, go, tick: cut.tick, resize: cut.measure, get debug() { return cut.debug; } };
 }

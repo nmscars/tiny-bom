@@ -1204,6 +1204,7 @@ function renderCard() {
   $("#btn-replay").hidden = !replayable(p);
   $("#btn-seat").hidden = !!p.heli;
   $("#btn-know").hidden = !!p.heli || !ac.t;
+  if (!$("#btn-know").hidden && document.body.classList.contains("ready")) loadKnow().catch(() => {});
   const kt = p.mover ? p.mover.speed / 0.514444 : ac.gs ?? 0;
   const kmh = Math.round(kt * 1.852);
   const rate = p.mover ? null : ac.baro_rate ?? ac.geom_rate;
@@ -1828,7 +1829,7 @@ const ndc = new THREE.Vector2();
 let downAt = null;
 renderer.domElement.addEventListener("pointerdown", (e) => { downAt = [e.clientX, e.clientY]; });
 renderer.domElement.addEventListener("pointerup", (e) => {
-  if (know?.on) return;
+  if (!knowScreen.hidden) return;
   if (seat.on || replay.state.active) return;
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
   ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
@@ -1899,22 +1900,37 @@ langBtn.addEventListener("click", () => {
 });
 applyStatic(); showLang();
 // "Know more": the plane on the card, cut open. Its code only loads when first asked for.
-let know = null, knowFrom = 0;
+let know = null, knowFrom = 0, knowFiles = null, knowTry = 0, knowAsk = 0;
+// Fetched as soon as a card opens, so the button answers at once. A failed download is tried afresh next time.
+const loadKnow = () => (knowFiles ||= import(`./know-more.js${knowTry ? `?try=${knowTry}` : ""}`).catch((e) => { knowFiles = null; knowTry++; throw e; }));
+const knowScreen = $("#know");
+function shutKnow() {
+  knowAsk++;
+  if (know?.on) know.close();
+  knowScreen.hidden = true; knowScreen.classList.remove("loading"); document.body.classList.remove("knowing"); controls.enabled = true;
+}
+function knowFailed(e) { console.warn("know more", e); shutKnow(); toast(t("Couldn't open this plane up. Please try again.")); }
 $("#btn-know").addEventListener("click", async () => {
   const p = fleet.planes.get(state.selected);
-  if (!p?.ac?.t) return;
-  const ac = { ...p.ac, r: p.ac.r || aircraftRegistry.get(p.ac.hex)?.registration || "" };
+  if (!p?.ac?.t) return toast(t("This plane has just left the map. Pick another one."));
+  const ask = ++knowAsk, ac = { ...p.ac, r: p.ac.r || aircraftRegistry.get(p.ac.hex)?.registration || "" };
   try {
+    // the screen comes up straight away, and the plane follows
+    $("#k-title").textContent = typeName(ac.t); $("#k-sub").textContent = ""; $("#k-body").replaceChildren();
+    knowScreen.hidden = false; knowScreen.classList.add("loading"); document.body.classList.add("knowing");
+    const { createKnowMore } = await loadKnow();
+    await new Promise((r) => setTimeout(r, 40)); // let it be drawn before the heavy work
+    if (ask !== knowAsk) return;
     if (!know) {
-      const { createKnowMore } = await import("./know-more.js");
-      know = createKnowMore({ renderer, reduced: reduceMotion, mobile: isMobileDevice, onClose: () => { controls.enabled = true; tween = null; fleet.fastForward((performance.now() - knowFrom) / 1000); } });
+      know = createKnowMore({ renderer, reduced: reduceMotion, mobile: isMobileDevice, onClose: () => { knowAsk++; controls.enabled = true; tween = null; fleet.fastForward((performance.now() - knowFrom) / 1000); } });
       if (/[?&]debug/.test(location.search)) window.__know = know;
     }
     controls.enabled = false; controls.autoRotate = false; $("#btn-turn").classList.remove("on"); knowFrom = performance.now();
     await know.open({ ac, airline: airlineFor(ac.flight), name: typeName(ac.t), spec: specFor(ac) });
-  } catch (e) { console.warn("know more", e); know?.close(); controls.enabled = true; toast(t("Couldn't open this plane up. Please try again.")); }
+  } catch (e) { if (ask === knowAsk) knowFailed(e); }
 });
-window.addEventListener("keydown", (e) => { if (e.key === "Escape" && know?.on) { e.stopImmediatePropagation(); know.close(); } }, true);
+$("#k-close").addEventListener("click", () => { if (!know?.on) shutKnow(); });
+window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !knowScreen.hidden) { e.stopImmediatePropagation(); shutKnow(); } }, true);
 $("#btn-share").addEventListener("click", async () => {
   const p = fleet.planes.get(state.selected);
   if (!p) return;
@@ -2446,7 +2462,7 @@ function frame(now) {
   if (document.body.classList.contains("ready")) watchSpeed(now - last);
   const dt = Math.min(0.1, real);
   last = now;
-  if (know?.on) { know.tick(dt); requestAnimationFrame(frame); return; } // the airport waits, and catches up after
+  if (know?.on) { try { know.tick(dt); } catch (e) { knowFailed(e); } requestAnimationFrame(frame); return; } // the airport waits, and catches up after
   // Back from another tab (or the page stalled): the browser paused us, so move the
   // estimated planes on by the time we missed, and jump live ones to where they are now.
   if (real > 1) fleet.fastForward(real - dt);

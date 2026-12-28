@@ -350,6 +350,7 @@ const HI = {
   "Overhead switches": "ऊपर के स्विच",
   "Captain's seat": "कैप्टन की सीट",
   "Autopilot controls": "ऑटोपायलट के बटन",
+  "This plane has just left the map. Pick another one.": "यह विमान अभी-अभी नक्शे से हट गया। कोई दूसरा चुनें।",
   "Couldn't open this plane up. Please try again.": "यह विमान नहीं खुल सका। कृपया फिर कोशिश करें।",
   "Cut this plane open: seats, cockpit, engines and more": "विमान को अंदर से देखें: सीटें, कॉकपिट, इंजन और बहुत कुछ",
 };
@@ -704,6 +705,7 @@ const MR = {
   "Overhead switches": "वरील स्विच",
   "Captain's seat": "कॅप्टनची सीट",
   "Autopilot controls": "ऑटोपायलटची बटणे",
+  "This plane has just left the map. Pick another one.": "हे विमान नुकतेच नकाशावरून गेले. दुसरे निवडा.",
   "Couldn't open this plane up. Please try again.": "हे विमान उघडता आले नाही. कृपया पुन्हा प्रयत्न करा.",
   "Cut this plane open: seats, cockpit, engines and more": "विमान आतून पाहा: सीट, कॉकपिट, इंजिने आणि बरेच काही",
 };
