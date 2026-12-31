@@ -2541,17 +2541,21 @@ function registrationTexture(reg, mirror = false) {
   return tex;
 }
 
-function windowTexture() {
+function windowTexture(family = "standard") {
   // Eight high-contrast rounded cabin windows per repeat tile. The larger
   // source texture stays crisp when the model is close to the camera.
   const cv = document.createElement("canvas");
   cv.width = 256; cv.height = 32;
   const g = cv.getContext("2d");
+  const shape = family === "widebody" ? { w: 15.5, h: 21, r: 4.5 } :
+    family === "regional" ? { w: 16, h: 19, r: 5.5 } :
+    { w: 14, h: 22, r: 5 };
   g.clearRect(0, 0, cv.width, cv.height);
   for (let i = 0; i < 8; i++) {
-    const x = i * 32 + 9;
+    const x = i * 32 + (32 - shape.w) / 2;
+    const y = (32 - shape.h) / 2;
     g.fillStyle = "#101b25";
-    g.beginPath(); g.roundRect(x, 5, 14, 22, 5); g.fill();
+    g.beginPath(); g.roundRect(x, y, shape.w, shape.h, shape.r); g.fill();
     g.strokeStyle = "rgba(7,20,30,0.95)";
     g.lineWidth = 1.5;
     g.stroke();
@@ -2560,7 +2564,7 @@ function windowTexture() {
     glass.addColorStop(0.38, "rgba(71,111,139,0.5)");
     glass.addColorStop(1, "rgba(13,34,50,0.88)");
     g.fillStyle = glass;
-    g.beginPath(); g.roundRect(x + 1.8, 6.5, 10.4, 18.5, 3.4); g.fill();
+    g.beginPath(); g.roundRect(x + 1.8, y + 1.5, shape.w - 3.6, shape.h - 3.5, Math.max(2, shape.r - 1.6)); g.fill();
     g.fillStyle = "rgba(226,241,248,0.52)";
     g.fillRect(x + 3, 8, 1.7, 8);
   }
@@ -3090,6 +3094,9 @@ function template(spec, liv, typeKey) {
       }
       const doors = bodyStrip(f, cabinStart, cabinEnd, 0.72, 1.5, side, 0.014);
       doors.translate(0, lift, 0); doorStrips.push({ geo: doors, side });
+      // Freighters have no continuous passenger window rows. Keep cockpit glazing,
+      // registration and service doors without inventing passenger cabins.
+      if (!(liv.freighter || /^(A21F|B77F|B763F|B744F|B748F)$/.test(typeKey))) {
       const lower = bodyStrip(f, cabinStart, cabinEnd, 1.2, 1.38, side, 0.01);
       lower.translate(0, lift, 0);
       winStrips.push({ geo: lower, len: cabinEnd - cabinStart, pitch: spec.windowPitch || 0.86 });
@@ -3098,6 +3105,7 @@ function template(spec, liv, typeKey) {
         const upper = bodyStrip(f, upperStart, cabinEnd, 0.5, 0.72, side, 0.01);
         upper.translate(0, lift, 0);
         winStrips.push({ geo: upper, len: cabinEnd - upperStart, pitch: spec.windowPitch || 0.9 });
+      }
       }
     }
     // Model-based planes get their windows and door outlines painted into the livery
@@ -3200,10 +3208,14 @@ export function buildAircraft(ac, airline) {
       closeDetailMeshes.push(mesh);
     }
   }
-  if (!winTex) winTex = windowTexture();
+  // Share one source canvas per window family, rather than stretching identical
+  // window proportions across widebodies, narrowbodies and regional aircraft.
+  const windowFamily = spec.D >= 5 ? "widebody" : spec.D < 3.3 ? "regional" : "standard";
+  if (!winTex) winTex = new Map();
+  if (!winTex.has(windowFamily)) winTex.set(windowFamily, windowTexture(windowFamily));
   for (const s of t.winStrips) {
-    const m = material(`win${Math.round(s.len)}-${Math.round((s.pitch || 0.96) * 100)}`, () => {
-      const tex = winTex.clone();
+    const m = material(`win${windowFamily}-${Math.round(s.len)}-${Math.round((s.pitch || 0.96) * 100)}`, () => {
+      const tex = winTex.get(windowFamily).clone();
       tex.needsUpdate = true;
       tex.repeat.set(s.len / (8 * (s.pitch || 0.96)), 1);
       return new THREE.MeshPhysicalMaterial({ map: tex, transparent: true, alphaTest: 0.06, depthWrite: false, roughness: 0.16, metalness: 0.1, clearcoat: 0.65, clearcoatRoughness: 0.12, envMap: aircraftEnv, envMapIntensity: envLevel, polygonOffset: true, polygonOffsetFactor: -2 });
