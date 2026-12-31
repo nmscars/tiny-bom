@@ -706,16 +706,15 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
       approaches.set(String(name), { group: g, path, rabbit });
     });
   }
-  // Wet tarmac in rain: runways, taxiways and aprons go darker and slightly blue.
-  let paved = null;
-  info.setWet = (wet) => {
-    if (!paved) {
-      paved = [];
-      const want = new Set([COLORS.runway, COLORS.taxiway, COLORS.apron].map((c) => new THREE.Color(c).getHex()));
-      group.traverse((o) => { const m = o.material; if (o.isMesh && m?.isMeshLambertMaterial && !m.map && want.has(m.color.getHex())) paved.push([m, m.color.clone()]); });
-    }
-    const wetTint = new THREE.Color(0x8ea0b8);
-    for (const [m, dry] of paved) { m.color.copy(dry); if (wet) m.color.multiply(wetTint).multiplyScalar(0.92); }
+  const pavement = new Set();
+  group.traverse(o => {
+    if (o.material?.userData?.wetness) pavement.add(o.material.userData.wetness);
+  });
+  let previousWet = -1;
+  info.setWet = amount => {
+    if (previousWet === amount) return;
+    previousWet = amount;
+    for (const uniform of pavement) uniform.value = Number(amount);
   };
   let activeEnd = null;
   info.setActiveRunway = (name) => {
