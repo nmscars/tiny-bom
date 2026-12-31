@@ -1,3 +1,4 @@
+import { updateAircraftWeather, clearAircraftWeather } from "./aircraft-weather.js";
 import { landingEffects, updateLighting } from "./aircraft-lighting.js";
 import { updateEngines } from "./engine-motion.js";
 import { surfaceTargets, updateSurfaces } from "./wing-motion.js";
@@ -125,6 +126,8 @@ export class Plane {
     this.tailRotor = m.tailRotor || null;
     this.gear = m.gear;
     this.wheels = m.wheels || null;
+    this.weatherGear = m.template?.gear?.tyres;
+    this.weatherFans = m.template?.fanRotors;
     this.doors = m.doors || [];
     this.wingTip = m.wingTip;
     this.bodyR = m.R;
@@ -349,6 +352,7 @@ export class Plane {
       if (pushing) for (const wheel of this.pushbackTug.userData.wheels || []) wheel.rotation.z += dt * 5.5;
     }
     this.showCrew(lod, dist, movementPhase, now);
+    updateAircraftWeather(this, this.fleet?.weatherState, groundSpeed, movementPhase, dist, dt);
     updateLighting(this, movementPhase, groundSpeed, parkedAtStand, dist, now);
     updateEngines(this, dt, movementPhase, groundSpeed, parkedAtStand, reverserOn);
 
@@ -430,6 +434,7 @@ export class Plane {
   }
 
   disposeModelResources() {
+    clearAircraftWeather(this);
     if (this.landingEffects) {
       const effects = this.landingEffects.group;
       this.group.remove(effects);

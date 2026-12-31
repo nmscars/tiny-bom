@@ -20,6 +20,7 @@ export function slimMetar(m) {
   return {
     obsTime: m.obsTime ? m.obsTime * 1000 : null,
     temp: m.temp ?? null,
+    dewpoint: m.dewp ?? null,
     wdir: vrb ? null : Number(m.wdir),
     wspd: Number(m.wspd) || 0,
     gust: Number(m.wgst) || null,
