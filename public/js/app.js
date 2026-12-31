@@ -154,6 +154,7 @@ const state = {
   groundFilter: "all",
 };
 const fleet = new Fleet(scene);
+fleet.weatherState = weather.state;
 // A Blender-built model that arrives after a plane was drawn replaces its stand-in shape
 onAircraftModel((type) => {
   for (const p of fleet.planes.values()) if (String(p.ac?.t || p.fr24?.type || "").trim().toUpperCase() === type) p.applyLivery(p.ac);
@@ -2473,6 +2474,7 @@ function frame(now) {
   airportTick(now, dt, fleet.planes);
   airportInfo?.bridges?.tick(rp.active && replayDt ? replayDt : dt, rp.active ? [...[...fleet.planes.values()].filter((p) => p.group.visible), rp.plane] : fleet.planes.values());
   weather.tick(dt, controls.target, camera.position.distanceTo(controls.target));
+  airportInfo?.setWet?.(weather.state.wet);
   placeRouteTag();
 
   // follow mode: carry the camera along with the plane, but let the user orbit
@@ -2551,8 +2553,7 @@ async function loadWeather() {
     const force = new URLSearchParams(location.search).get("wx"); // testing aid: ?wx=RA or ?wx=BKN
     if (force) Object.assign(d.wx, /^(FEW|SCT|BKN|OVC)$/.test(force) ? { cover: ["", "FEW", "SCT", "BKN", "OVC"].indexOf(force) } : { wx: force, cover: 3, visKm: 4 });
     state.weather = d.wx;
-    const wxNow = weather.apply(d.wx, nightMode);
-    airportInfo?.setWet?.(wxNow.kind === "rain" || wxNow.kind === "storm");
+    weather.apply(d.wx, nightMode);
     setNightMode(nightMode); // re-light for the new sky
     fleet.airport?.setWind(d.wx);
     renderWeather();
