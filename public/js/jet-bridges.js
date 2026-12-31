@@ -78,7 +78,7 @@ export function buildJetBridges(arms) {
     const nose = { x: c, z: -s }, right = { x: s, z: c };
     const cx = p.pos.x, cz = p.pos.z;
     const side = (b.root.x - cx) * right.x + (b.root.y - cz) * right.z > 6 ? 1 : -1; // the left, unless the bridge is plainly on the right
-    const off = door.r + 3.0; // cab centre to the skin, canopy touching it
+    const off = door.r + 3.125; // cab centre to the skin, canopy touching it
     const at = new THREE.Vector2(cx + nose.x * door.x + right.x * side * off, cz + nose.z * door.x + right.z * side * off);
     const d = at.distanceTo(b.root);
     if (d < 6 || d > 48) return null;
@@ -95,18 +95,34 @@ export function buildJetBridges(arms) {
     const at = new Map();
     for (const p of planes) {
       const g = p.plan?.gate;
-      if (g?.bridge && p.shown !== false && p.onGround && !p.departing && (p.mover?.done || p.atGate) && p.doors?.length && !p.prop) at.set(g, p);
+      if (!g?.bridge) continue;
+      p.bridgeAssigned = false;
+      if (!g.remote && !p.freighter && p.shown !== false && p.onGround && !p.departing &&
+          !p.turnaround?.ready && (p.mover?.done || p.atGate) && p.doors?.length && !p.prop) at.set(g,p);
     }
     for (const [gate, set] of byGate) {
       const p = [...at].find(([g]) => g === gate || g.door === gate.door)?.[1] || null;
-      if (p && set.docked !== p) {
+      // Model swaps, gate adjustments and heading corrections can move the
+      // door even if the plane object stays unchanged.
+      const changed = p && (set.docked !== p || set.doors !== p.doors ||
+        Math.abs(p.heading - set.heading) > .002 || Math.hypot(p.pos.x-set.x,p.pos.z-set.z) > .05);
+      if (changed) {
+        set.doors = p.doors;
+        set.heading = p.heading;
+        set.x = p.pos.x;
+        set.z = p.pos.z;
         // the front door gets the nearest arm; a second arm only suits a wide jet's second door
         const free = [...set], doors = (p.len > 52 ? p.doors.slice(0, 2) : p.doors.slice(0, 1));
         for (const b of set) b.want = null;
         for (const door of doors) {
           const best = free.map((b) => ({ b, to: reach(b, p, door) })).filter((q) => q.to).sort((q, r) => q.to.d - r.to.d)[0];
           if (!best) continue;
-          best.b.want = best.to; free.splice(free.indexOf(best.b), 1);
+          if (set.docked === p && best.b.dock && best.b.dock.at.distanceTo(best.to.at) < 2) {
+            Object.assign(best.b.dock,best.to);
+            best.b.want = best.b.dock;
+            best.b.dirty = true;
+          } else best.b.want = best.to;
+          free.splice(free.indexOf(best.b), 1);
         }
       }
       for (const b of set) {
@@ -117,7 +133,7 @@ export function buildJetBridges(arms) {
         if (b.dirty) { draw(b); b.dirty = false; }
       }
       set.docked = p;
-      if (p) p.bridgeSeen = true;
+      if (p) { p.bridgeSeen = true; p.bridgeAssigned = set.some(b => !!b.want); }
     }
   }
   for (const b of list) draw(b);
@@ -125,5 +141,11 @@ export function buildJetBridges(arms) {
   function reset(gate) {
     for (const [g, set] of byGate) if (gate && g.door === gate.door) { set.docked = null; for (const b of set) { b.k = 0; b.want = b.dock = null; b.dirty = true; } }
   }
-  return { group, tick, reset, list };
+  function clearFor(gate) {
+    if (!gate) return true;
+    for (const [g, set] of byGate)
+      if ((g === gate || g.door === gate.door) && set.some(b => b.k > 0)) return false;
+    return true;
+  }
+  return { group, tick, reset, list, clearFor };
 }

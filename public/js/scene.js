@@ -871,7 +871,7 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
     stepRabbit(now);
     // Assign only compatible vehicles to active tasks and require a safe stand approach.
     const active = [...(planes?.values?.() || [])].filter((plane) =>
-      plane.turnaround?.service && plane.plan?.gate && !plane.departing && plane.onGround && plane.mover?.done);
+      !plane.services && plane.turnaround?.service && plane.plan?.gate && !plane.departing && plane.onGround && plane.mover?.done);
     const assigned = new Set();
     const onGroundPlanes = [...(planes?.values?.() || [])].filter((plane) => plane.onGround);
     for (const item of serviceFleet) {

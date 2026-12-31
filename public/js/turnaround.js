@@ -61,3 +61,28 @@ export function scheduledTurnaround({ arrivedAt, departsAt, now = Date.now(), sp
   if (arrivedAt && now < unloadEnd) return snap("baggage", "Unloading baggage", "baggage", arrivedAt, unloadEnd);
   return { id: "idle", label: departsAt ? "Parked, waiting for its next flight" : "Parked", service: null, progress: 1, ready: false };
 }
+
+// Keep the schedule as the source of readiness. Translate it into tasks
+// according to the equipment available at the actual stand.
+export function standTasks(plane, parked) {
+  const stage = plane.turnaround;
+  const wanted = new Set();
+  const tasks = { wanted, stairs:false, unloading:false };
+  if (!parked || !stage || stage.ready || plane.departing) return tasks;
+  const gate = plane.plan?.gate;
+  const remote = gate?.remote || plane.prop || !gate?.bridge || plane.bridgeAssigned === false;
+  const passenger = !plane.freighter && !plane.priv;
+  const boarding = stage.id === "boarding";
+  tasks.unloading = stage.id === "baggage";
+  if (tasks.unloading || boarding) wanted.add("baggage");
+  if (stage.id === "fuel") wanted.add("fuel");
+  if (stage.id === "catering" && passenger) wanted.add("catering");
+  tasks.stairs = !!(remote && passenger && (tasks.unloading || boarding));
+  if (tasks.stairs) wanted.add("bus");
+  return tasks;
+}
+
+export function standClear(plane, bridges) {
+  return !plane.services?.list.some(v => v.k > 0 || v.mesh.userData.liftT > 0)
+    && !plane.stairTruck?.visible && (bridges?.clearFor?.(plane.plan?.gate) ?? true);
+}

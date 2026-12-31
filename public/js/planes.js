@@ -3,7 +3,7 @@ import { landingEffects, updateLighting } from "./aircraft-lighting.js";
 import { updateEngines } from "./engine-motion.js";
 import { surfaceTargets, updateSurfaces } from "./wing-motion.js";
 import { gearPose } from "./landing-gear.js";
-import { createTurnaround, scheduledTurnaround } from "./turnaround.js";
+import { createTurnaround, scheduledTurnaround, standTasks } from "./turnaround.js";
 import { buildServiceVehicles, crewMember, updateServiceVehicles } from "./service-vehicles.js";
 import { resolveTaxiwayReservations, taxiwayEdgeKey, taxiwayNodeKey } from "./taxiway-control.js";
 import { aircraftConflict, aircraftFootprintsOverlap } from "./ground-conflict.js";
@@ -129,6 +129,7 @@ export class Plane {
     this.weatherGear = m.template?.gear?.tyres;
     this.weatherFans = m.template?.fanRotors;
     this.doors = m.doors || [];
+    this.freighter = !!m.freighter;
     this.wingTip = m.wingTip;
     this.bodyR = m.R;
     this.doorY = m.doorY;
@@ -150,7 +151,7 @@ export class Plane {
     this.reverserPanels = m.reverserPanels || [];
     this.pushbackTug = m.pushbackTug || null;
     this.stairTruck = m.stairTruck || null;
-    this.services = m.heli || this.priv ? null : buildServiceVehicles({ L: m.L, span: m.span, R: m.R, doorY: m.doorY });
+    this.services = m.heli || this.priv ? null : buildServiceVehicles({ L: m.L, span: m.span, R: m.R, doorY: m.doorY, doors: this.doors, stairDoor: m.template?.stairDoor });
     if (this.services) this.model.add(this.services.group);
     if (this.marshaller) this.scene.remove(this.marshaller);
     this.marshaller = null; this.walker = null;
@@ -281,6 +282,12 @@ export class Plane {
       const dep = this.nextDep;
       const departsAt = dep ? ms(dep.pushbackAt) || ms(dep.time) : null;
       this.turnaround = scheduledTurnaround({ arrivedAt, departsAt, span: this.span });
+      if (this.freighter && ["baggage","boarding","catering"].includes(this.turnaround.id)) {
+        const preparing = this.turnaround.id === "catering";
+        this.turnaround.label = preparing ? "Preparing cargo" :
+          this.turnaround.id === "boarding" ? "Loading cargo" : "Unloading cargo";
+        this.turnaround.service = preparing ? null : "baggage";
+      }
     } else if (this.departing && this.turnaroundState) {
       this.turnaroundState.completed = true;
       this.turnaround = { id: "departing", label: "Departing", service: null, progress: 1, ready: false };
@@ -335,17 +342,13 @@ export class Plane {
     const movementPhase = this.mover?.phase;
     const { highLift, spoilerTarget, reverserOn } = surfaceTargets(this, movementPhase, climbing, groundSpeed);
     updateSurfaces(this, dt, highLift, spoilerTarget, reverserOn, groundSpeed, lod);
-    if (this.stairTruck) this.stairTruck.visible = parkedAtStand && !!this.plan.gate.remote && lod >= 1;
-    if (this.services && lod < 1) this.services.group.visible = false;
-    else if (this.services) {
-      const wanted = new Set();
-      const svc = parkedAtStand ? this.turnaround?.service : null;
-      if (svc === "baggage" || svc === "bus") wanted.add("baggage");
-      if (svc === "fuel") wanted.add("fuel");
-      if (svc === "catering") wanted.add("catering");
-      if (svc === "bus" && this.plan?.gate?.remote) wanted.add("bus");
-      updateServiceVehicles(this.services, wanted, dt);
-    }
+    if (this.services && (parkedAtStand || this.services.active)) {
+      const tasks = standTasks(this, parkedAtStand);
+      if (this.stairTruck) this.stairTruck.visible = tasks.stairs && lod >= 1;
+      updateServiceVehicles(this.services, tasks.wanted, dt, tasks.unloading);
+      this.services.active = this.services.group.visible;
+      if (lod < 1) this.services.group.visible = false;
+    } else if (this.stairTruck) this.stairTruck.visible = false;
     if (this.pushbackTug) {
       const pushing = movementPhase === "pushback";
       this.pushbackTug.visible = pushing;

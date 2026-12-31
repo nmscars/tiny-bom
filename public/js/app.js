@@ -1,3 +1,4 @@
+import { standClear } from "./turnaround.js";
 import { createRouteMap } from "./route-map.js";
 import { pickPinned, pinIsOver, readFlightNo } from "./my-flight.js";
 import * as THREE from "three";
@@ -974,7 +975,7 @@ function startDeparture(p, d) {
   const gate = p.plan?.gate;
   if (!d || !d.pushbackAt || /cancelled|canceled|diverted/i.test(d.status || "")) return false;
   const clearance = evaluatePushbackClearance(
-    { hex: p.hex, gate, ready: p.turnaround?.ready === true },
+    { hex: p.hex, gate, ready: p.turnaround?.ready === true && standClear(p, airportInfo?.bridges) },
     [...fleet.planes.values()],
     lastPushbackStartedAt,
     Date.now(),
