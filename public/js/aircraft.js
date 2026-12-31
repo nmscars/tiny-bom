@@ -126,8 +126,8 @@ export function specFor(ac) {
 // --------------------------------------------------------------------------
 const W = "#fdfdfb";
 export const LIVERIES = {
-  IGO: { top: W, belly: W, fin: { style: "indigo", c: ["#ffffff", "#1d2b80", "#22a7e0"] }, engine: "#1d2b80", winglet: "#1d2b80", name: "IndiGo", nameColor: "#1d2b80", font: "600", title: { fromNose: 0.1, len: 0.27, a0: 0.15, a1: 1.3, h: 300, size: 250 } },
-  AIC: { top: W, belly: "#9b1a2e", bellyLine: -0.86, sweep: [0.26, 1.45], cheat: [{ c: "#c9a14a", y0: -0.64, y1: -0.6, t0: 0.3, t1: 0.78 }], wedges: [{ c: "#5b2a86", t0: 0, t1: 0.26, y0: 0.72, y1: -0.73, width: 0.12 }, { c: "#c9a14a", t0: 0, t1: 0.26, y0: 0.92, y1: -0.53, width: 0.07 }], fin: { style: "solid", signature: "airindia-2023", c: ["#e2401f", "#5b2a86", "#c9a14a", "#ffffff"] }, engine: "#e2401f", winglet: "#5b2a86", name: "AIR INDIA", nameColor: "#e2401f", font: "800", title: { fromNose: 0.11, len: 0.33, a0: 0.6, a1: 1.75, h: 260, size: 230 } },
+  IGO: { top: W, belly: "#14268a", fin: { style: "indigo", c: ["#ffffff", "#1d2b80", "#22a7e0"] }, engine: "#1d2b80", winglet: "#1d2b80", name: "IndiGo", nameColor: "#1d2b80", font: "600", title: { fromNose: 0.055, len: 0.235, a0: 0.59, a1: 1.53, h: 300, size: 250 } },
+  AIC: { top: W, belly: "#d70935", fin: { style: "solid", signature: "airindia-2023", c: ["#da0835", "#542451", "#c9a14a", "#ffffff"] }, engine: "#da0835", winglet: "#542451", name: "AIR INDIA", nameColor: "#da0835", font: "800", title: { fromNose: 0.035, len: 0.295, a0: 0.72, a1: 1.51, h: 260, size: 230 } },
   AXB: { top: W, belly: "#f26b21", bellyLine: -0.8, wedges: [{ c: "#14a3a5", t0: 0, t1: 0.16, y0: 0.1, y1: -0.6, width: 0.12 }, { c: "#e8303a", t0: 0, t1: 0.16, y0: 0.26, y1: -0.44, width: 0.08 }], fin: { style: "airindiaexpress", c: ["#f3f2ef", "#f26b21", "#14a3a5", "#c4c6c8"] }, engine: "#f26b21", winglet: "#f26b21", name: "express", nameColor: "#f26b21", font: "700", nameAbove: { t: "AIR INDIA", c: "#e3264e", size: 96, font: "800" }, title: { fromNose: 0.12, len: 0.3, a0: 0.3, a1: 1.6, h: 300, size: 190 } },
   AKJ: { top: W, belly: "#ff6a13", bellyLine: -1.3, sweep: [0.5, 2.3], bellyEdge: { c: "#5b2a86", w: 0.09 }, fin: { style: "akasa", c: ["#ff6a13", "#5b2a86", "#ff6a13"] }, engine: "#ff6a13", winglet: "#ff6a13", name: "Akasa Air", nameColor: "#5b2a86", font: "600", title: { fromNose: 0.09, len: 0.31, a0: 0.3, a1: 1.5, h: 300, size: 200 } },
   SEJ: { top: W, belly: "#d71920", bellyLine: -0.8, sweep: [0.5, 1.45], fin: { style: "spicejet", c: ["#d71920", "#ffc20e", "#f7941d"] }, engine: "#d71920", winglet: "#d71920", name: "SpiceJet", nameColor: "#e0161e", font: "italic 800", title: { fromNose: 0.1, len: 0.32, a0: 0.45, a1: 1.75, h: 300, size: 240 } },
@@ -151,11 +151,11 @@ export const LIVERIES = {
   THA: { top: W, belly: W, wedges: [{ c: "#5a2a82", t0: 0, t1: 0.54, y0: 0.65, y1: 7, width: 12 }, { c: "#ffffff", t0: 0.1, t1: 0.47, y0: -1.24, y1: 1.4, width: 0.12 }, { c: "#d4a017", t0: 0.1, t1: 0.47, y0: -1.37, y1: 1.27, width: 0.13 }, { c: "#c2185b", t0: 0.1, t1: 0.47, y0: -1.5, y1: 1.14, width: 0.12 }], fin: { style: "thai", c: ["#5a2a82", "#c2185b", "#d4a017"] }, engine: W, winglet: "#5a2a82", name: "THAI", nameColor: "#5a2a82", font: "600", fontFamily: "Georgia, 'Times New Roman', serif", title: { fromNose: 0.1, len: 0.2, a0: 0.3, a1: 1.5, h: 220, size: 150 } },
   MAS: { top: W, belly: W, wedges: [{ c: "#1d2f8c", t0: 0, t1: 0.34, y0: 0.05, y1: -0.3, width0: 1.9, width1: 0.25 }, { c: "#d4202f", t0: 0.04, t1: 0.58, y0: -0.8, y1: -0.45, width0: 0.16, width1: 0.05 }, { c: "#d4202f", t0: 0.04, t1: 0.5, y0: -0.6, y1: -0.3, width0: 0.08, width1: 0.02 }], fin: { style: "solid", signature: "malaysia", c: ["#ffffff", "#d4202f", "#1d2f8c"] }, engine: W, winglet: "#1d2f8c", name: "malaysia airlines", nameColor: "#1d2f8c", font: "700" },
   CPA: { top: W, belly: "#cfd6d8", bellyLine: -0.2, fin: { style: "solid", signature: "cathay", c: ["#00646b", "#ffffff"] }, engine: "#d9dfe1", winglet: "#00646b", name: "CATHAY PACIFIC", nameColor: "#00646b", font: "600", fontFamily: "Georgia, 'Times New Roman', serif" },
-  BAW: { top: W, belly: "#1f2d6e", bellyLine: -0.6, fin: { style: "british", signature: "british", c: ["#1f2d6e", "#d01c2b", "#ffffff", "#3d63a2"] }, engine: "#26409a", winglet: "#1f2d6e", name: "BRITISH AIRWAYS", nameColor: "#1f2d6e", font: "600" },
+  BAW: { top: W, belly: "#1f2d6e", bellyLine: -0.6, fin: { style: "british", signature: "british", c: ["#1f2d6e", "#d01c2b", "#ffffff", "#3d63a2"] }, engine: "#173979", winglet: "#1f2d6e", name: "BRITISH AIRWAYS", nameColor: "#1f2d6e", font: "600", title: { fromNose: -.029, len: .255, a0: .63, a1: 1.84, h: 208 } },
   VIR: { top: W, belly: "#c9ccd1", bellyLine: -0.35, fin: { style: "virgin", c: ["#c8102e", "#ffffff"] }, engine: "#c8102e", winglet: "#c8102e", name: "virgin atlantic", nameColor: "#4b2a52", font: "500", title: { fromNose: 0.08, len: 0.46, a0: 0.3, a1: 1.45, h: 220, size: 150 } },
-  DLH: { top: W, belly: "#0a1d4d", bellyLine: -1.3, sweep: [0.27, 2.6], fin: { style: "lufthansa", signature: "lufthansa", c: ["#0a1d4d", "#ffffff"] }, engine: "#e3e6ea", winglet: "#0a1d4d", name: "Lufthansa", nameColor: "#0a1d4d", font: "700" },
+  DLH: { top: W, belly: "#0a1d4d", bellyLine: -1.3, sweep: [0.27, 2.6], fin: { style: "lufthansa", signature: "lufthansa", c: ["#0a1d4d", "#ffffff"] }, engine: "#f7f8f9", winglet: "#0a1d4d", name: "Lufthansa", nameColor: "#0a1d4d", font: "700", title: { fromNose: .048, len: .15, a0: .55, a1: 1.23, h: 184, size: 180 } },
   AFR: { top: W, belly: W, fin: { style: "airfrance", signature: "airfrance", c: ["#ffffff", "#0b2f6b", "#d4202a"] }, engine: W, winglet: "#0b2f6b", name: "AIRFRANCE", nameColor: "#0b2f6b", font: "800" },
-  KLM: { top: "#00a1de", belly: "#f5f7f7", bellyLine: -0.08, sweep: [0.3, -1.15], cheat: [{ c: "#003b7a", y0: -0.2, y1: -0.145, t0: 0.22, t1: 0.96 }], fin: { style: "solid", signature: "klmwhite", c: ["#f8faf8", "#00a1de"], mark: "KLM", markColor: "#00a1de" }, engine: "#e5e8ec", winglet: "#00a1de", name: "KLM", tagline: "ROYAL DUTCH AIRLINES", nameColor: "#003b7a", font: "800" },
+  KLM: { top: "#00a1de", belly: "#f5f7f7", bellyLine: -0.08, sweep: [0.3, -1.15], fin: { style: "solid", signature: "klmwhite", c: ["#f8faf8", "#00a1de"], mark: "KLM", markColor: "#00a1de" }, engine: "#e5e8ec", winglet: "#00a1de", name: "KLM", tagline: "ROYAL DUTCH AIRLINES", nameColor: "#003b7a", font: "800", title: { fromNose: .043, len: .17, a0: .55, a1: 1.21, h: 174 } },
   SWR: { top: W, belly: W, fin: { style: "solid", signature: "swiss", c: ["#e2101b"] }, engine: W, name: "SWISS", nameColor: "#e2101b", font: "800" },
   UAL: { top: W, belly: "#c9ced3", bellyLine: -0.36, cheat: [{ c: "#0b2c5d", y0: -0.39, y1: -0.35, t0: 0.04, t1: 0.97 }], fin: { style: "united", signature: "united", c: ["#0b2f8c", "#5cb8f0", "#1f6fd0"] }, engine: "#1043b0", winglet: "#1043b0", name: "UNITED", nameColor: "#1f4fb0", font: "800" },
   AAL: { top: "#c9ced3", belly: "#c9ced3", fin: { style: "stripes", c: ["#9fb3c8", "#c8102e", "#0b3d91"] }, engine: "#c9ced3", name: "American", nameColor: "#0b3d91", font: "700" },
@@ -453,7 +453,39 @@ function fuselageFrame(s) {
   return { L, R, noseLen, tailLen, xNose, xTail, at };
 }
 
+function ramp(t, start, end) {
+  const u = Math.max(0, Math.min(1, (t - start) / (end - start)));
+  return u * u * (3 - 2 * u);
+}
+
 function paintFuselage(liv, t, yr, cosA, frame, x) {
+  // t runs aft to forward. Compute both edges from the same curve so
+  // the pinstripe follows the colour break on imported and generated hulls.
+  if (liv.fin.signature === "klmwhite" && !liv.specialScheme) {
+    const [length, drop] = liv.sweep;
+    const edge = liv.bellyLine - .09 + .46 * drop * ramp(t, 1 - length, .985);
+    return yr < edge ? liv.belly : yr < edge + .09 ? "#003b7a" : liv.top;
+  }
+  if (liv.fin.style === "indigo") {
+    const nose = ramp(t, .61, .975);
+    const edge = -.18 - 1.12 * nose + 1.35 * ramp(t, .32, 0);
+    const ribbon = edge + .06 + .18 * nose;
+    if (yr < edge) return liv.belly;
+    if (yr >= ribbon && yr < ribbon + .025 + .14 * nose) return liv.fin.c[2];
+    return liv.top;
+  }
+  if (liv.fin.signature === "lufthansa") {
+    return t < .157 + .083 * yr ? liv.belly : liv.top;
+  }
+  if (liv.fin.signature === "airindia-2023") {
+    const [red, violet, gold] = liv.fin.c;
+    const aft = t - .072 * yr;
+    if (aft < .124) return red;
+    if (aft < .15) return gold;
+    if (aft < .187) return violet;
+    const arch = -.73 - .45 * (ramp(t, .76, .86) + ramp(t, .25, .15));
+    return yr < arch - .055 ? red : yr < arch ? gold : liv.top;
+  }
   let c = liv.top;
   let line = liv.bellyLine ?? -2;
   if (liv.sweep && t < liv.sweep[0]) line += ((liv.sweep[0] - t) / liv.sweep[0]) * liv.sweep[1];
@@ -1254,6 +1286,20 @@ function brush(g, p0, p1, p2, p3, w) {
 }
 // The maple leaf of the Canadian flag (public-domain outline), about 4300 units across.
 const MAPLE = "m-90 2030 45-863a95 95 0 0 0-111-98l-859 151 116-320a65 65 0 0 0-20-73l-941-762 212-99a65 65 0 0 0 34-79l-186-572 542 115a65 65 0 0 0 73-38l105-247 423 454a65 65 0 0 0 111-57l-204-1052 327 189a65 65 0 0 0 91-27l332-652 332 652a65 65 0 0 0 91 27l327-189-204 1052a65 65 0 0 0 111 57l423-454 105 247a65 65 0 0 0 73 38l542-115-186 572a65 65 0 0 0 34 79l212 99-941 762a65 65 0 0 0-20 73l116 320-859-151a95 95 0 0 0-111 98l45 863z";
+// KLM uses four roundels beneath a cross, with a single bar below them.
+function drawKlm(g, x, y, width, height, ink) {
+  g.save(); g.translate(x, y); g.scale(width / 100, height / 74);
+  g.fillStyle = ink;
+  g.fillRect(-2, -36, 4, 14); g.fillRect(-7, -31, 14, 4);
+  for (const dx of [-21, -7, 7, 21]) {
+    g.beginPath(); g.arc(dx, -14, 6, 0, Math.PI * 2); g.fill();
+  }
+  g.fillRect(-27, -6, 54, 6);
+  g.font = "900 42px Arial, sans-serif"; g.textAlign = "center";
+  g.textBaseline = "alphabetic"; g.fillText("KLM", 0, 35, 100);
+  g.restore();
+}
+
 function drawFin(liv, mirror = false) {
   const S = 256;
   const cv = document.createElement("canvas");
@@ -1280,14 +1326,16 @@ function drawFin(liv, mirror = false) {
   switch (liv.fin.style) {
     case "solid": { break; }
     case "indigo": {
-      // White fin with IndiGo's wordmark along the leading edge; an indigo
-      // field fills the rear, edged by a light-blue stripe.
-      const edgeX = (y, off) => S * (-0.06 + off) + (S * 0.52) * (y / S);
-      g.fillStyle = c[2]; g.beginPath(); g.moveTo(0, 0); g.lineTo(edgeX(0, 0.05), 0); g.lineTo(edgeX(S, 0.05), S); g.lineTo(0, S); g.fill();
-      g.fillStyle = c[1]; g.beginPath(); g.moveTo(0, 0); g.lineTo(edgeX(0, 0), 0); g.lineTo(edgeX(S, 0), S); g.lineTo(0, S); g.fill();
-      g.save(); g.translate(S * 0.5, S * 0.36); g.rotate(Math.atan2(1, 0.7));
-      g.fillStyle = c[1]; g.font = "600 40px Arial, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-      g.fillText("IndiGo", 0, 0, S * 0.62); g.restore();
+      // The two rising ribbons leave a white gap under the title.
+      for (const [offset, ink] of [[0, c[2]], [45, c[0]], [76, c[1]]]) {
+        g.fillStyle = ink;
+        g.beginPath(); g.moveTo(0, 32 + offset);
+        g.bezierCurveTo(65, 77 + offset, 119, 179 + offset, 175, 286 + offset);
+        g.lineTo(0, 340); g.fill();
+      }
+      g.save(); g.translate(69, 69); g.rotate(.89);
+      if (mirror) g.scale(-1, 1);
+      drawIndigo(g, 0, 0, 110, 31, c[1]); g.restore();
       break;
     }
     case "flydubai": {
@@ -1938,23 +1986,23 @@ function drawSignatureFin(g, style, c, S) {
       break;
     }
     case 'lufthansa': {
-      // Current (2018) Lufthansa tail: white crane in a white outlined circle on navy.
-      const navy = color(0, '#071b49'), white = color(1, '#f8f9f6');
-      const cx = S * 0.52, cy = S * 0.48, r = S * 0.32;
-      g.fillStyle = navy; g.fillRect(0, 0, S, S);
-      g.strokeStyle = white; g.lineWidth = S * 0.035;
-      g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
-      g.fillStyle = white;
-      g.beginPath();
-      g.moveTo(S*.2,S*.56); g.quadraticCurveTo(S*.34,S*.43,S*.47,S*.46);
-      g.lineTo(S*.57,S*.34); g.quadraticCurveTo(S*.62,S*.29,S*.64,S*.2);
-      g.lineTo(S*.73,S*.15); g.lineTo(S*.69,S*.27); g.lineTo(S*.8,S*.26);
-      g.lineTo(S*.68,S*.34); g.quadraticCurveTo(S*.66,S*.45,S*.59,S*.52);
-      g.lineTo(S*.74,S*.57); g.lineTo(S*.61,S*.62); g.lineTo(S*.48,S*.57);
-      g.quadraticCurveTo(S*.34,S*.65,S*.2,S*.56); g.closePath(); g.fill();
-      g.beginPath();
-      g.moveTo(S*.39,S*.46); g.lineTo(S*.26,S*.34); g.lineTo(S*.49,S*.41);
-      g.lineTo(S*.61,S*.44); g.lineTo(S*.48,S*.5); g.closePath(); g.fill();
+      // Compensate for the wider UV bounds of the swept fin.
+      g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
+      g.save(); g.translate(91, 124); g.scale(.74, 1);
+      g.strokeStyle = g.fillStyle = c[1]; g.lineWidth = 3;
+      g.beginPath(); g.arc(0, 0, 64, 0, Math.PI * 2); g.stroke();
+      // Crane faces the leading edge on both sides.
+      g.beginPath(); g.moveTo(55, -11); g.lineTo(39, -13); g.lineTo(36, -15);
+      g.lineTo(5, -9); g.lineTo(28, -10);
+      g.quadraticCurveTo(-9, 2, -12, -24);
+      g.lineTo(-23, -23); g.quadraticCurveTo(-21, -7, -10, 7);
+      g.lineTo(-48, 22); g.lineTo(-41, 24); g.lineTo(-3, 10);
+      g.lineTo(34, -8); g.closePath(); g.fill();
+      for (let i = 0; i < 4; i++) {
+        g.beginPath(); g.moveTo(-18 + i * 2, -22 + i * 5);
+        g.quadraticCurveTo(-32, -21 + i * 5, -45 - i * 2, -18 + i * 5); g.stroke();
+      }
+      g.restore();
       break;
     }
     case 'cathay': {
@@ -2167,17 +2215,17 @@ function drawSignatureFin(g, style, c, S) {
       break;
     }
     case 'british': {
-      // British Airways Chatham flag: waving red, white and blue bands that
-      // rise toward the trailing edge, the lowest red band meeting the body.
-      const img = g.getImageData(0, 0, S, S), px = img.data;
-      const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-      const R = hex(color(1, '#d01c2b')), B = hex(color(0, '#1f2d6e')), Wt = hex('#f6f6f4');
-      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-        const v = (0.65 * x - 0.75 * y) / S + 0.03 * Math.sin(y / S * 5 + x / S * 4);
-        const c = (v > -0.02 && v < 0.12) ? R : (v > -0.24 && v < -0.11) ? B : (v > -0.48 && v < -0.33) ? R : Wt;
-        const i = (y * S + x) * 4; px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; px[i + 3] = 255;
-      }
-      g.putImageData(img, 0, 0);
+      // British Airways Chatham flag: waving red, white and blue bands.
+      // Draw in logical coordinates so the entire high-DPI canvas is painted.
+      g.fillStyle = c[2]; g.fillRect(0, 0, S, S);
+      const ribbon = (ink, start, upper, end, lower) => {
+        g.fillStyle = ink; g.beginPath(); g.moveTo(0, start);
+        g.bezierCurveTo(...upper); g.lineTo(...end);
+        g.bezierCurveTo(...lower); g.closePath(); g.fill();
+      };
+      ribbon(c[1], 43, [55, 9, 78, 47, 158, 20], [158, 43], [94, 79, 72, 46, 0, 107]);
+      ribbon(c[0], 148, [53, 88, 122, 124, 193, 63], [193, 72], [118, 153, 84, 120, 0, 237]);
+      ribbon(c[1], 290, [85, 157, 164, 205, 256, 85], [256, 171], [188, 251, 152, 209, 62, 290]);
       break;
     }
     case 'airindia-2023': {
@@ -2194,7 +2242,7 @@ function drawSignatureFin(g, style, c, S) {
       // the gold frame turns across the top of the red field, with a red bar above
       g.fillStyle = color(2, '#c9a14a'); g.fillRect(0, S * 0.2, le(S * 0.2) - S * 0.21, S * 0.035);
       g.save(); g.strokeStyle = 'rgba(150,10,25,0.55)'; g.lineWidth = 2;
-      for (const [x, y] of [[0.22, 0.62], [0.36, 0.86], [0.1, 0.4], [0.5, 0.7]]) {
+      for (const [x, y] of [[0.22, 0.62], [0.36, 0.86], [0.1, 0.4], [0.41, 0.7]]) {
         for (let k = 0; k < 8; k++) { g.beginPath(); g.ellipse(S * x, S * y, S * 0.06, S * 0.022, k * Math.PI / 8, 0, Math.PI * 2); g.stroke(); }
       }
       g.restore();
@@ -2281,18 +2329,8 @@ function drawSignatureFin(g, style, c, S) {
       break;
     }
     case 'klmwhite': {
-      // Current KLM tail: white fin with the light-blue crown above the KLM wordmark.
-      const blue = color(1, '#00a1de');
-      g.fillStyle = color(0, '#f8faf8'); g.fillRect(0, 0, S, S);
-      g.fillStyle = blue;
-      const cx = S * 0.52, by = S * 0.46;               // crown base centre
-      g.fillRect(cx - S * 0.15, by, S * 0.3, S * 0.05);  // band
-      for (const [dx, h] of [[-0.11, 0.1], [0, 0.14], [0.11, 0.1]]) {
-        g.beginPath(); g.arc(cx + S * dx, by - S * h * 0.45, S * 0.05, 0, Math.PI * 2); g.fill();
-        g.beginPath(); g.arc(cx + S * dx, by - S * (h + 0.02), S * 0.022, 0, Math.PI * 2); g.fill();
-      }
-      g.fillRect(cx - S * 0.008, by - S * 0.25, S * 0.016, S * 0.08);   // cross on top
-      g.fillRect(cx - S * 0.03, by - S * 0.225, S * 0.06, S * 0.016);
+      g.fillStyle = c[0]; g.fillRect(0, 0, S, S);
+      drawKlm(g, 89, 123, 104, 101, c[1]);
       break;
     }
     case 'swiss': {
@@ -2429,7 +2467,7 @@ function drawFinBrandMark(g, mark, color, S) {
     case 'DLH': break;
     case 'CPA': break; case 'QFA': break; case 'QTR': label('QATAR',S*.84,40); break;
     case 'UAE': label('Emirates',S*.8,58); break; case 'BAW': break;
-    case 'SIA': break; case 'AFR': label('AIR FRANCE',S*.82,38); break; case 'KLM': label('KLM',S*.8,76); break;
+    case 'SIA': break; case 'AFR': label('AIR FRANCE',S*.82,38); break; case 'KLM': break; // integrated into the crown artwork
     case 'THY': label('TURKISH',S*.84,36); break; case 'KAL': break; case 'UAL': label('UNITED',S*.85,40); break;
     case 'DAL': label('DELTA',S*.84,45); break; case 'RYR': label('Ryanair',S*.84,48); break;
     case 'SWA': label('southwest',S*.84,38); break; case 'EZY': label('easyJet',S*.82,62); break;
@@ -2442,6 +2480,70 @@ function drawFinBrandMark(g, mark, color, S) {
     case 'AVA': label('avianca',S*.84,54); break; case 'AMX': label('AEROMEXICO',S*.84,34); break;
     case 'EVA': label('EVA AIR',S*.84,54); break; case 'CAL': label('CHINA AIRLINES',S*.84,32); break;
   } g.restore();
+}
+
+// Coordinates in the 1024-wide title atlas. Lettering reads left to right
+// on both sides. Directional artwork stays at the nose end of the strip.
+function drawCarrierTitle(g, liv, mirror) {
+  if (liv.fin.signature === "klmwhite") {
+    drawKlm(g, 173, 86, 326, 163, "#fff");
+    g.fillStyle = "#fff"; g.font = "600 68px Arial, sans-serif";
+    g.fillText("Royal Dutch Airlines", 682, 119, 654);
+    return true;
+  }
+  if (liv.fin.signature === "british") {
+    g.font = "500 96px Georgia, 'Times New Roman', serif";
+    g.fillText("BRITISH AIRWAYS", mirror ? 640 : 384, 162, 744);
+    g.save();
+    if (!mirror) { g.translate(1024, 0); g.scale(-1, 1); }
+    g.fillStyle = "#153873"; g.beginPath(); g.moveTo(42, 39);
+    g.quadraticCurveTo(105, 86, 246, 124);
+    g.bezierCurveTo(72, 144, -26, 115, 42, 39); g.fill();
+    g.fillStyle = "#d71431"; g.beginPath(); g.moveTo(17, 82);
+    g.bezierCurveTo(48, -12, 226, -3, 554, 36);
+    g.bezierCurveTo(323, 49, 61, 32, 17, 82); g.fill();
+    g.restore();
+    return true;
+  }
+  if (liv.fin.style === "indigo") {
+    drawIndigo(g, 512, 151, 968, 270, liv.nameColor);
+    return true;
+  }
+  if (liv.fin.signature === "airindia-2023") {
+    // Rounded arch and peaked crossbar repeat at each end of the title.
+    g.save(); g.translate(9, 20); g.scale(1.05, 2.2);
+    g.strokeStyle = liv.nameColor; g.lineWidth = 23;
+    for (const x of [14, 810]) {
+      g.beginPath(); g.moveTo(x, 96); g.quadraticCurveTo(x + 69, -68, x + 138, 96);
+      g.moveTo(x + 19, 71); g.quadraticCurveTo(x + 69, 51, x + 119, 71); g.stroke();
+    }
+    for (const x of [183, 239, 428, 759]) g.fillRect(x, 9, 25, 86);
+    g.beginPath(); g.moveTo(250, 20); g.lineTo(328, 20);
+    g.bezierCurveTo(365, 20, 363, 58, 328, 58);
+    g.lineTo(261, 58); g.moveTo(311, 58); g.lineTo(354, 90); g.stroke();
+    g.beginPath(); g.moveTo(493, 95); g.lineTo(493, 20);
+    g.bezierCurveTo(542, 20, 549, 82, 594, 82); g.lineTo(594, 9); g.stroke();
+    g.beginPath(); g.moveTo(638, 84); g.lineTo(638, 20); g.lineTo(688, 20);
+    g.bezierCurveTo(742, 20, 742, 84, 688, 84); g.closePath(); g.stroke();
+    g.restore();
+    return true;
+  }
+  return false;
+}
+
+function drawIndigo(g, x, y, width, height, ink) {
+  g.save(); g.translate(x, y); g.scale(width / 400, height / 110);
+  g.translate(-200, -55); g.strokeStyle = g.fillStyle = ink; g.lineWidth = 10;
+  g.beginPath(); g.moveTo(7, 6); g.lineTo(7, 102);
+  g.moveTo(28, 102); g.lineTo(28, 65); g.arc(56, 65, 28, Math.PI, 2 * Math.PI);
+  g.lineTo(84, 102); g.moveTo(160, 6); g.lineTo(160, 70);
+  g.arc(130, 70, 30, 0, Math.PI * 1.58);
+  g.moveTo(184, 38); g.lineTo(184, 102); g.stroke();
+  g.beginPath(); g.arc(184, 19, 6, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(253, 54, 46, -.7, -Math.PI * 2, true);
+  g.lineTo(258, 54); g.stroke();
+  g.beginPath(); g.arc(343, 70, 30, 0, Math.PI * 2); g.stroke();
+  g.restore();
 }
 
 function titleTexture(liv, mirror = false) {
@@ -2458,6 +2560,7 @@ function titleTexture(liv, mirror = false) {
   // Opposite fuselage sides are viewed along opposite axes. Only mirror
   // the -Z side so the word reads normally from outside on both sides.
   if (mirror) { g.translate(W2, 0); g.scale(-1, 1); }
+  if (!liv.specialScheme && drawCarrierTitle(g, liv, mirror)) return titleMap(cv);
   const hasArabic = !!liv.nameArabic;
   const primarySize = liv.name === "Emirates" ? 148 : (hasArabic ? 116 : fontSize);
   g.font = (liv.font || "700") + " " + primarySize + "px " + (liv.fontFamily || '"Inter", "Helvetica Neue", Arial, sans-serif');
@@ -2493,6 +2596,10 @@ function titleTexture(liv, mirror = false) {
     g.font = (liv.taglineSize ? "500 " + liv.taglineSize + "px " : "600 30px ") + '"Inter", "Helvetica Neue", Arial, sans-serif';
     g.fillText(liv.tagline, W2 / 2, H * 0.82, W2 * 0.96);
   }
+  return titleMap(cv);
+}
+
+function titleMap(cv) {
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
@@ -3061,7 +3168,7 @@ function template(spec, liv, typeKey) {
     // titles & windows along the body
     const x0 = f.xTail + f.L * 0.02, x1 = f.xNose - f.L * 0.02;
     // liv.title { fromNose, len, a0, a1 } places a large title (fractions of length; a0/a1 run round the body)
-    const T = liv.title || {};
+    const T = ["KLM:classic", "BAW:world-tail", "DLH:retro"].includes(liv.specialScheme) ? {} : liv.title || {};
     const nameLen = T.len ? f.L * T.len : Math.min((x1 - x0) * 0.66, f.R * 2 * (liv.name || "").length * 0.45 + 2.6);
     let nx1 = f.xNose - f.L * (T.fromNose ?? 0.06);
     if (spec.hump && spec.hump !== 1) nx1 = Math.min(nx1, f.L / 2 - f.L * spec.hump - f.L * 0.015); // keep titles off the 747 upper deck
