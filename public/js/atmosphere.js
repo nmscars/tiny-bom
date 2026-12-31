@@ -84,12 +84,23 @@ const SURFACE = {
     diffuseColor.rgb *= 0.7 + 0.32 * a + 0.2 * b + 0.12 * (c - 0.5);`,
 };
 export function surface(mat, kind) {
+  const paved = kind === "asphalt" || kind === "concrete";
+  if (paved) mat.userData.wetness = {value:0};
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uNoise = { value: noise() };
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vGround;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGround = (modelMatrix * vec4(position, 1.0)).xz;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vGround;\nuniform sampler2D uNoise;")
       .replace("#include <color_fragment>", `#include <color_fragment>\n{ vec2 wp = vGround; mat2 turn = mat2(0.8, 0.6, -0.6, 0.8); ${SURFACE[kind]} }`);
+    if (paved) {
+      sh.uniforms.uWet = mat.userData.wetness;
+      sh.fragmentShader = "uniform float uWet;\n" + sh.fragmentShader.replace("#include <opaque_fragment>", `
+        float film = uWet * (0.55 + 0.45 * smoothstep(0.3,0.7,texture2D(uNoise,vGround*0.018).r));
+        float grazing = pow(1.0 - clamp(abs(dot(normalize(vViewPosition), normal)),0.0,1.0),3.0);
+        outgoingLight *= 1.0 - 0.36 * film;
+        outgoingLight += vec3(0.13,0.17,0.21) * film * grazing;
+        #include <opaque_fragment>`);
+    }
   };
   mat.customProgramCacheKey = () => "surface-" + kind;
   return mat;
@@ -327,7 +338,8 @@ export function createAtmosphere(scene, { sun, hemi, ambient }) {
     hemi.color.copy(p.sky); hemi.groundColor.copy(p.gnd); hemi.intensity = p.hemi * (1.25 - 0.25 * clear);
     ambient.intensity = p.amb;
     scene.background = p.hor.clone(); scene.fog.color.copy(p.hor);
-    scene.fog.near = Math.max(scene.fog.near * 0.8, 4600); scene.fog.far = Math.min(43000, Math.max(24000, scene.fog.far));
+    scene.fog.near = state?.fogNear ?? 6800;
+    scene.fog.far = state?.fogFar ?? 43000;
     waterUniforms.uFog.value.set(scene.fog.near, scene.fog.far);
     waterUniforms.uSun.value.copy(el < -5 ? aim : dir(Math.max(el, 6))); waterUniforms.uSunCol.value.copy(p.sun).multiplyScalar((el < -5 ? 0.12 : 0.8) * clear);
     waterUniforms.uZen.value.copy(p.zen); waterUniforms.uHor.value.copy(p.hor);
