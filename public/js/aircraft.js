@@ -28,11 +28,11 @@ const MILJET = { ...WB, L: 53, D: 6.85, span: 51.75, sweep: 25, eng: 4, engR: 1.
 const MILPROP = { ...TPROP, L: 29.8, D: 4.3, span: 40.4, eng: 4, engZ: 0.25, engZ2: 0.5, tail: "conv", prop: 2.05 };
 
 export const TYPE_SPECS = {
-  A19N: { ...NB, L: 33.8, doors: [0.055, 0.31, 0.69, 0.945], exits: [0.46, 0.54] }, A319: { ...NB, L: 33.8, tip: "fence", doors: [0.055, 0.31, 0.69, 0.945], exits: [0.46, 0.54] }, BCS1: { ...NB, L: 35.0, D: 3.28, span: 35.1, sweep: 25, cr: 0.16, engR: 0.9, engL: 3.8, tip: "blended", nose: 1.25 }, BCS3: { ...NB, L: 38.7, D: 3.28, span: 35.1, sweep: 25, cr: 0.16, engR: 0.9, engL: 3.8, tip: "blended", nose: 1.25 },
+  A19N: { ...NB, L: 33.8, doors: [0.055, 0.31, 0.69, 0.945], exits: [0.46, 0.54] }, A319: { ...NB, L: 33.8, tip: "fence", doors: [0.055, 0.31, 0.69, 0.945], exits: [0.46, 0.54] }, BCS1: { ...NB, L: 35.0, D: 3.28, span: 35.1, sweep: 25, cr: 0.16, engR: 1.05, engL: 3.8, tip: "blended", nose: 1.25 }, BCS3: { ...NB, L: 38.7, D: 3.28, span: 35.1, sweep: 25, cr: 0.16, engR: 1.05, engL: 3.8, tip: "blended", nose: 1.25 },
   A20N: { ...NB, engR: 1.02, engL: 4.5, doors: [0.055, 0.31, 0.69, 0.945], exits: [0.46, 0.54] }, A320: { ...NB, tip: "fence", doors: [0.055, 0.31, 0.69, 0.945], exits: [0.46, 0.54] },
-  A21N: { ...NB, L: 44.5, engR: 1.02, engL: 4.5, doors: [0.045, 0.29, 0.71, 0.955], exits: [0.47, 0.53] }, A321: { ...NB, L: 44.5, tip: "fence", doors: [0.045, 0.29, 0.71, 0.955], exits: [0.47, 0.53] },
+  A21N: { ...NB, L: 44.51, engR: 1.02, engL: 4.5, doors: [0.045, 0.29, 0.71, 0.955], exits: [0.47, 0.53] }, A321: { ...NB, L: 44.5, tip: "fence", doors: [0.045, 0.29, 0.71, 0.955], exits: [0.47, 0.53] },
   B737: { ...B737, L: 33.6 }, B738: { ...B737, doors: [0.05, 0.29, 0.71, 0.95], exits: [0.445, 0.555] }, B739: { ...B737, L: 42.1, doors: [0.045, 0.3, 0.7, 0.955], exits: [0.46, 0.54] },
-  B37M: { ...B737, L: 35.6, tip: "scimitar", engR: 1.06, engL: 4.5 }, B38M: { ...B737, tip: "scimitar", engR: 1.06, engL: 4.5 }, B39M: { ...B737, L: 42.2, tip: "scimitar", engR: 1.06, engL: 4.5 },
+  B37M: { ...B737, L: 35.6, tip: "scimitar", engR: 1.06, engL: 4.5 }, B38M: { ...B737, L: 39.52, tip: "scimitar", engR: 1.06, engL: 4.5 }, B39M: { ...B737, L: 42.2, tip: "scimitar", engR: 1.06, engL: 4.5 },
   B752: { ...NB, L: 47.3, D: 3.76, span: 38.05, sweep: 25, engR: 1.2, engL: 5.2, tip: "blended", nose: 1.4, gearAxles: 2 },
   B763: { ...WB, L: 54.9, D: 5.03, span: 47.6, engR: 1.5, tip: "blended", nose: 1.35, gearAxles: 2 },
   A306: { ...WB, L: 54.1, D: 5.64, span: 44.84, sweep: 28, tip: "fence" },
@@ -3127,6 +3127,19 @@ function template(spec, liv, typeKey) {
   return t;
 }
 
+// Aircraft paint uses a thin glossy clear coat over a less reflective base. Shared
+// cached materials keep apron draw calls and GPU memory bounded.
+function aircraftPaint(map, surface = "fuselage") {
+  const wing = surface === "wing", fin = surface === "fin";
+  return softenHighlights(new THREE.MeshPhysicalMaterial({
+    map, roughness: wing ? 0.49 : fin ? 0.39 : 0.32,
+    metalness: wing ? 0.18 : 0.035,
+    clearcoat: wing ? 0.22 : 0.58,
+    clearcoatRoughness: wing ? 0.34 : 0.21,
+    envMap: aircraftEnv, envMapIntensity: envLevel,
+  }));
+}
+
 function material(key, make) {
   if (!matCache.has(key)) matCache.set(key, make());
   return matCache.get(key);
@@ -3155,10 +3168,10 @@ export function buildAircraft(ac, airline) {
     return { group, rotor, tailRotor: tr, gear: null, props: [], L: t.L, span: t.span, top: t.top, heli: true };
   }
   group.add(new THREE.Mesh(t.body, bodyMat));
-  if (t.wingBody) group.add(new THREE.Mesh(t.wingBody, material("paintWing" + typeKey, () => softenHighlights(new THREE.MeshStandardMaterial({ map: t.wingTex, roughness: 0.42, metalness: 0.12, envMap: aircraftEnv, envMapIntensity: envLevel })))));
-  if (t.paintBody) group.add(new THREE.Mesh(t.paintBody, material("paint" + typeKey + lk, () => softenHighlights(new THREE.MeshStandardMaterial({ map: t.paintTex, roughness: 0.36, metalness: 0.03, envMap: aircraftEnv, envMapIntensity: envLevel })))));
-  const finFront = material("paintFinFront" + lk, () => softenHighlights(new THREE.MeshStandardMaterial({ map: drawFin(liv, false), roughness: 0.42, metalness: 0.025, envMap: aircraftEnv, envMapIntensity: envLevel })));
-  const finBack = material("paintFinBack" + lk, () => softenHighlights(new THREE.MeshStandardMaterial({ map: drawFin(liv, true), roughness: 0.42, metalness: 0.025, envMap: aircraftEnv, envMapIntensity: envLevel })));
+  if (t.wingBody) group.add(new THREE.Mesh(t.wingBody, material("paintWing" + typeKey, () => aircraftPaint(t.wingTex, "wing"))));
+  if (t.paintBody) group.add(new THREE.Mesh(t.paintBody, material("paint" + typeKey + lk, () => aircraftPaint(t.paintTex))));
+  const finFront = material("paintFinFront" + lk, () => aircraftPaint(drawFin(liv, false), "fin"));
+  const finBack = material("paintFinBack" + lk, () => aircraftPaint(drawFin(liv, true), "fin"));
   const finEdge = material("finEdge" + lk, () => softenHighlights(new THREE.MeshStandardMaterial({ color: liv.fin.c[0], roughness: 0.6, metalness: 0.02 })));
   group.add(new THREE.Mesh(t.fin, [finFront, finBack, finEdge]));
   group.children.at(-1).userData.part = "tail";
@@ -3174,7 +3187,7 @@ export function buildAircraft(ac, airline) {
     (group.userData.ownedResources ||= []).push(m);
   }
   if (t.cockpit) {
-    const glass = material("paintGlass", () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.25, envMap: aircraftEnv, envMapIntensity: envLevel, polygonOffset: true, polygonOffsetFactor: -3 }));
+    const glass = material("paintGlass", () => new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.12, clearcoat: 0.8, clearcoatRoughness: 0.12, envMap: aircraftEnv, envMapIntensity: envLevel, polygonOffset: true, polygonOffsetFactor: -3 }));
     const cockpitMesh = new THREE.Mesh(t.cockpit, glass);
     group.add(cockpitMesh);
     closeDetailMeshes.push(cockpitMesh);
@@ -3193,7 +3206,7 @@ export function buildAircraft(ac, airline) {
       const tex = winTex.clone();
       tex.needsUpdate = true;
       tex.repeat.set(s.len / (8 * (s.pitch || 0.96)), 1);
-      return new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.06, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
+      return new THREE.MeshPhysicalMaterial({ map: tex, transparent: true, alphaTest: 0.06, depthWrite: false, roughness: 0.16, metalness: 0.1, clearcoat: 0.65, clearcoatRoughness: 0.12, envMap: aircraftEnv, envMapIntensity: envLevel, polygonOffset: true, polygonOffsetFactor: -2 });
     });
     const mesh = new THREE.Mesh(s.geo, m);
     group.add(mesh);
