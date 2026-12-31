@@ -36,12 +36,12 @@ export const TYPE_SPECS = {
   B37M: { ...B737, L: 35.6, tip: "scimitar", engR: 1.06, engL: 4.5, nacelleFlatten: 0.96 }, B38M: { ...B737, L: 39.52, tip: "scimitar", engR: 1.06, engL: 4.5, nacelleFlatten: 0.96 }, B39M: { ...B737, L: 42.2, tip: "scimitar", engR: 1.06, engL: 4.5, nacelleFlatten: 0.96 },
   B752: { ...NB, L: 47.3, D: 3.76, span: 38.05, sweep: 25, engR: 1.2, engL: 5.2, tip: "blended", nose: 1.4, gearAxles: 2 },
   B763: { ...WB, L: 54.9, D: 5.03, span: 47.6, engR: 1.5, tip: "blended", nose: 1.35, gearAxles: 2 },
-  A306: { ...WB, L: 54.1, D: 5.64, span: 44.84, sweep: 28, tip: "fence" },
-  A332: { ...WB, gearAxles: 2 }, A333: { ...WB, L: 63.7, gearAxles: 2 }, A339: { ...WB, L: 63.7, span: 64, engR: 1.75, engL: 7, gearAxles: 2 }, A343: { ...WB, L: 63.6, eng: 4, engR: 1.2, engZ: 0.32, engZ2: 0.6, tip: "winglet", gearAxles: 2 }, A346: { ...WB, L: 75.36, D: 5.64, span: 63.45, eng: 4, engR: 1.4, engL: 6, engZ: 0.32, engZ2: 0.6, tip: "winglet", finH: 0.18, gearAxles: 3, centerGearAxles: 2, doors: [0.035, 0.23, 0.48, 0.74, 0.965] },
-  A359: { ...A35, gearAxles: 3, doors: [0.04, 0.31, 0.69, 0.96] }, A35K: { ...A35, L: 73.8, gearAxles: 3, doors: [0.04, 0.31, 0.69, 0.96] },
+  A306: { ...WB, gearAxles: 2, L: 54.1, D: 5.64, span: 44.84, sweep: 28, tip: "fence" },
+  A332: { ...WB, gearAxles: 2 }, A333: { ...WB, L: 63.7, gearAxles: 2 }, A339: { ...WB, L: 63.7, span: 64, engR: 1.75, engL: 7, gearAxles: 2 }, A343: { ...WB, L: 63.6, eng: 4, engR: 1.2, engZ: 0.32, engZ2: 0.6, tip: "winglet", gearAxles: 2, centerGearAxles: 1 }, A346: { ...WB, L: 75.36, D: 5.64, span: 63.45, eng: 4, engR: 1.4, engL: 6, engZ: 0.32, engZ2: 0.6, tip: "winglet", finH: 0.18, gearAxles: 2, centerGearAxles: 2, doors: [0.035, 0.23, 0.48, 0.74, 0.965] },
+  A359: { ...A35, gearAxles: 2, doors: [0.04, 0.31, 0.69, 0.96] }, A35K: { ...A35, L: 73.8, gearAxles: 3, doors: [0.04, 0.31, 0.69, 0.96] },
   B788: { ...B78, gearAxles: 2, doors: [0.04, 0.31, 0.69, 0.96] }, B789: { ...B78, L: 62.8, gearAxles: 2, doors: [0.04, 0.31, 0.69, 0.96] }, B78X: { ...B78, L: 68.3, gearAxles: 3 },
   B772: { ...B77, L: 63.7, span: 60.9, engR: 1.75, gearAxles: 3, doors: [0.035, 0.23, 0.48, 0.74, 0.965] }, B77L: { ...B77, L: 63.7, gearAxles: 3, doors: [0.035, 0.23, 0.48, 0.74, 0.965] }, B77W: { ...B77, gearAxles: 3, doors: [0.035, 0.23, 0.48, 0.74, 0.965] }, B779: { ...B77, L: 76.7, span: 71.8, tip: "raked", gearAxles: 3, doors: [0.035, 0.23, 0.48, 0.74, 0.965] },
-  B744: { ...QUAD, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }], doors: [0.035, 0.25, 0.5, 0.75, 0.965] }, B748: { ...QUAD, L: 76.3, span: 68.4, tip: "raked", engR: 1.4, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }], doors: [0.035, 0.25, 0.5, 0.75, 0.965] }, A388: { ...A380, gearUnits: [{ z: 0.045, x: 0, axles: 3 }, { z: 0.145, x: 0, axles: 2 }], doors: [0.035, 0.23, 0.43, 0.68, 0.965] },
+  B744: { ...QUAD, gearUnits: [{ z: 0.045, x: -2.2, axles: 2 }, { z: 0.145, x: 0, axles: 2 }], doors: [0.035, 0.25, 0.5, 0.75, 0.965] }, B748: { ...QUAD, L: 76.3, span: 68.4, tip: "raked", engR: 1.4, gearUnits: [{ z: 0.045, x: -2.2, axles: 2 }, { z: 0.145, x: 0, axles: 2 }], doors: [0.035, 0.25, 0.5, 0.75, 0.965] }, A388: { ...A380, gearUnits: [{ z: 0.045, x: -2.6, axles: 3 }, { z: 0.145, x: 0, axles: 2 }], doors: [0.035, 0.23, 0.43, 0.68, 0.965] },
   AT72: TPROP, AT75: { ...TPROP, propBlades: 4 }, AT76: TPROP, AT43: { ...TPROP, L: 22.7, span: 24.6, propBlades: 4 }, AT45: { ...TPROP, L: 22.7, span: 24.6, propBlades: 4 }, AT46: { ...TPROP, L: 22.7, span: 24.6 },
   DH8D: { ...TPROP, L: 32.8, D: 2.7, span: 28.4, engL: 3.8, prop: 2.05, nose: 1.4, tail: "T", propBlades: 6, windowPitch: 0.72 },
   E190: RJ, E195: { ...RJ, L: 38.7 }, E75L: { ...RJ, L: 31.7, span: 26 }, E75S: { ...RJ, L: 31.7, span: 26 }, E290: { ...RJ, L: 36.2, span: 33.7, tip: "raked" }, E295: { ...RJ, L: 41.5, D: 3.0, span: 35.1, engR: 1.0, engL: 4.2, tip: "raked", finH: 0.18 },
@@ -66,13 +66,13 @@ export const TYPE_SPECS = {
 Object.assign(TYPE_SPECS, {
   A310: { ...WB, L: 46.66, D: 5.64, span: 43.9, sweep: 28, engR: 1.42, engL: 5.8, tip: "none", gearAxles: 2 },
   A338: { ...WB, L: 58.8, D: 5.64, span: 64.0, engR: 1.58, engL: 6.5, tip: "curved", gearAxles: 2 },
-  A342: { ...WB, L: 59.4, D: 5.64, span: 60.3, eng: 4, engR: 1.18, engL: 5.5, engZ: 0.3, engZ2: 0.61, tip: "winglet", gearAxles: 2 },
-  A345: { ...WB, L: 67.9, D: 5.64, span: 63.45, eng: 4, engR: 1.38, engL: 6.0, engZ: 0.31, engZ2: 0.62, tip: "winglet", gearAxles: 3 },
+  A342: { ...WB, L: 59.4, D: 5.64, span: 60.3, eng: 4, engR: 1.18, engL: 5.5, engZ: 0.3, engZ2: 0.61, tip: "winglet", gearAxles: 2, centerGearAxles: 1 },
+  A345: { ...WB, L: 67.9, D: 5.64, span: 63.45, eng: 4, engR: 1.38, engL: 6.0, engZ: 0.31, engZ2: 0.62, tip: "winglet", gearAxles: 2, centerGearAxles: 2 },
   A21F: { ...NB, L: 44.5, engR: 1.02, engL: 4.5, doors: [0.045, 0.29, 0.71, 0.955], exits: [0.47, 0.53] },
   B77F: { ...B77, L: 63.7, span: 64.8, engR: 1.78, engL: 7.6, tip: "raked", gearAxles: 3 },
   B763F: { ...WB, L: 54.9, D: 5.03, span: 47.6, engR: 1.5, tip: "blended", nose: 1.35, gearAxles: 2 },
-  B744F: { ...QUAD, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }], doors: [0.035, 0.25, 0.5, 0.75, 0.965] },
-  B748F: { ...QUAD, L: 76.3, span: 68.4, tip: "raked", engR: 1.4, gearUnits: [{ z: 0.045, x: 0, axles: 2 }, { z: 0.145, x: 0, axles: 2 }], doors: [0.035, 0.25, 0.5, 0.75, 0.965] },
+  B744F: { ...QUAD, gearUnits: [{ z: 0.045, x: -2.2, axles: 2 }, { z: 0.145, x: 0, axles: 2 }], doors: [0.035, 0.25, 0.5, 0.75, 0.965] },
+  B748F: { ...QUAD, L: 76.3, span: 68.4, tip: "raked", engR: 1.4, gearUnits: [{ z: 0.045, x: -2.2, axles: 2 }, { z: 0.145, x: 0, axles: 2 }], doors: [0.035, 0.25, 0.5, 0.75, 0.965] },
   E170: { ...RJ, L: 29.9, span: 26.0, engR: 0.78, engL: 3.4, windowPitch: 0.78, doors: [0.07, 0.93] },
   E175: { ...RJ, L: 31.7, span: 26.0, engR: 0.8, engL: 3.5, windowPitch: 0.8, doors: [0.06, 0.94] },
   CRJ1: { ...REAR, L: 26.8, D: 2.7, span: 21.2, engR: 0.72, engL: 3.5, nose: 1.55 },
@@ -1119,7 +1119,23 @@ function engines(s, f, w, liv) {
 
 // Every piece is tagged with the axle (or the nose leg) it belongs to, so close up
 // the wheels can roll and the nose leg can steer.
-function gearGeometry(s, f, w, bottom) {
+// Visual tyre radii in metres, with a fuselage-based fallback for other types.
+function tyreRadii(type, R) {
+  if (/^A(19N|20N|21N|21F|319|320|321)$/.test(type)) return [0.58, 0.38];
+  if (/^B(73|3[789]M)/.test(type)) return [0.56, 0.34];
+  if (/^B77/.test(type)) return [0.67, 0.53];
+  if (/^B78/.test(type)) return [0.63, 0.46];
+  if (/^A35/.test(type)) return [type === "A35K" ? 0.67 : 0.70, 0.53];
+  if (/^(A3[0348]|B7[46])/.test(type)) return [0.63, 0.48];
+  const main = Math.max(0.3, R * 0.28);
+  return [main, main * 0.75];
+}
+
+export function buildLandingGear(s, f, w, bottom, type) {
+  return gearSet(gearGeometry(s, f, w, bottom, type));
+}
+
+function gearGeometry(s, f, w, bottom, type) {
   const parts = [];
   let axle = null, onNose = false;
   const add = (g, color, detail = false) => {
@@ -1139,7 +1155,7 @@ function gearGeometry(s, f, w, bottom) {
     add(g, color);
   };
   const wheel = (x, z, r, wdt) => {
-    axle = { key: `${x.toFixed(2)}`, x, r };
+    axle = { key: `${x.toFixed(2)}`, x, z, r };
     const tire = new THREE.CylinderGeometry(r, r, wdt, 20, 1);
     tire.rotateX(Math.PI / 2);
     tire.translate(x, r, z);
@@ -1169,9 +1185,10 @@ function gearGeometry(s, f, w, bottom) {
     axle = null;
   };
   const leg = (x, z, h) => {
+    const foot = onNose ? noseR : r;
     const strutR = Math.max(0.055, f.R * 0.06);
-    const g = new THREE.CylinderGeometry(strutR * 0.86, strutR, h, 8);
-    g.translate(x, h / 2, z);
+    const g = new THREE.CylinderGeometry(strutR * 0.86, strutR, h - foot, 8);
+    g.translate(x, (h + foot) / 2, z);
     add(g, "#a5adb5");
     const sleeve = new THREE.CylinderGeometry(strutR * 1.24, strutR * 1.24, h * 0.32, 8);
     sleeve.translate(x, h * 0.72, z);
@@ -1179,15 +1196,15 @@ function gearGeometry(s, f, w, bottom) {
     return h;
   };
 
-  const r = Math.max(0.3, f.R * 0.28);
+  const [r, noseR] = tyreRadii(type, f.R);
   const noseX = f.L / 2 - f.noseLen * 1.6;
   const noseHeight = bottom + f.R * 0.58;
   onNose = true;
   leg(noseX, 0, noseHeight);
   rod([noseX + r * 0.62, noseHeight * 0.9, 0], [noseX, r, 0], r * 0.17, "#7e878e");
   rod([noseX - r * 0.95, noseHeight * 0.72, 0], [noseX - r * 0.25, r * 1.35, 0], r * 0.075, "#b9c0c5");
-  wheel(noseX, -r * 0.72, r * 0.75, r * 0.72);
-  wheel(noseX, r * 0.72, r * 0.75, r * 0.72);
+  rod([noseX, noseR, -noseR * 0.72], [noseX, noseR, noseR * 0.72], noseR * 0.15, "#626b73");
+  for (const side of [-1, 1]) wheel(noseX, side * noseR * 0.72, noseR, noseR * 0.72);
   onNose = false;
 
   const mainX = s.engPos === "rear" ? w.xLE - w.cr * 0.8 : w.xLE - w.cr * 0.75;
@@ -1200,8 +1217,9 @@ function gearGeometry(s, f, w, bottom) {
     rod([x + r * 0.5, h * 0.9, 0], [x, r, 0], r * 0.17, "#7e878e");
     const axleXs = [];
     for (let axle = 0; axle < s.centerGearAxles; axle++) {
-      const xWheel = x + (axle - (s.centerGearAxles - 1) / 2) * r * 1.65;
+      const xWheel = x + (axle - (s.centerGearAxles - 1) / 2) * r * 2.32;
       axleXs.push(xWheel);
+      rod([xWheel, r, -r * 0.72], [xWheel, r, r * 0.72], r * 0.10, "#626b73");
       wheel(xWheel, -r * 0.72, r, r * 0.72);
       wheel(xWheel, r * 0.72, r, r * 0.72);
     }
@@ -1220,7 +1238,7 @@ function gearGeometry(s, f, w, bottom) {
       rod([x - r * 1.05, h * 0.78, track * 0.78], [x - r * 0.28, r * 1.35, track], r * 0.08, "#b7bec4");
       const axleXs = [];
       for (let axle = 0; axle < (unit.axles || 1); axle++) {
-        const xWheel = x + (axle - ((unit.axles || 1) - 1) / 2) * r * 1.65;
+        const xWheel = x + (axle - ((unit.axles || 1) - 1) / 2) * r * 2.32;
         axleXs.push(xWheel);
         wheel(xWheel, track - side * r * 0.72, r, r * 0.72);
         wheel(xWheel, track + side * r * 0.72, r, r * 0.72);
@@ -1237,6 +1255,7 @@ function gearGeometry(s, f, w, bottom) {
 function gearSet(parts) {
   const far = mergeGeometries(parts.filter((q) => !q.userData.detail));
   const still = mergeGeometries(parts.filter((q) => !q.userData.axle && !q.userData.nose));
+  const tyres = [...new Set(parts.map(q => q.userData.axle).filter(Boolean))];
   const axles = new Map();
   let noseX = 0;
   for (const q of parts) {
@@ -1250,7 +1269,7 @@ function gearSet(parts) {
   const list = [...axles.values()].map(({ x, r, nose: n, geos }) => ({ x, r, nose: n, geo: mergeGeometries(geos) }));
   const mains = list.filter((a) => !a.nose);
   const mainX = mains.reduce((m, a) => m + a.x, 0) / Math.max(1, mains.length);
-  return { far, still, nose, noseX, axles: list, wheelbase: Math.max(4, noseX - mainX) };
+  return { far, still, nose, noseX, noseRadius: list.find(a => a.nose).r, tyres, aftX: Math.min(...mains.map(a => a.x)), mainRadius: mains[0].r, axles: list, wheelbase: Math.max(4, noseX - mainX) };
 }
 
 // --------------------------------------------------------------------------
@@ -3058,7 +3077,7 @@ function template(spec, liv, typeKey) {
     const wingTex = wingBody ? wingPicture(typeKey, wingBody, f.R) : null;
     wingBody?.translate(0, lift, 0);
     const paintBody = paint ? fus.clone().translate(0, lift, 0) : null;
-    const gear = gearSet(gearGeometry(spec, f, w, lift - f.R));
+    const gear = buildLandingGear(spec, f, w, lift - f.R, typeKey);
     const flightControls = f.wing ? { flaps: [], slats: [], spoilers: [] } : buildFlightControls(spec, w, lift);
     // titles & windows along the body
     const x0 = f.xTail + f.L * 0.02, x1 = f.xNose - f.L * 0.02;
@@ -3237,7 +3256,7 @@ export function buildAircraft(ac, airline) {
   });
   gearNear.visible = false;
   gear.add(gearFar, gearNear);
-  const wheels = { far: gearFar, near: gearNear, noseLeg, axles, wheelbase: t.gear.wheelbase };
+  const wheels = { noseRadius: t.gear.noseRadius, aftX: t.gear.aftX, mainRadius: t.gear.mainRadius, far: gearFar, near: gearNear, noseLeg, axles, wheelbase: t.gear.wheelbase };
   group.add(gear);
   const pushbackTug = buildPushbackTug(t.L);
   group.add(pushbackTug);
