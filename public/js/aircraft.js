@@ -1,3 +1,4 @@
+import { addFlex, bendAt, surfacePanels, createSurfaces } from "./wing-motion.js";
 // Builds small but properly proportioned aircraft models, by ICAO type code,
 // painted in a simplified version of each airline's colour scheme.
 // Body axes: x = forward (nose), y = up, z = right wing. Units: metres. y = 0 is the ground.
@@ -749,6 +750,7 @@ function wingGeometry(s, f, liv) {
     const tipTE = new THREE.Vector3(tip.x - ct, tip.y, side * semi);
     parts.push(colorize(clean(airfoilPanelGeometry(rootLE, kinkLE, kinkTE, rootTE, cr * 0.11, cKink * 0.11)), wingCol));
     parts.push(colorize(clean(airfoilPanelGeometry(kinkLE, tipLE, tipTE, kinkTE, cKink * 0.11, ct * 0.1)), wingCol));
+    parts.at(-1).userData.airfoil = parts.at(-2).userData.airfoil = true;
     // Fine control-surface breaks on the upper wing: flap and aileron
     // boundaries are raised just above the wing skin so they remain legible
     // at airport-scene scale without looking like heavy painted stripes.
@@ -886,62 +888,16 @@ function buildStairTruck(door) {
   return g;
 }
 
-function buildFlightControls(s, w, lift) {
-  const flaps = [], slats = [], spoilers = [];
-  const flapMat = new THREE.MeshStandardMaterial({ color: 0xc8cdd1, roughness: 0.78, metalness: 0.04 });
-  const slatMat = new THREE.MeshStandardMaterial({ color: 0xd5d9dc, roughness: 0.72, metalness: 0.035 });
-  const spoilerMat = new THREE.MeshStandardMaterial({ color: 0x8d969d, roughness: 0.78, metalness: 0.04 });
-  const sweep = Math.atan(w.tanS);
-  for (const side of [-1, 1]) {
-    const at = (fraction, chordFraction) => {
-      const chord = w.cr + (w.ct - w.cr) * fraction;
-      const lead = w.xLE - w.tanS * w.b * fraction;
-      return {
-        chord,
-        x: lead - chord * chordFraction,
-        y: w.y0 + w.b * fraction * w.dihedral + chord * 0.055 + lift + 0.035,
-        z: side * (w.z0 + w.b * fraction),
-      };
-    };
-    // Trailing-edge flap panels, pivoted at the inboard hinge and swept to match
-    // the planform. They deploy down on approach and remain neutral in cruise.
-    const f0 = at(0.12, 0.73), f1 = at(0.62, 0.73);
-    const flap = new THREE.Group();
-    flap.position.set(f0.x, f0.y, f0.z);
-    flap.rotation.y = -side * sweep;
-    const flapSpan = Math.abs(f1.z - f0.z);
-    const flapChord = ((f0.chord + f1.chord) / 2) * 0.24;
-    const flapMesh = new THREE.Mesh(new THREE.BoxGeometry(flapChord, 0.075, flapSpan), flapMat);
-    flapMesh.position.set(-flapChord * 0.5, 0, side * flapSpan * 0.5);
-    flap.add(flapMesh);
-    flaps.push(flap);
-    // Leading-edge slats are separate narrow panels and translate forward
-    // slightly when deployed, creating a visible slot along the leading edge.
-    const s0 = at(0.12, 0.035), s1 = at(0.9, 0.035);
-    const slat = new THREE.Group();
-    slat.position.set(s0.x, s0.y, s0.z);
-    slat.rotation.y = -side * sweep;
-    const slatSpan = Math.abs(s1.z - s0.z);
-    const slatChord = ((s0.chord + s1.chord) / 2) * 0.075;
-    const slatMesh = new THREE.Mesh(new THREE.BoxGeometry(slatChord, 0.055, slatSpan), slatMat);
-    slatMesh.position.set(slatChord * 0.42, 0.035, side * slatSpan * 0.5);
-    slat.add(slatMesh);
-    slats.push(slat);
-    // Two spoiler panels per wing. Each panel hinges upward independently
-    // after touchdown rather than drawing a permanent stripe on the wing.
-    for (const fraction of [0.34, 0.52]) {
-      const p = at(fraction, 0.48);
-      const spoiler = new THREE.Group();
-      spoiler.position.set(p.x, p.y + 0.03, p.z);
-      const panelSpan = Math.max(1.8, w.b * 0.085);
-      const panelChord = p.chord * 0.13;
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(panelChord, 0.055, panelSpan), spoilerMat);
-      panel.position.set(-panelChord * 0.5, 0.025, side * panelSpan * 0.5);
-      spoiler.add(panel);
-      spoilers.push(spoiler);
-    }
-  }
-  return { flaps, slats, spoilers };
+function buildFlightControls(s, w, lift, wingBody, body, ranges, type) {
+  const semi = w.semi;
+  const rise = semi * (/^(B78|A35)/.test(type) ? .052 : s.engPos === "wing" ? .034 : .016);
+  addFlex(body, ranges, semi, rise);
+  if (wingBody) addFlex(wingBody, [{role:"wing", count:wingBody.attributes.position.count}], semi, rise);
+  // The first two parts on each side are the two airfoil panels.
+  const skin = wingBody ? [wingBody] : w.parts.filter(g => g.userData.airfoil);
+  const jets = s.engPos === "wing" || s.engPos === "rear";
+  const panels = surfacePanels(skin, semi, rise, wingBody ? 0 : lift, jets);
+  return { semi, rise, panels };
 }
 
 function finGeometry(s, f) {
@@ -3078,7 +3034,7 @@ function template(spec, liv, typeKey) {
     wingBody?.translate(0, lift, 0);
     const paintBody = paint ? fus.clone().translate(0, lift, 0) : null;
     const gear = buildLandingGear(spec, f, w, lift - f.R, typeKey);
-    const flightControls = f.wing ? { flaps: [], slats: [], spoilers: [] } : buildFlightControls(spec, w, lift);
+    const flightControls = buildFlightControls(spec, w, lift, wingBody, body, ranges, typeKey);
     // titles & windows along the body
     const x0 = f.xTail + f.L * 0.02, x1 = f.xNose - f.L * 0.02;
     // liv.title { fromNose, len, a0, a1 } places a large title (fractions of length; a0/a1 run round the body)
@@ -3194,8 +3150,14 @@ export function buildAircraft(ac, airline) {
     group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     return { group, rotor, tailRotor: tr, gear: null, props: [], L: t.L, span: t.span, top: t.top, heli: true };
   }
-  group.add(new THREE.Mesh(t.body, bodyMat));
-  if (t.wingBody) group.add(new THREE.Mesh(t.wingBody, material("paintWing" + typeKey, () => aircraftPaint(t.wingTex, "wing"))));
+  const wingRig = { wings: [], lamps: [], flex:0, flap:0, slat:0, spoiler:0, reverse:0 };
+  const addSkin = (geo, mat) => {
+    const mesh = new THREE.Mesh(geo, mat);
+    group.add(mesh);
+    if (mesh.morphTargetInfluences?.length) wingRig.wings.push(mesh);
+  };
+  addSkin(t.body, bodyMat);
+  if (t.wingBody) addSkin(t.wingBody, material("paintWing" + typeKey, () => aircraftPaint(t.wingTex, "wing")));
   if (t.paintBody) group.add(new THREE.Mesh(t.paintBody, material("paint" + typeKey + lk, () => aircraftPaint(t.paintTex))));
   const finFront = material("paintFinFront" + lk, () => aircraftPaint(drawFin(liv, false), "fin"));
   const finBack = material("paintFinBack" + lk, () => aircraftPaint(drawFin(liv, true), "fin"));
@@ -3262,10 +3224,7 @@ export function buildAircraft(ac, airline) {
   group.add(pushbackTug);
   const stairTruck = t.stairDoor ? buildStairTruck(t.stairDoor) : null;
   if (stairTruck) group.add(stairTruck);
-  const flaps = [], slats = [], spoilers = [];
-  for (const pivot of t.flightControls.flaps) { group.add(pivot); flaps.push(pivot); }
-  for (const pivot of t.flightControls.slats) { group.add(pivot); slats.push(pivot); }
-  for (const pivot of t.flightControls.spoilers) { group.add(pivot); spoilers.push(pivot); }
+  wingRig.panels = createSurfaces(t.flightControls.panels, group);
   const fanRotors = [];
   const fanMat = material("paintFanBlades", () => new THREE.MeshStandardMaterial({ color: 0x9aa4ac, vertexColors: true, roughness: 0.4, metalness: 0.45, side: THREE.DoubleSide, envMap: aircraftEnv, envMapIntensity: envLevel }));
   for (const fan of t.fanRotors || []) {
@@ -3275,17 +3234,16 @@ export function buildAircraft(ac, airline) {
     fanRotors.push(rotor);
   }
   const reverserPanels = [];
-  const reverserMat = material("reverserPanel", () => new THREE.MeshStandardMaterial({ color: 0x929ba2, roughness: 0.75, metalness: 0.12, side: THREE.DoubleSide }));
+  const reverserMat = material("reverserPanel", () => new THREE.MeshStandardMaterial({ color: 0x424951, roughness: 0.75, metalness: 0.12, side: THREE.DoubleSide }));
   for (const point of t.reverserPoints || []) {
     const sleeve = new THREE.Group();
     sleeve.position.set(point.x, point.y, point.z);
     sleeve.userData.stowedX = point.x;
-    const panelGeom = new THREE.BoxGeometry(point.length * 0.2, point.radius * 0.7, 0.045);
-    for (const side of [-1, 1]) {
-      const panel = new THREE.Mesh(panelGeom, reverserMat);
-      panel.position.set(0, 0, side * point.radius * 0.42);
-      sleeve.add(panel);
-    }
+    sleeve.userData.travel = point.length * 0.06;
+    const cascade = new THREE.CylinderGeometry(point.radius * 1.025, point.radius * 1.025, point.length * .12, 32, 1, true);
+    cascade.rotateZ(Math.PI / 2);
+    sleeve.add(new THREE.Mesh(cascade, reverserMat));
+    (group.userData.ownedResources ||= []).push(cascade);
     sleeve.visible = false;
     group.add(sleeve);
     reverserPanels.push(sleeve);
@@ -3347,6 +3305,8 @@ export function buildAircraft(ac, airline) {
       strobe.scale.setScalar(0.13);
       strobe.castShadow = false;
       group.add(glow, lamp, strobe);
+      const dy = bendAt(pt.z, t.flightControls.semi, t.flightControls.rise);
+      for (const light of [glow, lamp, strobe]) wingRig.lamps.push({lamp:light, y:light.position.y, dy});
       strobeLights.push(strobe);
     });
     (group.userData.ownedResources ||= []).push(...navMats, strobeMat, ...glowMats);
@@ -3376,7 +3336,7 @@ export function buildAircraft(ac, airline) {
     return rotor;
   });
   group.traverse((o) => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
-  return { group, template: t, spec, rotor: null, gear, wheels, doors: t.doors, wingTip: t.wingTipLights?.[0] || null, pushbackTug, stairTruck, props, fanRotors, reverserPanels, flaps, slats, spoilers, strobeLights, beaconLights, landingLights, closeDetailMeshes, L: t.L, span: t.span, top: t.top, R: t.R, doorY: t.stairDoor ? t.stairDoor.y : null, heli: false };
+  return { group, template: t, spec, rotor: null, gear, wheels, doors: t.doors, wingTip: t.wingTipLights?.[0] || null, pushbackTug, stairTruck, props, fanRotors, reverserPanels, wingRig, strobeLights, beaconLights, landingLights, closeDetailMeshes, L: t.L, span: t.span, top: t.top, R: t.R, doorY: t.stairDoor ? t.stairDoor.y : null, heli: false };
 }
 
 // The soft sky reflection used by the aircraft, shared with the buildings.
