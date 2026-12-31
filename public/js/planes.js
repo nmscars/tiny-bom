@@ -1,3 +1,4 @@
+import { updateEngines } from "./engine-motion.js";
 import { surfaceTargets, updateSurfaces } from "./wing-motion.js";
 import { gearPose } from "./landing-gear.js";
 import { createTurnaround, scheduledTurnaround } from "./turnaround.js";
@@ -133,7 +134,13 @@ export class Plane {
     this.landingLights = m.landingLights || [];
     this.closeDetailMeshes = m.closeDetailMeshes || [];
     this.wingRig = m.wingRig;
+    const oldFans = this.fanRotors || [];
     this.fanRotors = m.fanRotors || [];
+    // An imported model can replace the fallback mid-start.
+    if (oldFans.length === this.fanRotors.length) this.fanRotors.forEach((fan, i) => {
+      fan.rotation.x = oldFans[i].rotation.x;
+      fan.userData.speed = oldFans[i].userData.speed;
+    });
     this.reverserPanels = m.reverserPanels || [];
     this.pushbackTug = m.pushbackTug || null;
     this.stairTruck = m.stairTruck || null;
@@ -142,7 +149,7 @@ export class Plane {
     if (this.marshaller) this.scene.remove(this.marshaller);
     this.marshaller = null; this.walker = null;
     this.gearExtension = 1;
-    this.fanSpeed = 8;
+
     this.lodLevel = -1;
     this.heli = m.heli;
     this.len = m.L;
@@ -343,9 +350,7 @@ export class Plane {
     for (const lamp of this.landingLights || []) lamp.visible = approachLightsOn;
     const beaconOn = (Math.floor(now / 720) % 2) === 0;
     for (const lamp of this.beaconLights || []) lamp.visible = beaconOn;
-    const targetFanSpeed = this.onGround ? (groundSpeed > 15 ? 24 : 8) : 92;
-    this.fanSpeed += (targetFanSpeed - this.fanSpeed) * Math.min(1, dt * 0.8);
-    for (const fan of this.fanRotors || []) fan.rotation.x += dt * this.fanSpeed;
+    updateEngines(this, dt, movementPhase, groundSpeed, parkedAtStand, reverserOn);
 
     if (this.rotor) this.rotor.rotation.y += dt * 25;
     if (this.tailRotor) this.tailRotor.rotation.x += dt * 35;
