@@ -944,11 +944,20 @@ function stabGeometry(s, f, fin) {
   return parts;
 }
 
+function exhaustPlug(x, y, z, radius) {
+  const points = [[0.015,-0.54],[0.09,-0.44],[0.22,-0.17],[0.25,0.04]];
+  const g = new THREE.LatheGeometry(points.map(([r,d]) => new THREE.Vector2(radius*r, radius*d)), 28);
+  g.rotateZ(-Math.PI/2).translate(x,y,z);
+  const plug = colorize(clean(g), "#777b80");
+  plug.userData.role = "plug";
+  return plug;
+}
+
 function nacelleGeo(R, Ln, vertical = 1) {
   // listed from the exhaust (low y) to the intake lip (high y) so faces point outward
   const pts = [
-    new THREE.Vector2(0.01, -Ln * 0.18),
-    new THREE.Vector2(R * 0.42, -Ln * 0.02),
+    new THREE.Vector2(R * 0.58, -Ln * 0.15),
+    new THREE.Vector2(R * 0.64, -Ln * 0.02),
     new THREE.Vector2(R * 0.72, 0),
     new THREE.Vector2(R, Ln * 0.45),
     new THREE.Vector2(R, Ln * 0.88),
@@ -989,19 +998,12 @@ function engines(s, f, w, liv) {
     const fanX = intakeX - R * 0.4;
     const bladeCount = R > 1.4 ? 16 : 12;
     fanRotors.push({ x: fanX, y, z, radius: R * vertical * 0.90, blades: bladeCount });
-    // Spinner is a static central cone; only the fan blades rotate.
-    const spinner = clean(new THREE.ConeGeometry(R * 0.29, R * 0.72, 20));
-    spinner.rotateZ(-Math.PI / 2);
-    spinner.translate(intakeX - R * 0.22, y, z);
-    parts.push(colorize(spinner, "#89939b"));
-    // Reverser sleeves slide aft during landing rollout. The two cheek panels
-    // are intentionally subtle and hidden when stowed.
     reverserPoints.push({ x: x - Ln * 0.58, y, z, radius: R, length: Ln });
     // Dark exhaust throat and a separate nozzle ring make the rear of the
     // nacelle read as an opening rather than a capped cylinder.
     const exhaustX = x - Ln - Ln * 0.15;
-    const exhaust = clean(new THREE.CircleGeometry(R * 0.52, 24));
-    exhaust.rotateY(Math.PI / 2);
+    const exhaust = clean(new THREE.CircleGeometry(R * 0.58, 24));
+    exhaust.rotateY(-Math.PI / 2);
     exhaust.scale(1, vertical, 1);
     exhaust.translate(exhaustX, y, z);
     parts.push(colorize(exhaust, "#20252a"));
@@ -1010,6 +1012,7 @@ function engines(s, f, w, liv) {
     exhaustLip.scale(1, vertical, 1);
     exhaustLip.translate(exhaustX - 0.012, y, z);
     parts.push(colorize(exhaustLip, "#626b73"));
+    parts.push(exhaustPlug(exhaustX, y, z, R * vertical));
   };
   const props = [];
   const wingAt = (z) => {
@@ -2978,6 +2981,20 @@ function modelSkin(model, liv, f, intakes) {
     }
   }
   for (const e of intakes) for (const [g, col] of intakeParts(e)) { const q = colorize(clean(g), col); q.userData.role = "intake"; out.push(q); }
+  // Preserve authored tail cones. Locate missing ones at the rear of each
+  // nacelle, including models with both engines in a single mesh.
+  if (!model.roles.has("plug")) for (const e of intakes) {
+    let rear = Infinity;
+    for (const {role,geo} of model.parts) {
+      if (role !== "nacelle" && role !== "exhaust") continue;
+      const p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        if (Math.hypot(p.getY(i)-e.y, p.getZ(i)-e.z) < 1.5*e.R)
+          rear = Math.min(rear,p.getX(i));
+      }
+    }
+    if (Number.isFinite(rear)) out.push(exhaustPlug(rear,e.y,e.z,e.R));
+  }
   return out;
 }
 
