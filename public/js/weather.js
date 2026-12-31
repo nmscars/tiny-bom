@@ -46,6 +46,25 @@ function cloudTexture() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+// Visual approximations from the same report used by the airport weather panel.
+export function weatherEffects(wx) {
+  const codes = String(wx?.wx || "").toUpperCase().split(/\s+/);
+  let rain = 0;
+  for (const code of codes) {
+    if (!/RA|DZ/.test(code) || code.startsWith("VC")) continue;
+    const intensity = code.startsWith("+") ? 1 : code.startsWith("-") ? .32 : .68;
+    rain = Math.max(rain, intensity * (code.includes("DZ") ? .55 : 1));
+  }
+  const wind = Number.isFinite(wx?.wdir) ? Math.min(.85, (wx.wspd || 0) / 32) : 0;
+  const angle = (wx?.wdir || 0) * Math.PI / 180;
+  const vis = Math.max(0, wx?.visKm ?? (weatherKind(wx) === "fog" ? 1 : 10));
+  const far = Math.min(43000, 2600 + 404 * vis * vis, 43000 - rain * 31000);
+  const moist = Number.isFinite(wx?.dewpoint) && Number.isFinite(wx?.temp)
+    ? Math.max(0, 1 - Math.max(0, wx.temp - wx.dewpoint) / 5) : 0;
+  return {rain, moisture:Math.max(rain,moist), driftX:-Math.sin(angle)*wind,
+    driftZ:Math.cos(angle)*wind, fogNear:far*.16, fogFar:far};
+}
+
 export function createWeather(scene, { mobile = false } = {}) {
   const group = new THREE.Group(); group.name = "weather"; scene.add(group);
 
@@ -71,10 +90,10 @@ export function createWeather(scene, { mobile = false } = {}) {
   const rainMat = new THREE.LineBasicMaterial({ color: 0xc8d2dc, transparent: true, opacity: 0.45, depthWrite: false });
   const rain = new THREE.LineSegments(rainGeo, rainMat);
   rain.frustumCulled = false; rain.visible = false; group.add(rain);
-  let fall = 0;
+  let fall = 0, driftX = 0, driftZ = 0;
 
   let current = null;
-  const state = { fogNear: 14000, fogFar: 60000, sunScale: 1, kind: "clear" };
+  const state = { fogNear: 14000, fogFar: 60000, sunScale: 1, kind: "clear", wet:0, rain:0, moisture:0 };
   // lightning in a thunderstorm: a brief bluish-white flash now and then
   const flash = new THREE.AmbientLight(0xdfe8ff, 0); scene.add(flash);
   let nextFlash = 4, flashT = 0;
@@ -84,12 +103,8 @@ export function createWeather(scene, { mobile = false } = {}) {
     const w = current;
     const kind = weatherKind(w);
     state.kind = kind;
-    const vis = w?.visKm ?? 10;
-    // haze: pull the fog in as visibility drops, but never so far that the airport is lost
-    // (monsoon rain and winter smog often bring it down to 2-4 km in Mumbai)
-    state.fogFar = vis >= 8 ? 60000 : Math.max(9000, 6000 + vis * 4000);
-    state.fogNear = vis >= 8 ? 12000 : Math.max(1200, state.fogFar * 0.12);
-    if (vis < 8) { state.fogNear *= night ? 3 : 2; state.fogFar *= night ? 1.8 : 1.4; } // dark haze swallows far more than daylight haze
+    Object.assign(state, weatherEffects(w));
+    state.wet = Math.max(state.wet, Math.sqrt(state.rain));
     const dayTint = { smoke: 0xd9d1c1, haze: 0xdcd6c8, mist: 0xd5d9dc, fog: 0xd0d4d7, rain: 0xbcc3c8, storm: 0xa9b0b6 }[kind] ?? 0xe7e3da;
     const nightTint = { rain: 0x0e1622, storm: 0x0b111b, smoke: 0x161c28, haze: 0x161c28 }[kind] ?? 0x111b2b;
     const tint = night ? nightTint : dayTint;
@@ -104,7 +119,9 @@ export function createWeather(scene, { mobile = false } = {}) {
     clouds.forEach((c, i) => { c.visible = i < Math.min(40, count); c.position.y = height + (i % 5) * 120; });
     cloudMat.color.setHex(night ? 0x2a3344 : kind === "rain" || kind === "storm" ? 0xaab2ba : 0xffffff);
     cloudMat.opacity = cover >= 3 ? 0.7 : 0.55;
-    rain.visible = kind === "rain" || kind === "storm";
+    rain.visible = state.rain > 0;
+    rainMat.opacity = .21 + .32 * state.rain;
+    rainGeo.setDrawRange(0, 2 * Math.round(N * state.rain));
     rainMat.color.setHex(night ? 0x6f7f95 : 0xc8d2dc);
     return state;
   }
@@ -119,17 +136,22 @@ export function createWeather(scene, { mobile = false } = {}) {
       // a double flicker, as real lightning does
       flash.intensity = flashT > 0.22 ? 2.2 : flashT > 0.15 ? 0.3 : flashT > 0.05 ? 1.6 : 0;
     } else flash.intensity = 0;
-    if (!rain.visible) return;
+    if (!rain.visible) {
+      state.wet = Math.max(0, state.wet - dt/180);
+      return;
+    }
     const size = Math.min(6000, Math.max(260, camDist * 1.1));
     const h = size * 0.6, len = size * 0.025;
     fall = (fall + dt * size * 0.9) % h;
-    for (let i = 0; i < N; i++) {
-      const x = target.x + (seeds[i * 3] - 0.5) * size;
-      const z = target.z + (seeds[i * 3 + 2] - 0.5) * size;
-      const y = target.y + ((seeds[i * 3 + 1] * h - fall + h) % h);
+    driftX = (driftX + dt * .9 * state.driftX) % 1;
+    driftZ = (driftZ + dt * .9 * state.driftZ) % 1;
+    for (let i = 0; i < rainGeo.drawRange.count / 2; i++) {
+      const x = target.x + ((seeds[i * 3] + driftX + 1) % 1 - 0.5) * size;
+      const z = target.z + ((seeds[i * 3 + 2] + driftZ + 1) % 1 - 0.5) * size;
+      const y = Math.max(0,target.y - h*.35) + ((seeds[i * 3 + 1] * h - fall + h) % h);
       const o = i * 6;
       pos[o] = x; pos[o + 1] = y; pos[o + 2] = z;
-      pos[o + 3] = x + len * 0.08; pos[o + 4] = y - len; pos[o + 5] = z;
+      pos[o + 3] = x + len * state.driftX; pos[o + 4] = y - len; pos[o + 5] = z + len * state.driftZ;
     }
     rainGeo.attributes.position.needsUpdate = true;
   }
