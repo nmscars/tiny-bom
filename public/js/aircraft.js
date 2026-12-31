@@ -1,3 +1,4 @@
+import { setNightLighting, cabinLight, windowMask } from "./aircraft-lighting.js";
 import { addFlex, bendAt, surfacePanels, createSurfaces } from "./wing-motion.js";
 // Builds small but properly proportioned aircraft models, by ICAO type code,
 // painted in a simplified version of each airline's colour scheme.
@@ -2768,6 +2769,8 @@ export function setAircraftEnvironment(renderer) {
   for (const [k, m] of matCache) if (k.startsWith("paint")) { m.envMap = aircraftEnv; m.envMapIntensity = envLevel; m.needsUpdate = true; }
 }
 export function setAircraftNight(night) {
+  setNightLighting(night);
+  for (const m of matCache.values()) if (m.userData.cabin) m.emissiveIntensity = night ? 1.15 : 0;
   envLevel = night ? 0.17 : 0.36; // floodlit at night
   bodyMat.envMapIntensity = envLevel;
   for (const [k, m] of matCache) if (k.startsWith("paint")) m.envMapIntensity = envLevel;
@@ -2913,6 +2916,7 @@ function liveryImage(liv, f, y0, y1, decals) {
     }
   }
   ctx.putImageData(img, 0, 0);
+  const panes = [];
   if (decals) {
     // body position (x along the plane, a = angle round from the top) -> image pixel
     const px = (x) => ((x + f.L / 2) / f.L) * W2;
@@ -2931,6 +2935,7 @@ function liveryImage(liv, f, y0, y1, decals) {
     const pane = (x, hw, yc, hh) => {
       const l = px(x - hw), w = Math.max(1, hw * 2 * ppm), t = toPy(yc + hh), h = Math.max(1, toPy(yc - hh) - t), r = Math.min(w, h) * 0.45;
       ctx.fillStyle = "rgba(120,130,140,0.45)"; ctx.beginPath(); ctx.roundRect(l - 1, t - 1.5, w + 2, h + 3, r + 1); ctx.fill();
+      panes.push([l,t,w,h,r]);
       ctx.fillStyle = "#1f2a34"; ctx.beginPath(); ctx.roundRect(l, t, w, h, r); ctx.fill();
     };
     decals.rows.forEach((row, ri) => {
@@ -2954,6 +2959,7 @@ function liveryImage(liv, f, y0, y1, decals) {
     }
   }
   const tex = new THREE.CanvasTexture(cv);
+  tex.userData.panes = panes;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   return tex;
@@ -3175,7 +3181,11 @@ export function buildAircraft(ac, airline) {
   };
   addSkin(t.body, bodyMat);
   if (t.wingBody) addSkin(t.wingBody, material("paintWing" + typeKey, () => aircraftPaint(t.wingTex, "wing")));
-  if (t.paintBody) group.add(new THREE.Mesh(t.paintBody, material("paint" + typeKey + lk, () => aircraftPaint(t.paintTex))));
+  if (t.paintBody) group.add(new THREE.Mesh(t.paintBody, material("paint" + typeKey + lk, () => {
+    const paint = aircraftPaint(t.paintTex);
+    const mask = windowMask(t.paintTex);
+    return mask ? cabinLight(paint, mask) : paint;
+  })));
   const finFront = material("paintFinFront" + lk, () => aircraftPaint(drawFin(liv, false), "fin"));
   const finBack = material("paintFinBack" + lk, () => aircraftPaint(drawFin(liv, true), "fin"));
   const finEdge = material("finEdge" + lk, () => softenHighlights(new THREE.MeshStandardMaterial({ color: liv.fin.c[0], roughness: 0.6, metalness: 0.02 })));
@@ -3216,7 +3226,7 @@ export function buildAircraft(ac, airline) {
       const tex = winTex.get(windowFamily).clone();
       tex.needsUpdate = true;
       tex.repeat.set(s.len / (8 * (s.pitch || 0.96)), 1);
-      return new THREE.MeshPhysicalMaterial({ map: tex, transparent: true, alphaTest: 0.06, depthWrite: false, roughness: 0.16, metalness: 0.1, clearcoat: 0.65, clearcoatRoughness: 0.12, envMap: aircraftEnv, envMapIntensity: envLevel, polygonOffset: true, polygonOffsetFactor: -2 });
+      return cabinLight(new THREE.MeshPhysicalMaterial({ map: tex, transparent: true, alphaTest: 0.06, depthWrite: false, roughness: 0.16, metalness: 0.1, clearcoat: 0.65, clearcoatRoughness: 0.12, envMap: aircraftEnv, envMapIntensity: envLevel, polygonOffset: true, polygonOffsetFactor: -2 }));
     });
     const mesh = new THREE.Mesh(s.geo, m);
     group.add(mesh);

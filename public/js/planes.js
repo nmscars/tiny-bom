@@ -1,3 +1,4 @@
+import { landingEffects, updateLighting } from "./aircraft-lighting.js";
 import { updateEngines } from "./engine-motion.js";
 import { surfaceTargets, updateSurfaces } from "./wing-motion.js";
 import { gearPose } from "./landing-gear.js";
@@ -132,6 +133,8 @@ export class Plane {
     this.strobeLights = m.strobeLights || [];
     this.beaconLights = m.beaconLights || [];
     this.landingLights = m.landingLights || [];
+    this.landingEffects = m.template?.landingLightPoints ? landingEffects(m.template.landingLightPoints) : null;
+    if (this.landingEffects) this.group.add(this.landingEffects.group);
     this.closeDetailMeshes = m.closeDetailMeshes || [];
     this.wingRig = m.wingRig;
     const oldFans = this.fanRotors || [];
@@ -346,21 +349,12 @@ export class Plane {
       if (pushing) for (const wheel of this.pushbackTug.userData.wheels || []) wheel.rotation.z += dt * 5.5;
     }
     this.showCrew(lod, dist, movementPhase, now);
-    const approachLightsOn = this.onGround || this.pos.y < 1100;
-    for (const lamp of this.landingLights || []) lamp.visible = approachLightsOn;
-    const beaconOn = (Math.floor(now / 720) % 2) === 0;
-    for (const lamp of this.beaconLights || []) lamp.visible = beaconOn;
+    updateLighting(this, movementPhase, groundSpeed, parkedAtStand, dist, now);
     updateEngines(this, dt, movementPhase, groundSpeed, parkedAtStand, reverserOn);
 
     if (this.rotor) this.rotor.rotation.y += dt * 25;
     if (this.tailRotor) this.tailRotor.rotation.x += dt * 35;
     if (this.props) for (const d of this.props) d.rotation.x += dt * (this.onGround ? 26 : 48);
-    // Paired wingtip strobes flash together; navigation lamps remain steady.
-    if (this.strobeLights?.length) {
-      const flashOn = (Math.floor(now / 420) % 3) !== 1;
-      for (const lamp of this.strobeLights) lamp.visible = flashOn;
-    }
-
     // trail
     if (now - this.lastTrailAt > 1500 && !this.onGround) {
       this.lastTrailAt = now;
@@ -436,6 +430,12 @@ export class Plane {
   }
 
   disposeModelResources() {
+    if (this.landingEffects) {
+      const effects = this.landingEffects.group;
+      this.group.remove(effects);
+      for (const resource of effects.userData.ownedResources) resource.dispose();
+      this.landingEffects = null;
+    }
     this.model.traverse((o) => {
       const resources = o.userData && o.userData.ownedResources;
       if (resources) for (const resource of resources) {

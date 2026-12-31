@@ -1,7 +1,7 @@
 import { Raycaster, Vector3 } from "three";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildAircraft,loadAircraftModels,hasAircraftModel } from "../public/js/aircraft.js";
+import { setAircraftNight, buildAircraft,loadAircraftModels,hasAircraftModel } from "../public/js/aircraft.js";
 import { surfaceTargets, updateSurfaces } from "../public/js/wing-motion.js";
 
 // Exercise the real Three.js meshes without a WebGL renderer or canvas rasterizer.
@@ -30,6 +30,14 @@ assert.equal(surfaceTargets(live,"taxi",false,12).highLift,0);
 const types = ["B789","A359","A20N","B38M"];
 function check(t) {
   const first = buildAircraft({t},null), second = buildAircraft({t},null);
+  const cabin = [];
+  first.group.traverse(o => { if (o.material?.userData?.cabin) cabin.push(o.material); });
+  assert.ok(cabin.length && cabin.every(m=>m.emissiveIntensity===0),t);
+  if (hasAircraftModel(t)) assert.ok(cabin[0].emissiveMap && cabin[0].map.userData.panes.length>0);
+  setAircraftNight(true);
+  assert.ok(cabin.every(m=>m.emissiveIntensity>0));
+  setAircraftNight(false);
+  assert.ok(cabin.every(m=>m.emissiveIntensity===0));
   const rig = first.wingRig;
   first.group.updateMatrixWorld(true);
   assert.equal(first.fanRotors.length,2,t);
@@ -73,6 +81,10 @@ function check(t) {
   assert.ok(first.reverserPanels.every(p=>!p.visible));
   assert.ok(rig.panels.every(({mesh})=>!mesh.visible));
 }
+setAircraftNight(true);
+const cargo = buildAircraft({t:"B77F"},null);
+cargo.group.traverse(o => assert.ok(!o.material?.userData?.cabin));
+setAircraftNight(false);
 for (const t of types) check(t);
 globalThis.fetch=async path=>new Response(path.endsWith("index.json") ? JSON.stringify({types}) :
   readFileSync(new URL("../public"+path,import.meta.url)));
