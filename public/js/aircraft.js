@@ -3363,7 +3363,7 @@ export function buildAircraft(ac, airline) {
     return rotor;
   });
   group.traverse((o) => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
-  return { group, template: t, spec, rotor: null, gear, wheels, doors: t.doors, wingTip: t.wingTipLights?.[0] || null, pushbackTug, stairTruck, props, fanRotors, reverserPanels, wingRig, strobeLights, beaconLights, landingLights, closeDetailMeshes, L: t.L, span: t.span, top: t.top, R: t.R, doorY: t.stairDoor ? t.stairDoor.y : null, heli: false };
+  return { group, template: t, spec, freighter: !!liv.freighter || /^(A21F|B77F|B763F|B744F|B748F)$/.test(typeKey), rotor: null, gear, wheels, doors: t.doors, wingTip: t.wingTipLights?.[0] || null, pushbackTug, stairTruck, props, fanRotors, reverserPanels, wingRig, strobeLights, beaconLights, landingLights, closeDetailMeshes, L: t.L, span: t.span, top: t.top, R: t.R, doorY: t.stairDoor ? t.stairDoor.y : null, heli: false };
 }
 
 // The soft sky reflection used by the aircraft, shared with the buildings.
