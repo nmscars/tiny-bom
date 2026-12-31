@@ -1,3 +1,4 @@
+import { gearPose } from "./landing-gear.js";
 import { createTurnaround, scheduledTurnaround } from "./turnaround.js";
 import { buildServiceVehicles, crewMember, updateServiceVehicles } from "./service-vehicles.js";
 import { resolveTaxiwayReservations, taxiwayEdgeKey, taxiwayNodeKey } from "./taxiway-control.js";
@@ -310,20 +311,11 @@ export class Plane {
     // Gear comes up soon after lift-off (positive climb, ~100 m up) and goes down
     // again on approach, about 700 m up (roughly 4 km out on the glide path).
     const climbing = this.mover ? this.mover.phase === "climb" || this.mover.phase === "takeoff" : (this.ac?.baro_rate ?? this.ac?.geom_rate ?? 0) > 300;
-    const gearTarget = this.onGround ? 1 : climbing ? (this.pos.y < 100 ? 1 : 0) : this.pos.y < 700 ? 1 : 0;
-    this.gearExtension += (gearTarget - this.gearExtension) * Math.min(1, dt * 1.6);
-    if (this.gear) {
-      // The wheels stay on whenever the plane is on or near the ground, even when it is
-      // far from the camera (planes are drawn larger with distance, so a missing
-      // undercarriage looks like a belly landing).
-      this.gear.visible = (this.onGround || this.pos.y < 2400) && (lod >= 1 || this.onGround || this.pos.y < 900);
-      // Retract into the body: how far up depends on the plane's size (5.5 m on a
-      // jumbo would push a small turboprop's wheels out through the top), and the
-      // gear disappears once it is mostly up.
-      if (this.gearExtension < 0.2) this.gear.visible = false;
-      // straight up into the wheel wells (no tilt: tilting the whole set swung the
-      // nose wheel back through the fuselage)
-      this.gear.position.y = (1 - this.gearExtension) * Math.min(5.5, (this.span || 30) * 0.05);
+    if (this.gear && this.wheels) {
+      const pose = gearPose(this, this.onGround, climbing, this.pos.y, this.pitch, this.wheels, dt);
+      this.model.position.y = pose.body;
+      this.gear.visible = this.gearExtension > 0.04 && (lod >= 1 || this.onGround || this.pos.y < 900);
+      this.gear.position.y = pose.stroke + (1 - this.gearExtension) * Math.min(5.5, this.span * 0.075);
       this.gear.rotation.z = 0;
     }
     const groundSpeed = this.mover ? this.mover.speed * 1.94384 : (this.ac?.gs || 0);
