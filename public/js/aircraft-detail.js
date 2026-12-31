@@ -279,7 +279,7 @@ export function clearIntakes(geo, intakes) {
   return g;
 }
 
-// Polished lip, a lined duct behind it, the dark fan case and the spinner.
+// Polished lip, a lined duct behind it, the dark fan case.
 // Returns [geometry, colour] pairs.
 export function intakeParts(e) {
   const at = (g) => { g.scale(1, e.hy, e.hz); 
@@ -295,7 +295,6 @@ export function intakeParts(e) {
     [at(lathe([[0.94, -0.02 * d], [0.9, -0.14 * d], [0.9, -0.32 * d]])), "#a7adb2"],
     [at(lathe([[0.9, -0.32 * d], [0.905, -0.62 * d]])), "#3a4046"],
     [at(lathe([[0.905, -0.62 * d], [0.02, -0.62 * d]])), "#14181c"],
-    [at(lathe([[0.27, -0.52 * d], [0.255, -0.4 * d], [0.2, -0.27 * d], [0.11, -0.17 * d], [0.004, -0.12 * d]])), "#4a525a"],
   ];
 }
 
@@ -304,29 +303,52 @@ const fanCache = new Map();
 export function fanGeometry(R, blades) {
   const key = `${R.toFixed(2)}|${blades}`;
   if (fanCache.has(key)) return fanCache.get(key);
-  const pos = [], col = [], idx = [], S = 7;
+  const pos = [], col = [], idx = [], rows = 10, cols = 5;
+  const grid = (base, width, height) => {
+    for (let i = 0; i < height-1; i++) for (let j = 0; j < width-1; j++) {
+      const q = base + i * width + j;
+      idx.push(q,q+1,q+width, q+1,q+width+1,q+width);
+    }
+  };
   for (let b = 0; b < blades; b++) {
-    const base = (b / blades) * Math.PI * 2, o = pos.length / 3;
-    for (let i = 0; i <= S; i++) {
-      const k = i / S, r = 0.24 + 0.645 * k;
-      const th = base + 0.3 * k * k - 0.08 * k;                    // sweep
-      const chord = (0.17 + 0.17 * Math.sin(k * 2.4)) , tw = 0.5 + 0.6 * k;
-      for (const s of [-0.5, 0, 0.5]) {
-        const t = th + (s * chord * Math.sin(tw)) / r, x = -s * chord * Math.cos(tw) * 0.8 + (s === 0 ? 0.02 : 0);
-        pos.push(x * R, Math.cos(t) * r * R, Math.sin(t) * r * R);
-        const v = s < 0 ? 0.95 : s === 0 ? 0.62 : 0.4;             // bright leading edge
-        col.push(v, v, v * 1.03);
+    const base = pos.length / 3;
+    for (let i = 0; i <= rows; i++) {
+      const k = i / rows, r = 0.245 + 0.64 * k;
+      const sweep = 0.38 * k*k - 0.1 * k;
+      const width = (0.76 + 0.30 * Math.sin(k*Math.PI)) * 2*Math.PI/blades;
+      for (let j = 0; j < cols; j++) {
+        const u = j / (cols-1) - 0.5;
+        const angle = b*2*Math.PI/blades + sweep + u*width;
+        const x = -u * (0.18 - 0.09*k) + 0.025*(1-4*u*u);
+        pos.push(x*R, Math.cos(angle)*r*R, Math.sin(angle)*r*R);
+        const shade = [1.18,0.66,0.49,0.36,0.23][j];
+        col.push(shade,shade,shade*1.04);
       }
     }
-    for (let i = 0; i < S; i++) for (const s of [0, 1]) { const q = o + i * 3 + s; idx.push(q, q + 1, q + 3, q + 1, q + 4, q + 3); }
+    grid(base,cols,rows+1);
   }
-  // the painted swirl that shows a turning engine
-  const o = pos.length / 3, T = 14, prof = (r) => R * (0.5 - 0.52 * Math.pow(r / 0.27, 2) * 0.72);
-  for (let i = 0; i <= T; i++) {
-    const k = i / T, r = 0.05 + 0.17 * k, a = k * 3.6, w = 0.028 * Math.sin(Math.PI * Math.min(1, k * 0.9 + 0.1)) + 0.004;
-    for (const s of [-1, 1]) { const q = r + s * w * 0.5; pos.push(prof(q) + 0.02 * R, Math.cos(a) * q * R, Math.sin(a) * q * R); col.push(1.4, 1.4, 1.4); }
-    if (i < T) { const q = o + i * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
+  // The stripe and spinner use the same profile, local origin and rotation.
+  const profile = r => 0.39 - 0.44 * (r/0.27)**2;
+  const hub = pos.length/3;
+  for (let i = 0; i <= 16; i++) {
+    const r = 0.27*i/16;
+    for (let j = 0; j <= 40; j++) {
+      const a = j*Math.PI/20;
+      pos.push(profile(r)*R, r*R*Math.cos(a), r*R*Math.sin(a));
+      col.push(0.13,0.15,0.17);
+    }
   }
+  grid(hub,41,17);
+  const stripe = pos.length/3;
+  for (let i = 0; i <= 44; i++) {
+    const k = i/44, a = k*5.8;
+    for (const side of [-1,1]) {
+      const r = 0.024 + 0.208*k + side*(0.005 + 0.014*Math.sin(Math.PI*k));
+      pos.push((profile(r)+0.004)*R, Math.cos(a)*r*R, Math.sin(a)*r*R);
+      col.push(2,2,2);
+    }
+  }
+  grid(stripe,2,45);
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
