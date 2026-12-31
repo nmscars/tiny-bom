@@ -1,3 +1,4 @@
+import { surfaceTargets, updateSurfaces } from "./wing-motion.js";
 import { gearPose } from "./landing-gear.js";
 import { createTurnaround, scheduledTurnaround } from "./turnaround.js";
 import { buildServiceVehicles, crewMember, updateServiceVehicles } from "./service-vehicles.js";
@@ -131,9 +132,7 @@ export class Plane {
     this.beaconLights = m.beaconLights || [];
     this.landingLights = m.landingLights || [];
     this.closeDetailMeshes = m.closeDetailMeshes || [];
-    this.flaps = m.flaps || [];
-    this.slats = m.slats || [];
-    this.spoilers = m.spoilers || [];
+    this.wingRig = m.wingRig;
     this.fanRotors = m.fanRotors || [];
     this.reverserPanels = m.reverserPanels || [];
     this.pushbackTug = m.pushbackTug || null;
@@ -310,7 +309,8 @@ export class Plane {
     }
     // Gear comes up soon after lift-off (positive climb, ~100 m up) and goes down
     // again on approach, about 700 m up (roughly 4 km out on the glide path).
-    const climbing = this.mover ? this.mover.phase === "climb" || this.mover.phase === "takeoff" : (this.ac?.baro_rate ?? this.ac?.geom_rate ?? 0) > 300;
+    const takeoffPhase = this.mover?.phase === "takeoff";
+    const climbing = this.mover ? this.mover.phase === "climb" || takeoffPhase : (this.ac?.baro_rate ?? this.ac?.geom_rate ?? 0) > 300;
     if (this.gear && this.wheels) {
       const pose = gearPose(this, this.onGround, climbing, this.pos.y, this.pitch, this.wheels, dt);
       this.model.position.y = pose.body;
@@ -320,20 +320,8 @@ export class Plane {
     }
     const groundSpeed = this.mover ? this.mover.speed * 1.94384 : (this.ac?.gs || 0);
     const movementPhase = this.mover?.phase;
-    const approachPhase = movementPhase === "approach" || (!this.onGround && this.pos.y < 1800);
-    const takeoffPhase = movementPhase === "takeoff";
-    const rolloutPhase = movementPhase === "rollout";
-    const highLift = approachPhase ? 1 : (takeoffPhase || (this.onGround && groundSpeed > 75 && groundSpeed < 190) ? 0.68 : 0);
-    const spoilerTarget = rolloutPhase ? 1 : 0;
-    const smooth = Math.min(1, dt * 3.2);
-    for (const flap of this.flaps || []) flap.rotation.z += ((highLift * 0.28) - flap.rotation.z) * smooth;
-    for (const slat of this.slats || []) {
-      const target = highLift > 0.25 ? 0.22 : 0;
-      slat.position.x += (target - slat.position.x) * smooth;
-      slat.position.y += ((highLift > 0.25 ? 0.12 : 0) - slat.position.y) * smooth;
-    }
-    for (const spoiler of this.spoilers || []) spoiler.rotation.z += ((spoilerTarget * -0.85) - spoiler.rotation.z) * smooth;
-    const reverserOn = rolloutPhase && groundSpeed > 18;
+    const { highLift, spoilerTarget, reverserOn } = surfaceTargets(this, movementPhase, climbing, groundSpeed);
+    updateSurfaces(this, dt, highLift, spoilerTarget, reverserOn, groundSpeed, lod);
     if (this.stairTruck) this.stairTruck.visible = parkedAtStand && !!this.plan.gate.remote && lod >= 1;
     if (this.services && lod < 1) this.services.group.visible = false;
     else if (this.services) {
@@ -351,10 +339,6 @@ export class Plane {
       if (pushing) for (const wheel of this.pushbackTug.userData.wheels || []) wheel.rotation.z += dt * 5.5;
     }
     this.showCrew(lod, dist, movementPhase, now);
-    for (const panel of this.reverserPanels || []) {
-      panel.visible = reverserOn;
-      panel.position.x += ((panel.userData.stowedX - (reverserOn ? 0.42 : 0)) - panel.position.x) * smooth;
-    }
     const approachLightsOn = this.onGround || this.pos.y < 1100;
     for (const lamp of this.landingLights || []) lamp.visible = approachLightsOn;
     const beaconOn = (Math.floor(now / 720) % 2) === 0;
