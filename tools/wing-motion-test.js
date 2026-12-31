@@ -1,3 +1,4 @@
+import { Raycaster, Vector3 } from "three";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildAircraft,loadAircraftModels,hasAircraftModel } from "../public/js/aircraft.js";
@@ -30,6 +31,27 @@ const types = ["B789","A359","A20N","B38M"];
 function check(t) {
   const first = buildAircraft({t},null), second = buildAircraft({t},null);
   const rig = first.wingRig;
+  first.group.updateMatrixWorld(true);
+  assert.equal(first.fanRotors.length,2,t);
+  for (const fan of first.fanRotors) {
+    const radius = fan.geometry.attributes.position;
+    assert.ok(radius.array.every(Number.isFinite));
+    const r = first.template.fanRotors[0].radius;
+    const front = fan.position.clone();
+    front.x += r*1.6;
+    const ray = new Raycaster(front.clone(),new Vector3(-1,0,0),0,2*r);
+    const hitsFan = () => ray.intersectObject(first.group,true).find(hit=>hit.object.visible)?.object === fan;
+    ray.ray.origin.y += .04*r;
+    assert.ok(hitsFan(),t+" spinner blocked");
+    let visible = 0;
+    for (let i=0;i<12;i++) {
+      ray.ray.origin.y = front.y + .6*r*Math.cos(i*0.52);
+      ray.ray.origin.z = front.z + .6*r*Math.sin(i*0.52);
+      if (hitsFan()) visible++;
+    }
+    assert.ok(visible>=5,t+" fan obstructed: "+visible);
+  }
+  assert.ok(first.template.ranges.some(part=>part.role==="plug"), t+" exhaust cone");
   assert.equal(rig.panels.length,14,t);
   assert.ok(rig.wings.length);
   assert.equal(rig.lamps.length,6);
