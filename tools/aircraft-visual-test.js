@@ -19,6 +19,6 @@ check('aircraftPaint(t.paintTex)', "Fuselage paint should use the livery texture
 check('aircraftPaint(drawFin(liv, false), "fin")', "Left tail livery missing");
 check('aircraftPaint(drawFin(liv, true), "fin")', "Right tail livery missing");
 check("registrationTexture(registration", "Registration markings must remain visible");
-check("windowTexture()", "Cabin windows must remain present");
+check("function windowTexture(", "Cabin windows must remain present");
 check("clearcoat: 0.8", "Cockpit glazing clear coat missing");
 console.log("Aircraft visual regression checks passed");

@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/BufferGeometryUtils.js";
 import { softenHighlights, refineSkin, measureSkin, fairNose, findIntakes, clearIntakes, intakeParts, fanGeometry, wingSkin } from "./aircraft-detail.js";
 import { cockpitFor, paneField, maskField } from "./cockpit-windows.js";
+import { noseSection, tipReach, wingtipStations, wingtipMeshData, measuredWingTip, wingletAttachment, nacelleVerticalScale } from "./aircraft-geometry.js";
 
 // --------------------------------------------------------------------------
 // Aircraft types (approximate real dimensions)
@@ -12,9 +13,9 @@ import { cockpitFor, paneField, maskField } from "./cockpit-windows.js";
 const NB = { L: 37.6, D: 3.95, span: 35.8, sweep: 27, cr: 0.17, taper: 0.25, eng: 2, engPos: "wing", engR: 0.94, engL: 4.3, engZ: 0.34, wing: "low", tail: "conv", tip: "sharklet", finH: 0.19, nose: 1.25, windowPitch: 0.96, doors: [0.06, 0.3, 0.7, 0.94], exits: [0.44, 0.56] };
 const B737 = { ...NB, L: 39.5, D: 3.76, span: 35.8, sweep: 28, cr: 0.19, engR: 0.98, engL: 4.2, engZ: 0.3, tip: "blended", nose: 1.45, finH: 0.17, flatEngine: true, windowPitch: 0.94 };
 const WB = { L: 58.8, D: 5.64, span: 60.3, sweep: 31, cr: 0.17, taper: 0.22, eng: 2, engPos: "wing", engR: 1.55, engL: 6.5, engZ: 0.33, wing: "low", tail: "conv", tip: "sharklet", finH: 0.17, nose: 1.25, windowPitch: 1.08, doors: [0.045, 0.27, 0.73, 0.955] };
-const B78 = { ...WB, L: 56.7, D: 5.77, span: 60.1, sweep: 32, engR: 1.48, engL: 7.0, tip: "raked", nose: 1.15 };
+const B78 = { ...WB, L: 56.7, D: 5.77, span: 60.1, sweep: 32, engR: 1.48, engL: 7.0, tip: "raked", nose: 1.3, noseTop: 0.37, noseTip: -0.14, noseRoundness: 0.56 };
 const B77 = { ...WB, L: 73.9, D: 6.2, span: 64.8, sweep: 31.6, engR: 1.78, engL: 7.6, engZ: 0.31, tip: "raked", finH: 0.19, nose: 1.2 };
-const A35 = { ...WB, L: 66.8, D: 5.96, span: 64.75, sweep: 31.9, engR: 1.7, engL: 7.2, tip: "curved", nose: 1.5, noseTop: 0.8, noseTip: -0.28, noseShift: 0.25 };
+const A35 = { ...WB, L: 66.8, D: 5.96, span: 64.75, sweep: 31.9, engR: 1.7, engL: 7.2, tip: "curved", nose: 1.5, noseTop: 0.62, noseTip: -0.28, noseRoundness: 0.58, noseShift: 0.25 };
 const QUAD = { ...WB, L: 70.7, D: 6.5, span: 64.4, sweep: 37.5, eng: 4, engR: 1.3, engL: 5.6, engZ: 0.36, engZ2: 0.64, tip: "winglet", hump: 0.38, upperDeck: 0.42, nose: 1.15, finH: 0.14, windowPitch: 0.9 };
 const A380 = { ...QUAD, L: 72.7, D: 7.1, span: 79.75, sweep: 33.5, cr: 0.16, taper: 0.22, engR: 1.55, engL: 6.4, engZ: 0.3, engZ2: 0.55, tip: "fence", hump: 1, upperDeck: 0.72, nose: 1.05, finH: 0.19, windowPitch: 0.92 };
 const TPROP = { L: 27.2, D: 2.8, span: 27.05, sweep: 3, cr: 0.13, taper: 0.55, eng: 2, engPos: "prop", engR: 0.6, engL: 3.5, engZ: 0.3, wing: "high", tail: "conv", tip: "none", finH: 0.2, nose: 1.1, prop: 1.97, propBlades: 6, windowPitch: 0.72, doors: [0.07, 0.93] };
@@ -32,7 +33,7 @@ export const TYPE_SPECS = {
   A20N: { ...NB, engR: 1.02, engL: 4.5, doors: [0.055, 0.31, 0.69, 0.945], exits: [0.46, 0.54] }, A320: { ...NB, tip: "fence", doors: [0.055, 0.31, 0.69, 0.945], exits: [0.46, 0.54] },
   A21N: { ...NB, L: 44.51, engR: 1.02, engL: 4.5, doors: [0.045, 0.29, 0.71, 0.955], exits: [0.47, 0.53] }, A321: { ...NB, L: 44.5, tip: "fence", doors: [0.045, 0.29, 0.71, 0.955], exits: [0.47, 0.53] },
   B737: { ...B737, L: 33.6 }, B738: { ...B737, doors: [0.05, 0.29, 0.71, 0.95], exits: [0.445, 0.555] }, B739: { ...B737, L: 42.1, doors: [0.045, 0.3, 0.7, 0.955], exits: [0.46, 0.54] },
-  B37M: { ...B737, L: 35.6, tip: "scimitar", engR: 1.06, engL: 4.5 }, B38M: { ...B737, L: 39.52, tip: "scimitar", engR: 1.06, engL: 4.5 }, B39M: { ...B737, L: 42.2, tip: "scimitar", engR: 1.06, engL: 4.5 },
+  B37M: { ...B737, L: 35.6, tip: "scimitar", engR: 1.06, engL: 4.5, nacelleFlatten: 0.96 }, B38M: { ...B737, L: 39.52, tip: "scimitar", engR: 1.06, engL: 4.5, nacelleFlatten: 0.96 }, B39M: { ...B737, L: 42.2, tip: "scimitar", engR: 1.06, engL: 4.5, nacelleFlatten: 0.96 },
   B752: { ...NB, L: 47.3, D: 3.76, span: 38.05, sweep: 25, engR: 1.2, engL: 5.2, tip: "blended", nose: 1.4, gearAxles: 2 },
   B763: { ...WB, L: 54.9, D: 5.03, span: 47.6, engR: 1.5, tip: "blended", nose: 1.35, gearAxles: 2 },
   A306: { ...WB, L: 54.1, D: 5.64, span: 44.84, sweep: 28, tip: "fence" },
@@ -434,9 +435,9 @@ function fuselageFrame(s) {
     let rTop = humpTop(x), rBot = R, rz = R, cy = 0;
     if (x > xNose) {
       const u = (x - xNose) / noseLen;
-      const k = Math.sqrt(Math.max(0, 1 - u * u));
-      rTop *= k * (1 - 0.45 * u * u); rBot *= k; rz *= k; cy = -R * 0.22 * u * u; // upper nose slopes up to the windscreen
-      if (s.hump && s.hump !== 1) rTop = R * k * (1 + 0.15 * (1 - u)); // 747 cockpit bulge
+      const nose = noseSection(u, s);
+      rTop *= nose.top; rBot *= nose.bottom; rz *= nose.width; cy = R * nose.center;
+      if (s.hump && s.hump !== 1) rTop = R * nose.width * (1 + 0.15 * (1 - u)); // 747 cockpit bulge
     } else if (x < xTail) {
       const u = (xTail - x) / tailLen;
       const top = humpTop(x) * (1 - 0.22 * u);
@@ -718,11 +719,11 @@ function airfoilPanelGeometry(rootLE, tipLE, tipTE, rootTE, rootThickness, tipTh
 }
 
 function wingGeometry(s, f, liv) {
-  const parts = [], tipParts = [];
+  const parts = [], tipParts = [], navTips = [];
   // A Bluebell model carries its measured wing; use it so lights, gear and
   // flight controls sit on the wing that is actually drawn.
   const mw = f.wing;
-  const semi = mw ? mw.zmax : s.span / 2;
+  const semi = mw ? mw.zmax : f.model ? s.span / 2 : s.span / 2 - tipReach(s.tip, s.span);
   const R = f.R;
   const z0 = R * 0.75;
   const b = semi - z0;
@@ -768,35 +769,26 @@ function wingGeometry(s, f, liv) {
     };
     addWingSeam(0.12, 0.58); // trailing-edge flap boundary
     addWingSeam(0.72, 0.96); // aileron boundary
-    const wcol = liv.winglet || liv.fin.c[0];
-    const h = s.span * 0.065;
+    const wcol = s.tip === "raked" ? wingCol : liv.winglet || liv.fin.c[0];
     const tipStart = parts.length;
-    if (s.tip === "sharklet" || s.tip === "blended" || s.tip === "curved" || s.tip === "winglet") {
-      const cant = s.tip === "curved" ? 0.55 : s.tip === "winglet" ? 0.2 : 0.3;
-      const hh = s.tip === "winglet" ? h * 0.7 : s.tip === "blended" ? h * 1.05 : h;
-      const a = new THREE.Vector3(tip.x, tip.y, side * semi);
-      const d = new THREE.Vector3(tip.x - ct * 0.9, tip.y, side * semi);
-      const bb = new THREE.Vector3(tip.x - ct * 0.55, tip.y + hh, side * (semi + hh * cant));
-      const cc = new THREE.Vector3(tip.x - ct * 0.95, tip.y + hh, side * (semi + hh * cant));
-      parts.push(colorize(slab(a, bb, cc, d, 0.18, 0.08), wcol));
-    } else if (s.tip === "scimitar") {
-      const a = new THREE.Vector3(tip.x, tip.y, side * semi);
-      const d = new THREE.Vector3(tip.x - ct * 0.9, tip.y, side * semi);
-      parts.push(colorize(slab(a, new THREE.Vector3(tip.x - ct * 0.6, tip.y + h * 1.15, side * (semi + 0.35)), new THREE.Vector3(tip.x - ct * 1.0, tip.y + h * 1.15, side * (semi + 0.35)), d, 0.18, 0.08), wcol));
-      parts.push(colorize(slab(a, new THREE.Vector3(tip.x - ct * 0.5, tip.y - h * 0.5, side * (semi + 0.3)), new THREE.Vector3(tip.x - ct * 0.85, tip.y - h * 0.5, side * (semi + 0.3)), d, 0.16, 0.06), wcol));
-    } else if (s.tip === "raked") {
-      const a = new THREE.Vector3(tip.x, tip.y, side * semi);
-      const d = new THREE.Vector3(tip.x - ct, tip.y, side * semi);
-      const ext = s.span * 0.04;
-      parts.push(colorize(slab(a, new THREE.Vector3(tip.x - ct * 1.1, tip.y + ext * dihedral, side * (semi + ext)), new THREE.Vector3(tip.x - ct * 1.25, tip.y + ext * dihedral, side * (semi + ext)), d, ct * 0.08, 0.05), wingCol));
-    } else if (s.tip === "fence") {
-      const a = new THREE.Vector3(tip.x + 0.3, tip.y - 0.6, side * semi);
-      const d = new THREE.Vector3(tip.x - ct * 0.8, tip.y - 0.6, side * semi);
-      parts.push(colorize(slab(a, new THREE.Vector3(tip.x - 0.1, tip.y + 1.0, side * semi), new THREE.Vector3(tip.x - ct * 0.85, tip.y + 1.0, side * semi), d, 0.12, 0.1), wcol));
+    const measured = f.wingTips?.[side];
+    const base = (f.hasWinglet ? measured : wingletAttachment(s, measured, mw)) || { x: tip.x, y: tip.y, z: semi, chord: ct };
+    const branches = f.hasWinglet ? [] : wingtipStations(s, base, base.chord, dihedral, !!f.model);
+    for (const stations of branches) {
+      const { positions, indices } = wingtipMeshData(stations, side);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      parts.push(colorize(clean(geo), wcol));
     }
+    // Raked tips carry lights at the extended leading edge; upright tips
+    // retain their wing-root light. Use the measured tip on imported wings.
+    const nav = s.tip === "raked" && branches.length ? branches[0].at(-1) : measured || base;
+    navTips.push({ x: nav.x - 0.12, y: nav.y + 0.12, z: side * (nav.z + 0.08) });
     tipParts.push(...parts.slice(tipStart));
   }
-  return { parts, tipParts, xLE, y0, cr, ct, semi, b, z0, tanS, dihedral, tip };
+  return { parts, tipParts, navTips, xLE, y0, cr, ct, semi, b, z0, tanS, dihedral, tip };
 }
 
 function buildPushbackTug(fuselageLength) {
@@ -996,7 +988,7 @@ function stabGeometry(s, f, fin) {
   return parts;
 }
 
-function nacelleGeo(R, Ln, flat) {
+function nacelleGeo(R, Ln, vertical = 1) {
   // listed from the exhaust (low y) to the intake lip (high y) so faces point outward
   const pts = [
     new THREE.Vector2(0.01, -Ln * 0.18),
@@ -1008,7 +1000,7 @@ function nacelleGeo(R, Ln, flat) {
   ];
   const g = new THREE.LatheGeometry(pts, 28);
   g.rotateZ(-Math.PI / 2); // lathe axis (y) -> +x, intake forward
-  if (flat) g.scale(1, 0.85, 1);
+  if (vertical !== 1) g.scale(1, vertical, 1);
   return g;
 }
 
@@ -1018,26 +1010,29 @@ function engines(s, f, w, liv) {
   const reverserPoints = [];
   const dark = "#2a2f35";
   const engCol = liv.engine || "#e4e6e8";
-  const addNacelle = (x, y, z, R, Ln, flat) => {
-    const g = colorize(clean(nacelleGeo(R, Ln, flat)), engCol);
+  const addNacelle = (x, y, z, R, Ln, vertical = 1) => {
+    const g = colorize(clean(nacelleGeo(R, Ln, vertical)), engCol);
     g.translate(x - Ln, y, z);
     parts.push(g);
     const intakeX = x - Ln * 0.03;
     const intake = colorize(clean(new THREE.CircleGeometry(R * 0.8, 24)), dark);
     intake.rotateY(Math.PI / 2);
-    intake.translate(intakeX, y, z);
+    intake.scale(1, vertical, 1);
+    // Place the dark backing behind the spinning fan, not over its blades.
+    intake.translate(intakeX - R * 0.65, y, z);
     parts.push(intake);
     // A visible intake lip and spinner make high-bypass turbofan nacelles read
     // more clearly at the small scales used by the live airport scene.
     const lip = clean(new THREE.TorusGeometry(R * 0.9, Math.max(0.045, R * 0.075), 8, 24));
     lip.rotateY(Math.PI / 2);
+    lip.scale(1, vertical, 1);
     lip.translate(intakeX + 0.015, y, z);
     parts.push(colorize(lip, "#c5cbd0"));
     // Keep the swept fan separate from the nacelle so its rotational speed
     // can respond to the aircraft's flight phase.
-    const fanX = intakeX - Math.max(0.045, R * 0.075);
+    const fanX = intakeX - R * 0.4;
     const bladeCount = R > 1.4 ? 16 : 12;
-    fanRotors.push({ x: fanX, y, z, radius: R, blades: bladeCount });
+    fanRotors.push({ x: fanX, y, z, radius: R * vertical * 0.90, blades: bladeCount });
     // Spinner is a static central cone; only the fan blades rotate.
     const spinner = clean(new THREE.ConeGeometry(R * 0.29, R * 0.72, 20));
     spinner.rotateZ(-Math.PI / 2);
@@ -1051,10 +1046,12 @@ function engines(s, f, w, liv) {
     const exhaustX = x - Ln - Ln * 0.15;
     const exhaust = clean(new THREE.CircleGeometry(R * 0.52, 24));
     exhaust.rotateY(Math.PI / 2);
+    exhaust.scale(1, vertical, 1);
     exhaust.translate(exhaustX, y, z);
     parts.push(colorize(exhaust, "#20252a"));
     const exhaustLip = clean(new THREE.TorusGeometry(R * 0.58, Math.max(0.035, R * 0.045), 8, 24));
     exhaustLip.rotateY(Math.PI / 2);
+    exhaustLip.scale(1, vertical, 1);
     exhaustLip.translate(exhaustX - 0.012, y, z);
     parts.push(colorize(exhaustLip, "#626b73"));
   };
@@ -1075,7 +1072,7 @@ function engines(s, f, w, liv) {
       const wa = wingAt(z);
       const x = wa.xLE + s.engL * 0.55;
       const y = wa.y - s.engR * 1.15;
-      addNacelle(x, y, z, s.engR, s.engL, s.flatEngine);
+      addNacelle(x, y, z, s.engR, s.engL, nacelleVerticalScale(s));
       const pyl = colorize(clean(new THREE.BoxGeometry(s.engL * 0.8, s.engR * 0.8, 0.35)), engCol === W ? "#e4e6e8" : "#d6d9dd");
       pyl.translate(x - s.engL * 0.55, y + s.engR * 0.75, z);
       parts.push(pyl);
@@ -2867,6 +2864,9 @@ function modelFrame(model) {
   const key = model.meta.type;
   if (frameCache.has(key)) return frameCache.get(key);
   const f = profileFrame(model.meta);
+  const wingPositions = model.parts.filter((p) => p.role === "wing").map((p) => p.geo.attributes.position.array);
+  f.wingTips = { [-1]: measuredWingTip(wingPositions, -1), [1]: measuredWingTip(wingPositions, 1) };
+  f.hasWinglet = model.roles.has("winglet");
   const body = modelParts(model, "body");
   f.bodyGeo = f.hull ? refineSkin(refineSkin(mergeGeometries(body)), 30, 0.004) : mergeGeometries(body);
   if (f.hull) {
@@ -3129,7 +3129,7 @@ function template(spec, liv, typeKey) {
     // the doors a jet bridge can use, front to back
     const doors = (spec.doors || [0.06, 0.94]).map((k) => cabinStart + k * (cabinEnd - cabinStart)).sort((a, b) => b - a)
       .map((x) => { const at = f.at(x); return { x, y: lift + at.cy + Math.cos(1.5) * at.rz, r: at.rz }; });
-    t = { ranges, frame: f, lift, stairDoor, doors, body, wingBody, wingTex, paintBody, paintTex, fin: fin.geo, gear, flightControls, fanRotors: eng.fanRotors.map((q) => ({ ...q, y: q.y + lift })), reverserPoints: eng.reverserPoints.map((q) => ({ ...q, y: q.y + lift })), strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), wingTipLights: [{ x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: -w.semi - 0.08 }, { x: w.tip.x - 0.12, y: w.tip.y + lift + 0.12, z: w.semi + 0.08 }], beaconPoints: [{ x: -f.L * 0.12, y: lift + f.R * 0.94, z: 0 }, { x: -f.L * 0.12, y: lift - f.R * 0.94, z: 0 }], landingLightPoints: [{ x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: -(w.z0 + f.R * 0.6) }, { x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: (w.z0 + f.R * 0.6) }], L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
+    t = { ranges, frame: f, lift, stairDoor, doors, body, wingBody, wingTex, paintBody, paintTex, fin: fin.geo, gear, flightControls, fanRotors: eng.fanRotors.map((q) => ({ ...q, y: q.y + lift })), reverserPoints: eng.reverserPoints.map((q) => ({ ...q, y: q.y + lift })), strips, winStrips, doorStrips, regStrips, cockpit, props: eng.props.map((p) => ({ ...p, y: p.y + lift })), wingTipLights: w.navTips.sort((a, b) => a.z - b.z).map((p) => ({ ...p, y: p.y + lift })), beaconPoints: [{ x: -f.L * 0.12, y: lift + f.R * 0.94, z: 0 }, { x: -f.L * 0.12, y: lift - f.R * 0.94, z: 0 }], landingLightPoints: [{ x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: -(w.z0 + f.R * 0.6) }, { x: w.xLE - 0.35, y: w.y0 + lift + 0.14, z: (w.z0 + f.R * 0.6) }], L: f.L, span: spec.span, top: fin.yRoot + fin.h + lift, R: f.R };
   }
   cache.set(key, t);
   return t;
