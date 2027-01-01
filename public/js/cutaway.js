@@ -1,9 +1,10 @@
-import { buildCockpit } from "./flight-deck.js";
+import { drivePanel, buildCockpit } from "./flight-deck.js";
 // "Know more": one plane in a dark studio, cut open to show its seats and cockpit, then
 // taken apart. It draws with the airport's own renderer, so phones never run two at once.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/OrbitControls.js";
-import { mergeGeometries } from "three/addons/BufferGeometryUtils.js";
+import { planSeats, seatAcross, rounded, seatGeometry, poseSeat, upholstery } from "./cabin-seats.js";
+export { planSeats, seatAcross, seatGeometry } from "./cabin-seats.js";
 import { buildAircraft, knownType, requestAircraftModel, environmentMap } from "./aircraft.js";
 import { cabinFor, factsFor, cockpitFacts, CLASS_NAMES, CLASS_COLOURS } from "./cabin-data.js";
 
@@ -48,90 +49,6 @@ function takeRange(geo, start, count) {
 
 
 // ------------------------------------------------------------------ seats
-// Where every seat goes: rows from front to back, as many as the seat count needs.
-export function planSeats(seats, x0, x1) {
-  const PITCH = { f: 2.1, j: 1.75, w: 0.98, y: 0.79 };
-  const blocks = seats.map((s) => {
-    const groups = s.ab.split("-").map(Number), across = groups.reduce((a, b) => a + b, 0);
-    const pitch = s.k === "j" && across > 3 && groups.length === 2 ? 1.0 : s.k === "j" && s.ab === "1-2" ? 0.95 : PITCH[s.k];
-    return { ...s, groups, across, rows: Math.ceil(s.n / across), pitch };
-  });
-  const GAP = 1.5, need = blocks.reduce((a, b) => a + b.rows * b.pitch, 0) + GAP * (blocks.length - 1);
-  const k = (x1 - x0) / need;
-  let x = x1;
-  return blocks.map((b) => {
-    const from = x, step = b.pitch * k;
-    const rows = Array.from({ length: b.rows }, (_, i) => ({ x: from - step * (i + 0.5), n: Math.min(b.across, b.n - i * b.across) }));
-    x = from - step * b.rows;
-    const to = x;
-    x -= GAP * k;
-    return { ...b, from, to, step, rows, squeeze: k };
-  });
-}
-// Centres across the cabin for one row, as fractions of the half width.
-export function seatAcross(groups, aisle = 0.62) {
-  const across = groups.reduce((a, b) => a + b, 0), total = across + aisle * (groups.length - 1), out = [];
-  let z = -total / 2;
-  groups.forEach((g, i) => { for (let k = 0; k < g; k++) { out.push((z + 0.5) / (total / 2)); z += 1; } if (i < groups.length - 1) z += aisle; });
-  return { at: out, width: 2 / total };
-}
-// One merged, vertex-coloured model per cabin section, instanced for each passenger.
-function rounded(w,h,d,r) {
-  const geo = new THREE.BoxGeometry(w,h,d,3,3,3), {position,normal} = geo.attributes;
-  const inner = new THREE.Vector3(w/2-r,h/2-r,d/2-r);
-  const low = inner.clone().negate(), p = new THREE.Vector3(), centre = new THREE.Vector3();
-  for (let i=0; i<position.count; i++) {
-    p.fromBufferAttribute(position,i); centre.copy(p).clamp(low,inner);
-    p.sub(centre).normalize(); normal.setXYZ(i,p.x,p.y,p.z);
-    p.multiplyScalar(r).add(centre); position.setXYZ(i,p.x,p.y,p.z);
-  }
-  return geo;
-}
-
-export function seatGeometry(kind, accent) {
-  const pod = kind === "pod", premium = kind !== "y", parts = [];
-  const fabric = new THREE.Color(accent).lerp(new THREE.Color(0x172237), .78);
-  const frame = 0x303942, shell = 0xd8d4c9, trim = 0x9ca5ad;
-  function add(ink,w,h,d,x,y,z,r=0,tilt=0) {
-    const geo = r ? rounded(w,h,d,r) : new THREE.BoxGeometry(w,h,d);
-    geo.rotateZ(tilt).translate(x,y,z);
-    const colour = new THREE.Color(ink), n = geo.attributes.position.count;
-    const colours = new THREE.BufferAttribute(new Float32Array(n*3),3);
-    for (let i=0;i<n;i++) colours.setXYZ(i,colour.r,colour.g,colour.b);
-    geo.setAttribute("color", colours); parts.push(geo);
-  }
-  const x = pod ? -.22 : 0, width = pod ? .61 : .805, back = x-.26;
-  add(frame,.39,.11,width,x,.32,0);
-  for(const side of [-1,1]) {
-    add(trim,.12,.28,.055,x,.17,side*width*.38);
-    add(frame,.39,.04,.08,x,.044,side*width*.38);
-    add(frame,.095,.22,.056,x-.12,.51,side*(width/2+.035));
-    add(frame,.44,.073,.085,x-.015,.625,side*(width/2+.035),.024);
-    add(accent,.021,.16,.06,back+.03,1.065,side*width*.36,.008,.13);
-  }
-  add(fabric,.49,.14,width,x,.44,0,.056);
-  add(frame,.105,.79,width,back-.038,.832,0,.046,.13);
-  add(fabric,.134,.603,width-.03,back+.024,.79,0,.054,.13);
-  add(fabric,.128,.228,width*.81,back+.006,1.143,0,.049,.13);
-  add(premium ? 0xede0c9 : accent,.035,.148,width*.6,back+.07,1.167,0,.015,.13);
-  add(0x606977,.022,.236,width*.81,back-.073,.659,0,.009,.13);
-  add(trim,.025,.022,.116,back-.102,.764,0);
-  add(0x151e2b,.021,.182,width*.66,back-.113,.96,0,.009,.13);
-  add(0x477c96,.012,.12,width*.55,back-.129,.969,0,0,.13);
-  if (pod) {
-    add(shell,.081,1.22,.96,-.738,.63,0,.036);
-    add(shell,1.5,1.1,.061,0,.57,-.45,.026);
-    add(shell,.85,.87,.054,-.308,.45,.45,.022);
-    add(0x905f3c,.69,.04,.16,-.176,.711,.367,.016);
-    add(frame,.35,.39,.72,.575,.229,0,.05);
-    add(fabric,.35,.101,.72,.575,.458,0,.04);
-    add(0x172332,.028,.36,.63,.725,.91,0,.012);
-  }
-  const merged=mergeGeometries(parts);
-  for(const part of parts) part.dispose();
-  return merged;
-}
-
 function buildCore(R, L, keep) {
   const g = new THREE.Group();
   const m = (color, more) => keep(new THREE.MeshStandardMaterial({ color, roughness: 0.38, metalness: 0.55, envMap: environmentMap(), envMapIntensity: 0.8, ...more }));
@@ -142,6 +59,18 @@ function buildCore(R, L, keep) {
   disc(-L * 0.52, R * 0.38, L * 0.1, hot);
   for (let i = 0; i < 5; i++) disc(-L * (0.61 + i * 0.045), R * (0.34 + i * 0.035), L * 0.02, i % 2 ? steel : black);
   const cone = new THREE.Mesh(keep(new THREE.ConeGeometry(R * 0.3, L * 0.22, 24)), steel); cone.rotation.z = Math.PI / 2; cone.position.x = -L * 0.93; g.add(cone);
+  const rotor=new THREE.Group(); g.add(rotor);g.userData.rotor=rotor;
+  const blades=keep(new THREE.InstancedMesh(keep(new THREE.BoxGeometry(1,1,1)),steel,144));
+  const dummy=new THREE.Object3D();
+  for(let stage=0;stage<12;stage++)for(let i=0;i<12;i++) {
+    const a=i*Math.PI/6+stage*.14;
+    const radius=R*(stage<7?.56-stage*.035:.34+(stage-7)*.035);
+    dummy.position.set(-L*(stage<7?.2+stage*.04:.61+(stage-7)*.045),Math.cos(a)*radius,Math.sin(a)*radius);
+    dummy.rotation.set(a,.4,0);
+    dummy.scale.set(L*.019,radius*.32,radius*.091);dummy.updateMatrix();
+    blades.setMatrixAt(stage*12+i,dummy.matrix);
+  }
+  rotor.add(blades);
   return g;
 }
 
@@ -306,7 +235,7 @@ function buildModel(ac, airline, keep) {
   const ckY = Math.abs(glassBox.min.y - sitDrop - floorY) < 0.7 ? floorY : glassBox.min.y - sitDrop;
   let px = gx - 0.25; const fit = small ? 0.8 : 1, frontHalf = (x) => Math.min(halfAt(x, ckY + 0.75 * fit), halfAt(x + 0.36 * fit, ckY + 1.16 * fit) * 1.08);
   while (frontHalf(px) < Math.min(R * 0.55, 0.95) && px > gx - 2.6) px -= 0.1;
-  const ck = buildCockpit(clamp(frontHalf(px) / fit, 0.42, 1.55), cockpitFacts(ac.t).control, keep);
+  const ck = buildCockpit(clamp(frontHalf(px) / fit, 0.42, 1.55), cockpitFacts(ac.t).control, keep, ac.t);
   if (small) ck.scale.setScalar(0.8);
   const ckLen = (small ? 1.6 : R > 1.6 ? 2.5 : 1.9);
   ck.position.set(px, ckY + 0.01, 0); ck.traverse((o) => { o.castShadow = true; });
@@ -353,7 +282,8 @@ function buildModel(ac, airline, keep) {
         const half = halfAt(row.x, y + 0.5) * 0.97;
         for (const i of row.n === zs.length ? order : order.slice(0, row.n)) list.push([row.x, y, zs[i] * half, rowScale * (cabin.kind === "private" ? 0.7 : 1), small ? 0.8 : 1, width * half * 0.93]);
       }
-      const seats = instanced(seatGeometry(pod ? "pod" : b.k, colour), std(0xffffff, { vertexColors: true }), list, name);
+      const cloth = upholstery(airline?.code,b.k,airline?.color);
+      const seats = instanced(seatGeometry(pod ? "pod" : b.k, cloth.accent, cloth.cloth), std(0xffffff, { vertexColors: true }), list, name);
       if (seats) seats.userData.topic = b.k;
       const cx = (b.from + b.to) / 2, h = Math.min(halfAt(b.from, y), halfAt(b.to, y));
       carpet.push([cx, y + 0.012, 0, b.from - b.to, 0.012, h * 1.94]);
@@ -445,7 +375,13 @@ export function createCutaway({ renderer, stage, labels, reduced = false, mobile
   let floor = null, model = null, view = "open", open = 0, apart = 0, on = false, bin = [], glide = null, chips = [], saved = null, token = 0, rect = { x: 0, y: 0, w: 1, h: 1 };
 
   const keep = (r) => { bin.push(r); return r; };
-  function drop() { press=null; glide=null; if (model) scene.remove(model.root); for (const r of [...bin, ...(model?.owned || [])]) r.dispose?.(); bin = []; model = null; labels.replaceChildren(); chips = []; }
+  let preview=null, demoFlight=null, lastDisplay=0;
+  function setPreview(fn) {
+    preview=fn; controls.enabled=on && !fn; press=null;
+    labels.inert=!!fn;
+    if(fn)labels.classList.toggle("show",false);
+  }
+  function drop() { preview=null; demoFlight=null; press=null; glide=null; if (model) scene.remove(model.root); for (const r of [...bin, ...(model?.owned || [])]) r.dispose?.(); bin = []; model = null; labels.replaceChildren(); chips = []; }
   function makeFloor(L) {
     if (!floor) {
       const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"), q = g.createRadialGradient(128, 128, 6, 128, 128, 128);
@@ -506,7 +442,7 @@ export function createCutaway({ renderer, stage, labels, reduced = false, mobile
     glide = { from: camera.position.clone(), fromAt: controls.target.clone(), ...s, t: 0, ms };
   }
   function setView(v, ms) {
-    view = v; fly(stop(v), ms); chipsFor(v); pose();
+    setPreview(null); view = v; fly(stop(v), ms); chipsFor(v); pose();
     if (reduced || ms === 0) { open = v === "whole" ? 0 : 1; apart = v === "apart" ? 1 : 0; pose(); }
   }
 
@@ -515,7 +451,7 @@ export function createCutaway({ renderer, stage, labels, reduced = false, mobile
   const ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
   const canvas = renderer.domElement;
   canvas.addEventListener("pointerdown", e => {
-    press = on && model && !glide && e.isPrimary !== false && e.button === 0 ?
+    press = !preview && on && model && !glide && e.isPrimary !== false && e.button === 0 ?
       { id:e.pointerId, x:e.clientX, y:e.clientY } : null;
   });
   canvas.addEventListener("pointermove", e => {
@@ -561,7 +497,7 @@ export function createCutaway({ renderer, stage, labels, reduced = false, mobile
       const text = more.text || words[topic];
       if (text) list.push({ text, piece, p, topic, ...more });
     };
-    if (v === "cockpit") { const q = m.ck.userData.points, s = m.ck.scale.x; for (const k of ["overhead", "screens", "autopilot", "thrust", "control", "seats"]) add(k, "ck", q[k].map((n, i) => n * s + [m.px, m.ckY, 0][i])); }
+    if (v === "cockpit") { const q = m.ck.userData.points, s = m.ck.scale.x; for (const k of ["overhead", "screens", "autopilot", "thrust", "control", "seats", "gear", "flaps"]) add(k, "ck", q[k].map((n, i) => n * s + [m.px, m.ckY, 0][i])); }
     else {
       const tipP = [m.tip?.x || 0, (m.tip?.y || m.cy), m.semi * 0.985], eng = m.near && [m.near.x - (m.showCore ? m.eL * 0.2 : 0), m.near.y + m.eR * (v === "apart" ? 0.4 : 0.9), m.near.z];
       if (v !== "whole") {
@@ -647,17 +583,43 @@ export function createCutaway({ renderer, stage, labels, reduced = false, mobile
       open = apart = 0; pose(); setView("whole", 0); setView("open", 1500);
       return model;
     },
-    setView,
-    measure() { if (on) { measure(); if (model) setView(view, 0); } },
+    setView, setPreview,
+    focusEngine() {
+      if (!model?.near) return;
+      const m=model, r=m.eR, rear=!["prop","wing"].includes(m.spec.engPos);
+      const x=m.near.x+(rear?.9:1.9)*m.eL-m.eL*.44;
+      const at=new THREE.Vector3(x,m.near.y+m.R*2.6+(rear?0:-r*.36)+(m.high?m.R*((m.uDeck?3.9:2.5)+3):0),m.near.z+(rear?m.R*1.8:m.semi*.17+r*1.6)-(m.high?m.R*1.5:0));
+      fly({at,to:at.clone().add(new THREE.Vector3(.35,.7,1).multiplyScalar(Math.max(r*6,m.eL*1.8/camera.aspect)))},1400);
+    },
+    setFlight(p) { demoFlight=p; },
+    adjustSeat(k,state) {
+      if(!model)return;
+      model.root.traverse(o=>{
+        if(o.userData.topic===k && o.geometry?.userData.rig)poseSeat(o.geometry,state);
+      });
+    },
+    measure() { if (on) { measure(); if (model && !preview) setView(view, 0); } },
     close() { token++; on = false; controls.enabled = false; drop(); if (saved) { renderer.shadowMap.autoUpdate = saved.auto; renderer.toneMappingExposure = saved.exposure; saved = null; } },
     tick(dt) {
       const size = renderer.getSize(new THREE.Vector2());
       renderer.toneMappingExposure = 1; renderer.shadowMap.autoUpdate = !mobile;
+      if(preview && model) {
+        renderer.setViewport(rect.x,size.y-rect.y-rect.h,rect.w,rect.h);
+        try { preview(rect.w/Math.max(1,rect.h),dt); }
+        finally { renderer.setViewport(0,0,size.x,size.y); }
+        return;
+      }
       if (model) {
+        if(demoFlight && view==="cockpit"){
+          lastDisplay+=dt;drivePanel(model.ck,demoFlight,lastDisplay>.1);
+          if(lastDisplay>.1)lastDisplay=0;
+        }
         const go = (v, to, s) => (Math.abs(to - v) <= dt / s ? to : v + Math.sign(to - v) * (dt / s));
         const o = go(open, view === "whole" ? 0 : 1, 1.3), a = go(apart, view === "apart" ? 1 : 0, 1.5);
         if (o !== open || a !== apart) { open = o; apart = a; pose(); }
         if (!reduced) for (const p of ["engN", "engF", "engFar"]) model.pieces[p]?.children.forEach((c) => { if (c.userData.spin) c.rotation.x += dt * 0.9; });
+        if (!reduced && apart>.02 && model.pieces.core?.userData.rotor)
+          model.pieces.core.userData.rotor.rotation.x+=dt*2.3;
         if (!reduced) for (const p of model.props) p.rotation.x += dt * 0.6;
       }
       if (glide) { glide.t = Math.min(1, glide.t + (dt * 1000) / glide.ms); const k = smooth(glide.t); camera.position.lerpVectors(glide.from, glide.to, k); controls.target.lerpVectors(glide.fromAt, glide.at, k); camera.lookAt(controls.target); if (glide.t >= 1) glide = null; }
