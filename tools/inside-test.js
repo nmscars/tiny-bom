@@ -85,3 +85,67 @@ for(const [t,code] of [["A20N","AIC"],["A359","AIC"],["A388","SIA"],["B77F","QTR
   cut.close();
 }
 console.log("Cockpit, camera restoration, cabin layouts, component selection and view changes passed");
+
+import {cabinLayout,cabinState,cabinTour,createRoom} from "../public/js/cabin-room.js";
+import {seatGeometry,poseSeat} from "../public/js/cabin-seats.js";
+import {deckProfile,createFlightDeck} from "../public/js/flight-deck.js";
+const pod=seatGeometry("pod","#e4b180");
+const before=pod.attributes.position.array.slice();
+poseSeat(pod,{recline:1,tray:true,closed:true});
+assert.notDeepEqual(before,pod.attributes.position.array);
+poseSeat(pod,{recline:0});
+assert.ok(before.every((x,i)=>Math.abs(x-pod.attributes.position.array[i])<1e-5));
+pod.dispose();
+const ray=new THREE.Raycaster();
+const center=room=>{
+  room.scene.updateMatrixWorld(true);room.camera.updateMatrixWorld(true);
+  ray.setFromCamera({x:0,y:0},room.camera);
+  const list=[];
+  room.scene.traverseVisible(o=>{if(o.isMesh)list.push(o);});
+  return ray.intersectObjects(list,false)[0]?.object.geometry.type;
+};
+for(const [t,airline,len,bodyR,upper] of [["A20N","IGO",37.6,1.97,""],["A359","AIC",67,3,""],["A388","SIA",72,3.5,"u"],["AT76","IGO",27,1.4,""]]){
+  const sample={ac:{t},airline,len,bodyR};
+  const layout=cabinLayout(sample,upper),room=createRoom(layout);
+  for(const b of layout.blocks)for(const side of [-1,1]){
+    const state={...cabinState(),side,row:.5-(b.from+b.to)/(2*layout.length)};
+    room.update(sample,state,.6,false);
+    assert.equal(center(room),undefined,t+" obstructed window "+b.k);
+    room.update(sample,{...state,shade:1},1.6,false);
+    assert.equal(center(room),"BoxGeometry");
+    room.update(sample,{...state,forward:true},1.6,true);
+    assert.equal(center(room),"PlaneGeometry",t+" blocked screen "+b.k);
+    room.update(sample,{...state,mode:"aisle",closed:true,recline:.6},1.6,true);
+    assert.ok(Number.isFinite(room.camera.position.x));
+  }
+  room.dispose();
+}
+assert.equal(cabinLayout({ac:{t:"B77F"},freighter:true}).blocks.length,0);
+const glassState={...cabinState(),mode:"glass"};
+const tour=cabinTour(glassState), sampleMesh=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial());
+p.model.add(sampleMesh);
+const original=sampleMesh.material;
+assert.throws(()=>tour.render({render(){
+  assert.ok(sampleMesh.material.transparent);
+  assert.ok(p.model.children.length>1);
+  throw Error("draw interrupted");
+}},p,1.6,false,new THREE.Scene(),camera),/draw interrupted/);
+assert.equal(sampleMesh.material,original);
+assert.equal(p.model.children.length,1);
+tour.dispose();
+for(const t of ["B38M","A359","AT76","E75L"]) {
+  const cockpit=createFlightDeck();
+  const aircraft={...p,ac:{t},wingRig:{flap:1},gearExtension:1};
+  cockpit.render(renderer,camera,aircraft,{yaw:0,pitch:0,wipers:true},true,.8,false);
+  const g=calls.at(-1)[0].children.find(o=>o.userData.display);
+  assert.equal(g.userData.profile.type,t);
+  const r=g.userData.instruments;
+  const flap=r.flaps.rotation.z, light=r.lamps[0].color.getHex();
+  aircraft.wingRig.flap=0;aircraft.gearExtension=0;
+  cockpit.render(renderer,camera,aircraft,{yaw:0,pitch:0},false,0,false);
+  assert.notEqual(r.flaps.rotation.z,flap);assert.notEqual(r.lamps[0].color.getHex(),light);
+  cockpit.dispose();
+}
+assert.equal(deckProfile("B38M").panels,4);
+assert.equal(deckProfile("A359").control,"stick");
+console.log("Window and screen sightlines, recline, upper decks, X-ray restoration and cockpit rigs passed");
