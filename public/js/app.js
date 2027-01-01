@@ -2087,6 +2087,10 @@ function showRide() {
   drawReplayMap();
   $("#r-replay").hidden = !replay.state.active;
   $("#r-window").hidden = !seat.on;
+  $("#r-cockpit").textContent = t(seat.cockpit ? "Window seat" : "Cockpit");
+  $("#r-center").hidden = !seat.cockpit;
+  $("#r-seat-controls").hidden = seat.cockpit;
+  $("#r-deck-note").hidden = !seat.cockpit;
   $("#r-sound2").hidden = replay.state.active;
   $("#r-auto").setAttribute("aria-pressed", director.on);
   $("#r-auto").classList.toggle("on", director.on);
@@ -2247,6 +2251,8 @@ $("#r-share").addEventListener("click", async () => {
 })();
 $("#r-leave").addEventListener("click", leaveSeat);
 $("#r-close").addEventListener("click", closeRide);
+$("#r-cockpit").addEventListener("click", () => { seat.cockpit = !seat.cockpit; showRide(); });
+$("#r-center").addEventListener("click", () => seat.recenter());
 $("#r-side").addEventListener("click", () => { seat.side = -seat.side; showRide(); });
 $("#r-slide").addEventListener("input", (e) => { seat.row = e.target.value / 100; });
 $("#r-play").addEventListener("click", () => { const s = replay.state; if (!s.playing && s.t >= s.seq.dur - 0.1) jump(0); s.playing = !s.playing; ride._at = 0; });
@@ -2538,7 +2544,7 @@ function frame(now) {
   if (!seat.on && Math.abs(near - camera.near) > camera.near * 0.15) { camera.near = near; camera.updateProjectionMatrix(); }
   // Shadows creep along slowly: phones refresh them every third picture.
   if (isMobileDevice) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = shadowTurn++ % 3 === 0; }
-  renderer.render(scene, camera);
+  seat.render(renderer, scene, nightMode);
   updateLabels();
   drawCompass();
   requestAnimationFrame(frame);
