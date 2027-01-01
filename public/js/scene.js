@@ -1,5 +1,6 @@
 // Builds the miniature Mumbai airport from public/data/bom.json.
 // World axes: x = east (metres), y = up, z = south (so north is -z).
+import { buildMumbai } from "./mumbai.js";
 import * as THREE from "three";
 import { loadTerminal2, loadTerminal1, loadTower, loadHangars, buildCity, buildLandmark } from "./buildings.js";
 import { surface, waterMaterial, buildSurroundings } from "./atmosphere.js";
@@ -190,7 +191,8 @@ function buildRunway(group, rw, y) {
   for (const end of [-1, 1]) {
     const g = new THREE.PlaneGeometry(900, rw.w * 0.8); g.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: rubberTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-    m.position.set(end * (len / 2 - 520), y + 0.32, 0); m.receiveShadow = true; strip.add(m);
+    if (end === 1) m.rotation.y = Math.PI;
+    m.position.set(end * (len / 2 - 520), y + 0.22, 0); m.receiveShadow = true; strip.add(m);
   }
 
   const marks = [];
@@ -201,11 +203,16 @@ function buildRunway(group, rw, y) {
   marks.push(mk(0.9, len, COLORS.mark, 0, -rw.w / 2 + 1.5, y + 0.3));
   // piano keys at both thresholds + touchdown markers
   for (const end of [-1, 1]) {
-    const keys = 12;
+    const keys = rw.w >= 60 ? 16 : 12;
     for (let k = 0; k < keys; k++) {
       const off = -rw.w / 2 + 4 + (k + 0.5) * ((rw.w - 8) / keys);
-      if (Math.abs(off) < 3) continue;
-      marks.push(mk(1.8, 30, COLORS.mark, end * (len / 2 - 25), off, y + 0.3));
+      // Leave a wider gap either side of the centreline.
+      marks.push(mk(1.8, 30, COLORS.mark, end * (len / 2 - 25), off + Math.sign(off) * .9, y + 0.3));
+    }
+    for (const side of [-1, 1]) {
+      for (const [distance,count] of [[150,3],[450,2],[600,1],[750,1]]) {
+        for(let i=0;i<count;i++) marks.push(mk(1.8,22,COLORS.mark,end*(len/2-distance),side*(8+i*3.3),y+.3));
+      }
     }
     for (const side of [-1, 1]) marks.push(mk(6, 45, COLORS.mark, end * (len / 2 - 330), side * rw.w * 0.22, y + 0.3));
   }
@@ -706,6 +713,8 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
       approaches.set(String(name), { group: g, path, rabbit });
     });
   }
+  const mumbai = buildMumbai(data, mobile);
+  group.add(mumbai.group);
   const pavement = new Set();
   group.traverse(o => {
     if (o.material?.userData?.wetness) pavement.add(o.material.userData.wetness);
@@ -714,6 +723,7 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
   info.setWet = amount => {
     if (previousWet === amount) return;
     previousWet = amount;
+    mumbai.setWet(amount);
     for (const uniform of pavement) uniform.value = Number(amount);
   };
   let activeEnd = null;
@@ -860,7 +870,7 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
   group.add(crowns, trunks);
 
   info.places.center = new THREE.Vector3(0, 0, 0);
-  info.setNight = (night) => { nightLights.visible = !!night; nightNow = !!night; around.setNight(nightNow); seaLink.setNight(nightNow); city?.setNight(nightNow); for (const m of detailed) m.setNight(nightNow); for (const m of landmarks) m.setNight(nightNow); };
+  info.setNight = (night) => { nightLights.visible = !!night; nightNow = !!night; mumbai.setNight(nightNow); around.setNight(nightNow); seaLink.setNight(nightNow); city?.setNight(nightNow); for (const m of detailed) m.setNight(nightNow); for (const m of landmarks) m.setNight(nightNow); };
   info.modelsReady = Promise.all(waits);
   const under = new THREE.Vector3();
   const bridges = buildJetBridges(data.bridgeArms || []);
@@ -868,6 +878,7 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
   info.bridges = bridges;
 
   const tick = (now, dt, planes = new Map()) => {
+    mumbai.tick(now, dt);
     stepRabbit(now);
     // Assign only compatible vehicles to active tasks and require a safe stand approach.
     const active = [...(planes?.values?.() || [])].filter((plane) =>
