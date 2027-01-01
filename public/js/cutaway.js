@@ -1,3 +1,4 @@
+import { buildCockpit } from "./flight-deck.js";
 // "Know more": one plane in a dark studio, cut open to show its seats and cockpit, then
 // taken apart. It draws with the airport's own renderer, so phones never run two at once.
 import * as THREE from "three";
@@ -44,7 +45,7 @@ function takeRange(geo, start, count) {
   for (const [name, a] of Object.entries(geo.attributes)) q.setAttribute(name, new THREE.BufferAttribute(a.array.slice(start * a.itemSize, (start + count) * a.itemSize), a.itemSize));
   return q;
 }
-const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+
 
 // ------------------------------------------------------------------ seats
 // Where every seat goes: rows from front to back, as many as the seat count needs.
@@ -74,100 +75,63 @@ export function seatAcross(groups, aisle = 0.62) {
   groups.forEach((g, i) => { for (let k = 0; k < g; k++) { out.push((z + 0.5) / (total / 2)); z += 1; } if (i < groups.length - 1) z += aisle; });
   return { at: out, width: 2 / total };
 }
-function seatGeometry(kind) {
-  // one unit wide, facing +x; y in metres
-  const parts = kind === "pod"
-    ? [box(1.1, 0.42, 0.62, -0.05, 0.24, 0), box(0.2, 0.72, 0.62, -0.5, 0.66, 0), box(1.5, 1.05, 0.07, -0.05, 0.53, 0.45), box(1.5, 1.05, 0.07, -0.05, 0.53, -0.45), box(0.07, 1.12, 0.96, -0.8, 0.56, 0), box(0.42, 0.6, 0.62, 0.62, 0.3, 0)]
-    : [box(0.46, 0.14, 0.86, 0, 0.42, 0), box(0.13, 0.62, 0.84, -0.27, 0.76, 0), box(0.11, 0.17, 0.5, -0.3, 1.14, 0), box(0.4, 0.05, 0.09, -0.02, 0.62, 0.46), box(0.4, 0.05, 0.09, -0.02, 0.62, -0.46), box(0.32, 0.34, 0.1, 0, 0.18, 0.3), box(0.32, 0.34, 0.1, 0, 0.18, -0.3)];
-  return mergeGeometries(parts);
+// One merged, vertex-coloured model per cabin section, instanced for each passenger.
+function rounded(w,h,d,r) {
+  const geo = new THREE.BoxGeometry(w,h,d,3,3,3), {position,normal} = geo.attributes;
+  const inner = new THREE.Vector3(w/2-r,h/2-r,d/2-r);
+  const low = inner.clone().negate(), p = new THREE.Vector3(), centre = new THREE.Vector3();
+  for (let i=0; i<position.count; i++) {
+    p.fromBufferAttribute(position,i); centre.copy(p).clamp(low,inner);
+    p.sub(centre).normalize(); normal.setXYZ(i,p.x,p.y,p.z);
+    p.multiplyScalar(r).add(centre); position.setXYZ(i,p.x,p.y,p.z);
+  }
+  return geo;
 }
 
-// ------------------------------------------------------------------ cockpit
-function screenTexture() {
-  const c = document.createElement("canvas"); c.width = 1024; c.height = 192;
-  const g = c.getContext("2d");
-  g.fillStyle = "#05070a"; g.fillRect(0, 0, 1024, 192);
-  const w = 158, xs = [8, 176, 350, 516, 690, 858];
-  xs.forEach((x, i) => {
-    g.save(); g.beginPath(); g.rect(x, 10, w, 172); g.clip();
-    g.fillStyle = "#0a0f16"; g.fillRect(x, 10, w, 172);
-    if (i === 0 || i === 5) {                              // horizon
-      g.fillStyle = "#2f8fe0"; g.fillRect(x + 32, 34, 92, 56); g.fillStyle = "#8a5526"; g.fillRect(x + 32, 90, 92, 56);
-      g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 32, 90); g.lineTo(x + 124, 90); for (const y of [62, 76, 104, 118]) { g.moveTo(x + 62, y); g.lineTo(x + 94, y); } g.stroke();
-      g.fillStyle = "#ffcf3a"; g.fillRect(x + 46, 88, 20, 5); g.fillRect(x + 90, 88, 20, 5);
-      g.fillStyle = "#39424d"; g.fillRect(x + 6, 30, 20, 120); g.fillRect(x + 130, 30, 20, 120);
-    } else if (i === 1 || i === 4) {                       // map
-      g.strokeStyle = "#dfe6ee"; g.lineWidth = 2; g.beginPath(); g.arc(x + w / 2, 160, 118, Math.PI * 1.2, Math.PI * 1.8); g.stroke();
-      g.strokeStyle = "#4be08a"; g.lineWidth = 3; g.beginPath(); g.moveTo(x + w / 2, 160); g.lineTo(x + w / 2 + 8, 96); g.lineTo(x + w / 2 - 22, 46); g.stroke();
-      g.fillStyle = "#ffcf3a"; g.beginPath(); g.moveTo(x + w / 2, 148); g.lineTo(x + w / 2 - 9, 170); g.lineTo(x + w / 2 + 9, 170); g.fill();
-    } else {                                               // engines and systems
-      g.lineWidth = 4;
-      for (const [cx, cy] of [[44, 52], [112, 52], [44, 116], [112, 116]]) { g.strokeStyle = "#dfe6ee"; g.beginPath(); g.arc(x + cx, cy + 6, 24, Math.PI * 0.8, Math.PI * 1.9); g.stroke(); g.strokeStyle = "#4be08a"; g.beginPath(); g.moveTo(x + cx, cy + 6); g.lineTo(x + cx + 15, cy - 9); g.stroke(); }
-    }
-    g.restore();
-  });
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  return tex;
-}
-function switchTexture() {
-  const c = document.createElement("canvas"); c.width = 256; c.height = 256;
-  const g = c.getContext("2d"); g.fillStyle = "#4a525c"; g.fillRect(0, 0, 256, 256);
-  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
-    const lit = (x * 7 + y * 5) % 9 === 0; g.fillStyle = lit ? "#ffb84d" : (x + y * 3) % 5 === 0 ? "#dfe4ea" : "#20262d";
-    g.fillRect(12 + x * 30, 12 + y * 30, 17, 13);
+export function seatGeometry(kind, accent) {
+  const pod = kind === "pod", premium = kind !== "y", parts = [];
+  const fabric = new THREE.Color(accent).lerp(new THREE.Color(0x172237), .78);
+  const frame = 0x303942, shell = 0xd8d4c9, trim = 0x9ca5ad;
+  function add(ink,w,h,d,x,y,z,r=0,tilt=0) {
+    const geo = r ? rounded(w,h,d,r) : new THREE.BoxGeometry(w,h,d);
+    geo.rotateZ(tilt).translate(x,y,z);
+    const colour = new THREE.Color(ink), n = geo.attributes.position.count;
+    const colours = new THREE.BufferAttribute(new Float32Array(n*3),3);
+    for (let i=0;i<n;i++) colours.setXYZ(i,colour.r,colour.g,colour.b);
+    geo.setAttribute("color", colours); parts.push(geo);
   }
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
-}
-// Everything the pilots use. x = 0 is the instrument panel, looking forward along +x; y = 0 the floor.
-function buildCockpit(half, control, keep) {
-  const g = new THREE.Group();
-  const mat = (color, more = {}) => keep(new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.05, ...more }));
-  const dark = mat(0x3b434d), seat = mat(0x4c6a8c), wool = mat(0xc9b795), metal = mat(0xb9c1c9, { metalness: 0.5, roughness: 0.35 }), grip = mat(0x15181c);
-  const add = (geo, m, x = 0, y = 0, z = 0, rz = 0) => { keep(geo); const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.rotation.z = rz; g.add(q); return q; };
-  const w = half * 2 * 0.86, k = clamp(half / 1.5, 0.5, 1.15), sz = Math.min(0.56 * k + 0.05, half * 0.5);
-  // instrument panel, with the screens facing the pilots
-  add(new THREE.BoxGeometry(0.2, 0.66, w), dark, 0.05, 0.8, 0, -0.16);
-  const scr = add(new THREE.PlaneGeometry(w * 0.94, w * 0.94 * 0.1875 * 1.15), keep(new THREE.MeshBasicMaterial({ map: keep(screenTexture()), toneMapped: false })), -0.062, 0.8, 0);
-  scr.rotation.set(0, -Math.PI / 2, 0); scr.rotateX(-0.16);
-  add(new THREE.BoxGeometry(0.5, 0.05, w * 1.02), grip, 0.12, 1.15, 0);                   // glareshield
-  add(new THREE.BoxGeometry(0.06, 0.09, w * 0.42), dark, -0.14, 1.19, 0);                  // autopilot panel
-  for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(0.018, 0.018, 0.04, 10), metal, -0.18, 1.19, (i - 2.5) * w * 0.062, Math.PI / 2);
-  // centre pedestal and thrust levers
-  const pw = Math.min(0.42, sz * 0.62);
-  add(new THREE.BoxGeometry(1.15, 0.56, pw), dark, -0.72, 0.28, 0);
-  const sw = add(new THREE.PlaneGeometry(0.62, pw * 0.9), keep(new THREE.MeshStandardMaterial({ map: keep(switchTexture()), roughness: 0.8 })), -1.0, 0.565, 0); sw.rotation.set(-Math.PI / 2, 0, 0);
-  for (const z of [-0.055, 0.055]) { add(new THREE.BoxGeometry(0.035, 0.24, 0.03), metal, -0.52, 0.67, z, -0.25); add(new THREE.BoxGeometry(0.06, 0.05, 0.085), grip, -0.49, 0.79, z); }
-  for (const side of [-1, 1]) {
-    const z = side * sz;
-    add(new THREE.BoxGeometry(0.5, 0.13, 0.46 * k), seat, -0.95, 0.46, z);
-    add(new THREE.BoxGeometry(0.12, 0.7, 0.46 * k), seat, -1.22, 0.85, z, 0.12);
-    add(new THREE.BoxGeometry(0.44, 0.03, 0.4 * k), wool, -0.94, 0.535, z);
-    add(new THREE.BoxGeometry(0.1, 0.18, 0.26 * k), seat, -1.29, 1.27, z, 0.12);
-    add(new THREE.BoxGeometry(0.4, 0.38, 0.2), dark, -0.98, 0.2, z);
-    for (const a of [-1, 1]) add(new THREE.BoxGeometry(0.36, 0.05, 0.05), dark, -1.0, 0.68, z + a * 0.26 * k);
-    for (const a of [-0.1, 0.1]) add(new THREE.BoxGeometry(0.03, 0.16, 0.09), metal, -0.2, 0.2, z + a, 0.4);      // rudder pedals
-    if (control === "stick") {
-      const o = side * Math.min(half * 0.84, sz + 0.42 * k);
-      add(new THREE.BoxGeometry(0.62, 0.5, 0.2), dark, -0.72, 0.31, o);
-      add(new THREE.CylinderGeometry(0.02, 0.03, 0.2, 10), grip, -0.62, 0.66, o, -0.15); add(new THREE.SphereGeometry(0.036, 12, 8), grip, -0.605, 0.77, o);
-    } else {
-      add(new THREE.CylinderGeometry(0.03, 0.036, 0.62, 10), dark, -0.44, 0.5, z, 0.12);
-      const horn = control === "horn";
-      const ring = add(new THREE.TorusGeometry(horn ? 0.15 : 0.16, 0.022, 8, 26, Math.PI * (horn ? 1.0 : 1.25)), grip, -0.49, 0.86, z); ring.rotation.set(0, Math.PI / 2, horn ? 0 : Math.PI * 0.875);
-      add(new THREE.BoxGeometry(0.05, 0.05, 0.27), grip, -0.49, 0.84, z);
-    }
+  const x = pod ? -.22 : 0, width = pod ? .61 : .805, back = x-.26;
+  add(frame,.39,.11,width,x,.32,0);
+  for(const side of [-1,1]) {
+    add(trim,.12,.28,.055,x,.17,side*width*.38);
+    add(frame,.39,.04,.08,x,.044,side*width*.38);
+    add(frame,.095,.22,.056,x-.12,.51,side*(width/2+.035));
+    add(frame,.44,.073,.085,x-.015,.625,side*(width/2+.035),.024);
+    add(accent,.021,.16,.06,back+.03,1.065,side*width*.36,.008,.13);
   }
-  if (half > 1.15) { add(new THREE.BoxGeometry(0.4, 0.1, 0.4), seat, -2.0, 0.48, 0.12); add(new THREE.BoxGeometry(0.08, 0.6, 0.4), seat, -2.22, 0.78, 0.12); add(new THREE.BoxGeometry(0.3, 0.42, 0.3), dark, -2.0, 0.22, 0.12); }
-  const over = add(new THREE.PlaneGeometry(0.85, w * 0.36), keep(new THREE.MeshStandardMaterial({ map: keep(switchTexture()), roughness: 0.8, side: THREE.DoubleSide })), -0.62, 1.78, 0); // overhead switches
-  over.rotation.set(Math.PI / 2, 0, 0);
-  add(new THREE.BoxGeometry(0.9, 0.06, w * 0.38), dark, -0.62, 1.815, 0);
-  const top = add(over.geometry, over.material, -0.62, 1.85, 0); top.rotation.set(-Math.PI / 2, 0, 0);
-  g.userData.points = { screens: [-0.1, 0.86, -sz * 0.9], control: control === "stick" ? [-0.6, 0.78, Math.min(half * 0.84, sz + 0.42 * k)] : [-0.49, 0.92, sz], thrust: [-0.49, 0.82, 0], overhead: [-0.62, 1.78, 0], seats: [-1.25, 1.2, -sz], autopilot: [-0.18, 1.21, 0.1] };
-  g.userData.overhead = over;
-  return g;
+  add(fabric,.49,.14,width,x,.44,0,.056);
+  add(frame,.105,.79,width,back-.038,.832,0,.046,.13);
+  add(fabric,.134,.603,width-.03,back+.024,.79,0,.054,.13);
+  add(fabric,.128,.228,width*.81,back+.006,1.143,0,.049,.13);
+  add(premium ? 0xede0c9 : accent,.035,.148,width*.6,back+.07,1.167,0,.015,.13);
+  add(0x606977,.022,.236,width*.81,back-.073,.659,0,.009,.13);
+  add(trim,.025,.022,.116,back-.102,.764,0);
+  add(0x151e2b,.021,.182,width*.66,back-.113,.96,0,.009,.13);
+  add(0x477c96,.012,.12,width*.55,back-.129,.969,0,0,.13);
+  if (pod) {
+    add(shell,.081,1.22,.96,-.738,.63,0,.036);
+    add(shell,1.5,1.1,.061,0,.57,-.45,.026);
+    add(shell,.85,.87,.054,-.308,.45,.45,.022);
+    add(0x905f3c,.69,.04,.16,-.176,.711,.367,.016);
+    add(frame,.35,.39,.72,.575,.229,0,.05);
+    add(fabric,.35,.101,.72,.575,.458,0,.04);
+    add(0x172332,.028,.36,.63,.725,.91,0,.012);
+  }
+  const merged=mergeGeometries(parts);
+  for(const part of parts) part.dispose();
+  return merged;
 }
 
-// ------------------------------------------------------------------ engine core
 function buildCore(R, L, keep) {
   const g = new THREE.Group();
   const m = (color, more) => keep(new THREE.MeshStandardMaterial({ color, roughness: 0.38, metalness: 0.55, envMap: environmentMap(), envMapIntensity: 0.8, ...more }));
@@ -358,8 +322,23 @@ function buildModel(ac, airline, keep) {
   const block = (x, w, y, name, h = 1.95, mid2 = 0.3) => {         // galley or toilet: a unit either side of the aisle
     const half = halfAt(x, y + 0.9); if (half < 0.6) return;
     const hh = Math.min(h, sect(x).cy + sect(x).rTop * 0.85 - y);
-    instanced(new THREE.BoxGeometry(1, 1, 1), std(0xc7ccd2), [[x, y + hh / 2, -(half + mid2) / 2, w, hh, half - mid2]], name);
-    instanced(new THREE.BoxGeometry(1, 1, 1), std(0xc7ccd2), [[x, y + 0.5, (half + mid2) / 2, w, 1.0, half - mid2]], name);
+    const z = (half+mid2)/2, depth = half-mid2;
+    const units = [[x,y+hh/2,-z,w,hh,depth],[x,y+.5,z,w,1,depth]];
+    const fixtures = (colour, list) => {
+      const unit = instanced(rounded(1,1,1,.045),std(colour),list,name);
+      if (unit) unit.userData.topic = "galley";
+    };
+    fixtures(0xc1c8cd,units);
+    const doors=[], latches=[];
+    for(const [,cy,cz,,height] of units) for(const side of [-1,1]) {
+      const rows = height > 1.2 ? 3 : 2;
+      for(let i=0;i<rows;i++) {
+        const level = cy-height/2+(i+.5)*height/rows;
+        doors.push([x+side*w*.51,level,cz,.023,height/rows-.044,depth*.91]);
+        latches.push([x+side*w*.532,level+.1,cz,.026,.042,depth*.21]);
+      }
+    }
+    fixtures(0x6a7884,doors); fixtures(0xe7d3a1,latches);
   };
   const layDeck = (seats, y, x0, x1, name) => {
     const service = small ? 0.3 : 1.25;
@@ -374,20 +353,52 @@ function buildModel(ac, airline, keep) {
         const half = halfAt(row.x, y + 0.5) * 0.97;
         for (const i of row.n === zs.length ? order : order.slice(0, row.n)) list.push([row.x, y, zs[i] * half, rowScale * (cabin.kind === "private" ? 0.7 : 1), small ? 0.8 : 1, width * half * 0.93]);
       }
-      instanced(seatGeometry(pod ? "pod" : "seat"), std(new THREE.Color(colour).getHex(), { roughness: 0.7 }), list, name);
+      const seats = instanced(seatGeometry(pod ? "pod" : b.k, colour), std(0xffffff, { vertexColors: true }), list, name);
+      if (seats) seats.userData.topic = b.k;
       const cx = (b.from + b.to) / 2, h = Math.min(halfAt(b.from, y), halfAt(b.to, y));
       carpet.push([cx, y + 0.012, 0, b.from - b.to, 0.012, h * 1.94]);
-      instanced(new THREE.BoxGeometry(1, 1, 1), std(new THREE.Color(colour).multiplyScalar(0.36).getHex()), carpet, name);
+      const rug = instanced(new THREE.BoxGeometry(1, 1, 1), std(new THREE.Color(colour).multiplyScalar(.115).getHex()), carpet, name);
+      rug.userData.topic = b.k;
+      const lanes = [];
+      let col = 0;
+      for (const count of b.groups.slice(0,-1)) {
+        col += count;
+        for (const side of [-1,1]) lanes.push([cx,y+.021,h*((zs[col-1]+zs[col])/2+side*width*.255),b.from-b.to,.006,.019]);
+      }
+      const piping = instanced(new THREE.BoxGeometry(1,1,1),std(colour),lanes,name);
+      if (piping) piping.userData.topic=b.k;
       info.classes.push({ ...b, y, x: cx, piece: name, count: list.length });
     }
   };
-  const windows = (y, a, b, name) => { const list = [], step = small ? 1.5 : 1.02; for (let x = a; x < b; x += step) { const s = sect(x), z = -s.rz * Math.sqrt(Math.max(0, 1 - ((y - s.cy) / s.rTop) ** 2)) * 0.945; if (!over([y + 0.25, z])) list.push([x, y, z + 0.02, 0.27, 0.38, 0.03]); } instanced(new THREE.BoxGeometry(1, 1, 1), keep(new THREE.MeshBasicMaterial({ color: 0xbfe0f5 })), list, name); };
+  const windows = (y,a,b,name) => {
+    const panes=[], bins=[], lights=[];
+    const step=small ? 1.5 : 1.02;
+    for(let x=a+step/2;x<b;x+=step) {
+      const z=-halfAt(x,y)*.945;
+      if (!over([y+.25,z])) panes.push([x,y,z+.03,.295,.405,.045]);
+      const top = y + .655, side = -halfAt(x,top)*.88;
+      if (!small && side < -.68 && !over([top+.14,side])) {
+        bins.push([x,top,side+.17,step-.025,.325,.42]);
+        lights.push([x,top-.163,side+.275,step-.04,.018,.047]);
+      }
+    }
+    const fit = (geo,m,list,topic) => {
+      if (!list.length) { geo.dispose(); return; }
+      instanced(geo,m,list,name).userData.topic=topic;
+    };
+    fit(rounded(1,1,1,.29),std(0xd7dce0),panes,"windows");
+    fit(rounded(1,1,1,.29),keep(new THREE.MeshBasicMaterial({color:0x95cfec})),
+      panes.map(([x,y,z])=>[x,y,z+.026,.242,.345,.04]),"windows");
+    fit(rounded(1,1,1,.15),std(0xece6dc),bins,"bins");
+    fit(new THREE.BoxGeometry(),keep(new THREE.MeshBasicMaterial({color:0xffddaa})),lights,"bins");
+  };
 
   const lowDeck = cabin.seats.filter((s) => s.deck !== "u"), topDeck = cabin.seats.filter((s) => s.deck === "u");
   if (cabin.kind === "cargo") {
     const list = []; const h = Math.min(R * 1.05, 2.4), step = wide ? 3.3 : 2.4;
     for (let x = cabinFront - step * 0.8; x > cabinBack + step * 0.3; x -= step) { const half = halfAt(x, floorY + h * 0.6) * 0.92; if (wide) for (const z of [-0.5, 0.5]) list.push([x, floorY + h / 2, z * half, step * 0.9, h, half * 0.93]); else list.push([x, floorY + h / 2, 0, step * 0.9, h, half * 1.8]); }
-    instanced(new THREE.BoxGeometry(1, 1, 1), std(0xb7c0c8, { metalness: 0.35, roughness: 0.45 }), list, "wall");
+    const freight = instanced(rounded(1,1,1,.055), std(0xb7c0c8, { metalness: 0.35, roughness: 0.45 }), list, "wall");
+    if (freight) freight.userData.topic="cargo";
     info.cargo = { x: list[Math.floor(list.length / 2)]?.[0] || 0, y: floorY + h, n: list.length };
   } else {
     layDeck(lowDeck, floorY, cabinBack, cabinFront, "wall");
@@ -396,7 +407,7 @@ function buildModel(ac, airline, keep) {
   if (topDeck.length) {
     const upY = floorY + 2.55, start = spec.upperDeck ? f.L / 2 - f.L * spec.upperDeck : f.L / 2 - f.L * (typeof spec.hump === "number" && spec.hump < 1 ? spec.hump : 0.75);
     const b = Math.max(xAft + 1, Math.min(start, px - 9)), a = wallX - 0.2;
-    deckFloor(upY, b, a, "upper"); layDeck(topDeck, upY, b, a, "upper"); windows(upY + 1.0, b, a, "wall");
+    deckFloor(upY, b, a, "upper"); layDeck(topDeck, upY, b, a, "upper"); windows(upY + 1.0, b, a, "upper");
   }
   // cockpit door wall
   { const h = halfAt(wallX, ckY + 0.9); instanced(new THREE.BoxGeometry(1, 1, 1), std(0xaeb4bb), [[wallX, ckY + 0.85, -(h + 0.35) / 2, 0.07, small ? 1.2 : 1.7, h - 0.35], [wallX, ckY + 0.45, (h + 0.35) / 2, 0.07, 0.9, h - 0.35]], "ck"); }
@@ -408,8 +419,13 @@ function buildModel(ac, airline, keep) {
       const half = halfAt(x, floorY - depth * 0.55), jitter = wide ? 1 : 0.7 + (Math.abs(Math.sin(x * 9 + s)) * 0.45);
       list.push([x, floorY - depth * 0.1 - h / 2 - (wide ? 0 : h * (1 - jitter) / 2), s * half * 0.45, wide ? 1.55 : 0.8, h * jitter, half * 0.8]);
     }
-    instanced(new THREE.BoxGeometry(1, 1, 1), std(wide ? 0xa9b6c4 : 0x8a6f58, wide ? { metalness: 0.4, roughness: 0.45 } : {}), list, "belly");
+    instanced(rounded(1,1,1,wide ? .04 : .13), std(wide ? 0xa9b6c4 : 0x8a6f58, wide ? { metalness: 0.4, roughness: 0.45 } : {}), list, "belly");
     if (list.length) info.hold = { x: zones[0][0] + (zones[0][1] - zones[0][0]) * 0.35, y: floorY - depth * 0.4 };
+  }
+  for (const [name, group] of Object.entries(pieces)) {
+    group.userData.topic = /^eng|^cowl/.test(name) ? "engine" : /^tip/.test(name) ? "tips" :
+      /^wing/.test(name) ? "fuel" : ({ core:"hot", ck:"cockpit", gear:"gear", tail:"tail",
+        galley:"galley", galleyU:"galley", belly:"hold", wall:"shell", upper:"shell", lid:"shell" })[name];
   }
   root.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
   built.group.clear();
@@ -429,7 +445,7 @@ export function createCutaway({ renderer, stage, labels, reduced = false, mobile
   let floor = null, model = null, view = "open", open = 0, apart = 0, on = false, bin = [], glide = null, chips = [], saved = null, token = 0, rect = { x: 0, y: 0, w: 1, h: 1 };
 
   const keep = (r) => { bin.push(r); return r; };
-  function drop() { if (model) scene.remove(model.root); for (const r of [...bin, ...(model?.owned || [])]) r.dispose?.(); bin = []; model = null; labels.replaceChildren(); chips = []; }
+  function drop() { press=null; glide=null; if (model) scene.remove(model.root); for (const r of [...bin, ...(model?.owned || [])]) r.dispose?.(); bin = []; model = null; labels.replaceChildren(); chips = []; }
   function makeFloor(L) {
     if (!floor) {
       const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"), q = g.createRadialGradient(128, 128, 6, 128, 128, 128);
@@ -495,43 +511,90 @@ export function createCutaway({ renderer, stage, labels, reduced = false, mobile
   }
 
   // ---- pointers
-  let words = {};
+  let words = {}, onPart = null, press = null;
+  const ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
+  const canvas = renderer.domElement;
+  canvas.addEventListener("pointerdown", e => {
+    press = on && model && !glide && e.isPrimary !== false && e.button === 0 ?
+      { id:e.pointerId, x:e.clientX, y:e.clientY } : null;
+  });
+  canvas.addEventListener("pointermove", e => {
+    if (press && Math.hypot(e.clientX-press.x,e.clientY-press.y)>6) press=null;
+  });
+  canvas.addEventListener("pointercancel", () => { press=null; });
+  canvas.addEventListener("pointerup", e => {
+    const start=press; press=null;
+    if (!on || !model || !start || start.id!==e.pointerId || Math.hypot(e.clientX-start.x,e.clientY-start.y)>6) return;
+    pointer.set(2*(e.clientX-rect.x)/rect.w-1,1-2*(e.clientY-rect.y)/rect.h);
+    if (Math.abs(pointer.x)>1 || Math.abs(pointer.y)>1) return;
+    ray.setFromCamera(pointer,camera);
+    const visible=[];
+    model.root.traverseVisible(o=>{ if(o.isMesh) visible.push(o); });
+    const hit=ray.intersectObjects(visible,false)[0];
+    if (!hit) return;
+    let node=hit.object;
+    while (node && !node.userData.topic) node=node.parent;
+    if (!node) return;
+    let topic=node.userData.topic;
+    if (topic==="cockpit" && view==="cockpit") {
+      const p=model.ck.worldToLocal(hit.point.clone());
+      const points=Object.entries(model.ck.userData.points);
+      const distance=([,v])=>p.distanceToSquared(new THREE.Vector3(...v));
+      topic=points.sort((a,b)=>distance(a)-distance(b))[0][0];
+    }
+    onPart?.(topic);
+  });
+
+  function focus(topic) {
+    if (!model) return;
+    const block=model.info.classes.find(c=>c.k===topic);
+    if (block && (view==="open" || view==="apart") && open>.98) {
+      const at=world(block.piece,[block.x,block.y+.68,0]);
+      const d=Math.max(4.4,model.R*2.3);
+      fly({at,to:at.clone().add(new THREE.Vector3(.47,.63,1).multiplyScalar(d))},680);
+    }
+    for (const c of chips) c.el.classList.toggle("selected",(c.topic==="tip" ? "tips" : c.topic)===topic);
+  }
   function chipsFor(v) {
     const m = model, list = [];
-    const add = (text, piece, p, more = {}) => text && list.push({ text, piece, p, ...more });
-    if (v === "cockpit") { const q = m.ck.userData.points, s = m.ck.scale.x; for (const k of ["overhead", "screens", "autopilot", "thrust", "control", "seats"]) add(words[k], "ck", q[k].map((n, i) => n * s + [m.px, m.ckY, 0][i])); }
+    const add = (topic, piece, p, more = {}) => {
+      const text = more.text || words[topic];
+      if (text) list.push({ text, piece, p, topic, ...more });
+    };
+    if (v === "cockpit") { const q = m.ck.userData.points, s = m.ck.scale.x; for (const k of ["overhead", "screens", "autopilot", "thrust", "control", "seats"]) add(k, "ck", q[k].map((n, i) => n * s + [m.px, m.ckY, 0][i])); }
     else {
       const tipP = [m.tip?.x || 0, (m.tip?.y || m.cy), m.semi * 0.985], eng = m.near && [m.near.x - (m.showCore ? m.eL * 0.2 : 0), m.near.y + m.eR * (v === "apart" ? 0.4 : 0.9), m.near.z];
       if (v !== "whole") {
-        for (const c of m.info.classes) add(words.cls(c), c.piece, [c.x, c.y + 1.1, 0], { colour: CLASS_COLOURS[c.k] });
-        if (m.info.cargo) add(words.cargo, "wall", [m.info.cargo.x, m.info.cargo.y, 0]);
-        add(words.cockpit, "ck", [m.px - 0.7, m.ckY + 1.2, 0], { go: "cockpit" });
+        for (const c of m.info.classes) add(c.k, c.piece, [c.x, c.y + 1.1, 0], { colour: CLASS_COLOURS[c.k], text:words.cls(c) });
+        if (m.info.cargo) add("cargo", "wall", [m.info.cargo.x, m.info.cargo.y, 0]);
+        add("cockpit", "ck", [m.px - 0.7, m.ckY + 1.2, 0]);
       }
-      if (eng) add(words.engine, m.spec.engPos === "prop" && v !== "whole" ? "engNP" : "engN", eng);
-      if (v !== "open" || !mobile) add(m.known && words.tip, m.spec.tip && m.spec.tip !== "none" ? "tipN" : "wingN", tipP);
+      if (eng) add("engine", m.spec.engPos === "prop" && v !== "whole" ? "engNP" : "engN", eng);
+      if (m.known && (v !== "open" || !mobile)) add("tip", m.spec.tip && m.spec.tip !== "none" ? "tipN" : "wingN", tipP);
       if (v === "apart") {
-        if (m.pieces.core && !mobile) add(words.hot, "engN", [m.near.x - m.eL * 0.52, m.near.y + m.eR * 0.36, m.near.z]);
-        if (m.info.hold) add(words.hold, "belly", [m.info.hold.x, m.info.hold.y, m.R * 0.5]);
-        if (!mobile) add(words.tail, "tail", [-m.L * 0.45, m.top * 0.8, 0]);
-        if (!mobile) add(words.fuel, "wingN", [m.tip ? m.tip.x * 0.45 : 0, m.high ? m.cy + m.R : m.cy - m.R * 0.25, m.semi * 0.42]);
-        if (!mobile) add(words.gear, "gear", [m.noseX, 0.6, 0.3]);
+        if (m.pieces.core && !mobile) add("hot", "engN", [m.near.x - m.eL * 0.52, m.near.y + m.eR * 0.36, m.near.z]);
+        if (m.info.hold) add("hold", "belly", [m.info.hold.x, m.info.hold.y, m.R * 0.5]);
+        if (!mobile) add("tail", "tail", [-m.L * 0.45, m.top * 0.8, 0]);
+        if (!mobile) add("fuel", "wingN", [m.tip ? m.tip.x * 0.45 : 0, m.high ? m.cy + m.R : m.cy - m.R * 0.25, m.semi * 0.42]);
+        if (!mobile) add("gear", "gear", [m.noseX, 0.6, 0.3]);
       }
     }
     labels.replaceChildren();
     chips = list.map((c) => {
-      const el = document.createElement(c.go ? "button" : "span"), line = document.createElement("i"), dot = document.createElement("b");
+      const el = document.createElement("button"), line = document.createElement("i"), dot = document.createElement("b");
       el.className = "k-chip"; el.textContent = c.text; line.className = "k-line"; dot.className = "k-dot"; if (c.colour) { dot.style.background = c.colour; el.style.setProperty("--dot", c.colour); }
-      if (c.go) el.addEventListener("click", () => onGo?.(c.go));
+      el.type="button"; el.setAttribute("aria-controls","k-body");
+      el.addEventListener("click", () => onPart?.(c.topic));
       labels.append(line, dot, el);
       return { ...c, el, line, dot, w: 0 };
     });
     for (const c of chips) { c.w = c.el.offsetWidth; c.h = c.el.offsetHeight; }
   }
-  let onGo = null;
+
   const v3 = new THREE.Vector3();
   function drawChips() {
     const show = !glide && Math.abs(open - (view === "whole" ? 0 : 1)) < 0.02 && Math.abs(apart - (view === "apart" ? 1 : 0)) < 0.02;
-    labels.classList.toggle("show", show);
+    labels.classList.toggle("show", show); labels.inert = !show;
     if (!show) return;
     const placed = [];
     for (const c of chips) {
@@ -566,7 +629,7 @@ export function createCutaway({ renderer, stage, labels, reduced = false, mobile
   }
 
   return {
-    get on() { return on; }, get view() { return view; }, set onGo(fn) { onGo = fn; },
+    get on() { return on; }, get view() { return view; }, set onPart(fn) { onPart = fn; }, focus,
     get debug() { return { model, scene, camera, controls, open, apart }; },
     async show(ac, airline, say) {
       const mine = ++token;
