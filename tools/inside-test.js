@@ -149,3 +149,40 @@ for(const t of ["B38M","A359","AT76","E75L"]) {
 assert.equal(deckProfile("B38M").panels,4);
 assert.equal(deckProfile("A359").control,"stick");
 console.log("Window and screen sightlines, recline, upper decks, X-ray restoration and cockpit rigs passed");
+
+// These diagrams use discrete slider steps. Check the full range for each.
+const {diagram}=await import("../public/js/engineering.js");
+for(const [topic,max] of Object.entries({engine:100,wing:3,gear:100,tail:60,air:40,fuel:100,seats:100,exit:100,instruments:60})){
+  for(let v=0;v<=max;v++){
+    const {svg,note,value}=diagram(topic,v);
+    assert.ok(note && value && svg.includes("<"),topic);
+    assert.doesNotMatch(svg,/NaN|undefined|Infinity/);
+    if(topic==="fuel"){
+      const tanks=[...svg.matchAll(/>([\d.]+)%</g)].map(m=>+m[1]);
+      assert.equal(tanks.reduce((a,b)=>a+b,0),v);
+    }
+  }
+  assert.notEqual(diagram(topic,0).svg,diagram(topic,max).svg);
+}
+assert.match(diagram("engine",50,true).note,/propeller/);
+const {buildMumbai,highway,juhuStrips}=await import("../public/js/mumbai.js");
+const bom=JSON.parse(readFileSync(new URL("../public/data/bom.json",import.meta.url)));
+const lanes=highway(bom.roads);
+assert.equal(lanes.length,2);
+assert.ok(lanes[0].at(-1).z < -1500 && lanes[1].at(-1).z > 1500);
+juhuStrips(bom.origin).forEach(([a,b],i)=>assert.ok(Math.abs(Math.hypot(a[0]-b[0],a[1]-b[1])-[1132,725][i])<5));
+for(const mobile of [true,false]){
+  const m=buildMumbai(bom,mobile);
+  const mesh=name=>m.group.getObjectByName(name);
+  const cars=mesh("Western Express Highway"),positions=cars.instanceMatrix.array.slice();
+  assert.ok(mesh("Runway holding signs").count>0);
+  assert.equal(mesh("Mithi high water").material.visible,false);
+  m.setWet(1);m.setNight(true);m.tick(750,.1);
+  assert.notDeepEqual(positions,cars.instanceMatrix.array);
+  for(const name of ["Wet edge reflections","Mithi high water"])assert.ok(mesh(name).material.visible);
+  m.group.traverse(o=>{if(o.isInstancedMesh)assert.ok(o.instanceMatrix.array.every(Number.isFinite),o.name);});
+  m.setNight(false);m.setWet(0);
+  assert.equal(mesh("Traffic lights").visible,false);
+  assert.equal(mesh("Wet edge reflections").material.visible,false);
+}
+console.log("Engineering diagrams, Juhu, highway traffic and monsoon scenery passed");
