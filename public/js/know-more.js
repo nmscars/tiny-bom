@@ -1,3 +1,4 @@
+import { interiorStudio } from "./interior-studio.js";
 import { seatGuide, engineGuide, partGuide } from "./inside-guide.js";
 // The "Know more" screen: the panel of facts and the buttons round the cut-open plane.
 import { knownType } from "./aircraft.js";
@@ -12,12 +13,13 @@ const num = (n) => n.toLocaleString("en-IN");
 export function createKnowMore({ renderer, reduced, mobile, onClose }) {
   const root = $("#know"), body = $("#k-body");
   const cut = createCutaway({ renderer, stage: $("#k-stage"), labels: $("#k-labels"), reduced, mobile });
+  let studio=null;
   let sections = {}, back = null, on = false;
 
   function mark(v) { root.querySelectorAll("[data-know]").forEach((b) => { const on = b.dataset.know === v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); }
   function go(v) {
     if (!cut.debug.model) return;
-    mark(v); cut.setView(v);
+    studio?.exit(); mark(v); cut.setView(v);
     if (v === "cockpit" && sections.cockpit) body.scrollTo({ top: sections.cockpit.offsetTop - body.offsetTop - 8, behavior: reduced ? "auto" : "smooth" });
     else if (v !== "cockpit") body.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
   }
@@ -25,6 +27,8 @@ export function createKnowMore({ renderer, reduced, mobile, onClose }) {
   $("#k-close").addEventListener("click", () => close());
   const cards = new Map();
   function reveal(id) {
+    studio?.exit();
+    if (["f","j","w","y"].includes(id) && !["open","apart"].includes(cut.view))go("open");
     if (id === "cockpit" && cut.view !== "cockpit") go("cockpit");
     if (id === "tip") id = cards.has("tips") ? "tips" : "fuel";
     const card = cards.get(id);
@@ -58,6 +62,9 @@ export function createKnowMore({ renderer, reduced, mobile, onClose }) {
   function fill({ ac, airline, name, spec }) {
     const cabin = cabinFor(ac.t, airline, { freighter: !!ac.freighter, spec }), facts = factsFor(ac.t, airline, spec), ck = cockpitFacts(ac.t);
     body.replaceChildren(); sections = {}; cards.clear();
+    const tools=el("section","tour-panel");
+    body.append(tools);
+    studio=interiorStudio(cut,renderer,tools,{ac,airline,spec},reduced);
     body.append(el("p","k-hint",t("Tap a seat, part or label to explore. Drag to rotate and pinch or scroll to zoom.")));
     $("#k-title").textContent = name;
     $("#k-sub").textContent = [airline?.name, ac.r].filter(Boolean).join(" · ");
@@ -80,7 +87,18 @@ export function createKnowMore({ renderer, reduced, mobile, onClose }) {
         const card = detail(s,k,cabin.kind==="private" ? "Club seats" : CLASS_NAMES[k]);
         card.style.setProperty("--stripe",CLASS_COLOURS[k]);
         card.append(el("strong","",t(position)),el("p","",t(description)));
-        if (k==="j" || k==="f") card.append(reclineDemo(cabin.kind!=="private" && (k==="f" || cabin.seats.some(s=>s.k===k && s.ab.split("-").length===3))));
+        const pod=k==="f" || (k==="j" && cabin.kind!=="private" && cabin.seats.some(s=>s.k===k && s.ab.split("-").length===3));
+        const pose={recline:0,screen:true};
+        const apply=()=>{studio?.exit();cut.adjustSeat(k,pose);};
+        const actions=el("div","tour-line");
+        for(const [key,label] of [["tray","Tray"],["screen","Screen"],["closed","Suite door"]]) {
+          if(key==="closed"&&!pod)continue;
+          const b=el("button","",label);b.type="button";
+          b.setAttribute("aria-pressed",!!pose[key]);
+          b.onclick=()=>{pose[key]=!pose[key]; b.setAttribute("aria-pressed",pose[key]); apply();};
+          actions.append(b);
+        }
+        card.append(reclineDemo(pod,u=>{pose.recline=u;apply();}),actions);
         if (source) {
           const link=el("a","","Air India seat specifications");
           link.href=source; link.target="_blank"; link.rel="noopener noreferrer";
@@ -94,6 +112,9 @@ export function createKnowMore({ renderer, reduced, mobile, onClose }) {
     e.append(el("p", "k-lead", `${facts.engineCount} × ${facts.engines.map((q) => q.name).join(` ${t("or")} `)}`));
     if (facts.engineNote) e.append(el("p", "", t(facts.engineNote)));
     const engine = detail(e,"engine","How it works and trade-offs");
+    const explode=el("button","tour-action","Separate the engine");
+    explode.onclick=()=>{go("apart");reveal("engine");cut.focusEngine();};
+    engine.append(explode);
     if (facts.engines.length>1) engine.append(el("p","k-note","Possible installations for this aircraft type. The fitted engine is unconfirmed."));
     for (const q of facts.engines) {
       const [kind, how, good, bad] = engineGuide(q);
@@ -107,6 +128,7 @@ export function createKnowMore({ renderer, reduced, mobile, onClose }) {
     if (facts.family === "ceo" && facts.tipKind === "fence") w.append(el("p", "k-note", t("Some later A320s have tall sharklets instead."))); }
     const c = section("cockpit", "Cockpit"); c.append(el("p", "k-lead", t(ck.label)), el("p", "", t(ck.text)));
     detail(c,"cockpit","Pilot’s view").append(el("p","","Choose Window seat, then Cockpit in the live or replay view. Drag to look down at the instruments or across the flight deck."));
+    detail(c,"flaps","Flap lever").append(el("p","","Moving this lever commands the wing surfaces that increase lift at low speed. They also add drag. Compare takeoff and approach in the pilot’s view."));
     detail(c,"control",ck.label).append(el("p","",t(ck.controlText)));
     const systems=section("systems","Airframe and cabin");
     for (const [id,[title,description]] of Object.entries(partGuide)) {
@@ -126,6 +148,7 @@ export function createKnowMore({ renderer, reduced, mobile, onClose }) {
     return { cabin, facts, ck };
   }
   async function open(info) {
+    studio?.dispose();
     back = document.activeElement; on = true;
     root.hidden = false; document.body.classList.add("knowing"); root.classList.add("loading");
     const { facts, ck } = fill(info); body.scrollTop = 0; mark("open"); $("#k-close").focus({ preventScroll: true });
@@ -134,21 +157,21 @@ export function createKnowMore({ renderer, reduced, mobile, onClose }) {
       cargo: t("Main deck cargo"), cockpit: t("Cockpit"),
       engine: facts.engines.length === 1 ? facts.engines[0].name.replace(/^[a-z]/, (q) => q.toUpperCase()) : t("Engine"), hot: t("Fuel burns here"), tip: t(facts.tip.name),
       hold: t(m.R > 2.3 ? "Bags and cargo, in containers" : "Bags and cargo"), tail: t("Tail keeps it steady"), fuel: t("Fuel sits inside the wing"), gear: t("Wheels"),
-      screens: t("Flight screens"), control: t(ck.label), thrust: t("Thrust levers"), overhead: t("Overhead switches"), seats: t("Captain's seat"), autopilot: t("Autopilot controls"),
+      screens: t("Flight screens"), control: t(ck.label), thrust: t("Thrust levers"), overhead: t("Overhead switches"), seats: t("Captain's seat"), autopilot: t("Autopilot controls"), flaps:t("Flap lever"),
     }));
-    if (model) root.classList.remove("loading");
+    if (model) {studio?.ready(); root.classList.remove("loading");}
     return model;
   }
   function close() {
     if (!on) return;
-    on = false; root.classList.remove("loading"); cut.close(); root.hidden = true; document.body.classList.remove("knowing"); back?.focus?.({ preventScroll: true }); onClose?.();
+    on = false; studio?.dispose(); studio=null; root.classList.remove("loading"); cut.close(); root.hidden = true; document.body.classList.remove("knowing"); back?.focus?.({ preventScroll: true }); onClose?.();
   }
   return { get on() { return on; }, open, close, go, tick: cut.tick, resize: cut.measure, get debug() { return cut.debug; } };
 }
 
 // A side elevation illustrates the motion without treating published inches
 // of seat travel as a measured backrest angle.
-function reclineDemo(flat) {
+function reclineDemo(flat,move) {
   const box = el("div","k-recline"), label = el("label"), range = el("input");
   const status = el("output");
   range.type = "range"; range.min = "0"; range.max = "100"; range.value = "0";
@@ -182,7 +205,7 @@ function reclineDemo(flat) {
     range.setAttribute("aria-valuetext",status.textContent);
   };
   label.append(t("Try the recline"),status,range);
-  range.addEventListener("input",update);update();
+  range.addEventListener("input",()=>{update();move(range.valueAsNumber/100);});update();
   box.append(svg,label,el("small","k-note","Illustrative motion only. Seat travel varies by installation."));
   return box;
 }
