@@ -1,3 +1,4 @@
+import {observeBoard} from "./flight-insights.js";
 import {queueText} from "./operations.js";
 import {createSpotter} from "./spotter.js";
 import { cabinControls } from "./cabin-room.js";
@@ -673,6 +674,7 @@ async function loadBoard() {
     }
     state.board = { byHex, byReg, byCs };
     state.boardList = d.flights || [];
+    observeBoard(state.boardList);
     state.boardFetchedAt = d.t || Date.now();
     state.boardSource = d.source || "AeroDataBox";
     syncScheduled();
@@ -2518,6 +2520,28 @@ let lastFollowPos = null;
 let lastFollowHex = null;
 // Phones draw at most 30 frames a second: smooth enough for taxiing planes, and it
 // roughly halves the battery the page uses.
+// Keep the live fleet authoritative. The explorer only reads a snapshot.
+function readFlight(hex){
+  const p=fleet.planes.get(hex);
+  if(!p)return null;
+  const ac=p.ac||{},memo=aircraftRegistry.get(ac.hex||hex),route=routeFor(p);
+  return {type:ac.t||p.fr24?.type,reg:ac.r||memo?.registration,flight:flightLabel(p),
+    airline:airlineFor(ac.flight),freighter:p.freighter,ground:p.onGround,divert:p.mover?.plan?.divert,
+    observed:memo?.flights||[],board:state.boardList||[],record:route?.flightRecord,guessed:!!route?.guessed,
+    from:mapEnd(route?.origin),to:mapEnd(route?.destination),
+    here:[BOM_LL[0]-p.pos.z/110650,BOM_LL[1]+p.pos.x/105250]};
+}
+let aircraftExplorer;
+for(const b of document.querySelectorAll("[data-aviation]"))b.addEventListener("click",async()=>{
+  const hex=state.selected;
+  try{
+    const {explorer}=await import("./aviation-explorer.js");
+    aircraftExplorer??=explorer({read:readFlight,distance:gcKm});
+    if(!$("#ax-panel").open)aircraftExplorer.open(b.dataset.aviation,hex);
+  }catch(error){
+    console.warn("Explorer unavailable",error);$("#ax-panel").close();toast("Could not open the aircraft explorer.");
+  }
+});
 const spotter=createSpotter({
   renderer,scene,fleet,toast,getSelected:()=>state.selected,
   recent:p=>(aircraftRegistry.get(p.hex)?.flights||[]).slice(-8).map(leg=>leg.callsign).filter(Boolean),
