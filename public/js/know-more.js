@@ -128,6 +128,8 @@ export function createKnowMore({ renderer, reduced, mobile, onClose }) {
     if (facts.family === "ceo" && facts.tipKind === "fence") w.append(el("p", "k-note", t("Some later A320s have tall sharklets instead."))); }
     const c = section("cockpit", "Cockpit"); c.append(el("p", "k-lead", t(ck.label)), el("p", "", t(ck.text)));
     detail(c,"cockpit","Pilot’s view").append(el("p","","Choose Window seat, then Cockpit in the live or replay view. Drag to look down at the instruments or across the flight deck."));
+    detail(c,"navigation","Navigation display").append(el("p","","The aircraft symbol stays fixed while the route moves around it. The magenta line shows the planned path when route data is available. Watch it rotate as the aircraft turns."));
+    detail(c,"power","Engine power").append(el("p","","Compare the gauges during taxi and takeoff. The arcs show simulated power demand, not measured engine speed or fuel flow. The paired gauges simplify the engine layout."));
     detail(c,"flaps","Flap lever").append(el("p","","Moving this lever commands the wing surfaces that increase lift at low speed. They also add drag. Compare takeoff and approach in the pilot’s view."));
     detail(c,"control",ck.label).append(el("p","",t(ck.controlText)));
     const systems=section("systems","Airframe and cabin");
