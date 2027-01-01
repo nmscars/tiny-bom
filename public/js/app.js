@@ -214,6 +214,11 @@ function setupViews(info) {
       const tgt = r14.mid.clone().setY(5);
       flyTo(tgt, new THREE.Vector3(900, 750, 1300));
     },
+    juhu: () => flyTo(new THREE.Vector3(-3640, 5, -1000), new THREE.Vector3(-890, 540, 810)),
+    coast: () => flyTo(new THREE.Vector3(-2900, 8, 0), new THREE.Vector3(-3100, 410, 100)),
+    highway: () => flyTo(new THREE.Vector3(-2250, 3, -365), new THREE.Vector3(-160, 125, 250)),
+    mithi: () => flyTo(new THREE.Vector3(1060, 5, 690), new THREE.Vector3(240, 300, 510)),
+    canopy: () => flyTo(new THREE.Vector3(700, 23, -1270), new THREE.Vector3(208, 95, -260)),
     apron: () => flyTo(t2.clone().setY(9), new THREE.Vector3(-260, 230, 360)),
     approach: () => {
       const tgt = r27.a.clone().setY(8);

@@ -1,3 +1,4 @@
+import { engineeringLab } from "./engineering.js";
 import { interiorStudio } from "./interior-studio.js";
 import { seatGuide, engineGuide, partGuide } from "./inside-guide.js";
 // The "Know more" screen: the panel of facts and the buttons round the cut-open plane.
@@ -65,6 +66,7 @@ export function createKnowMore({ renderer, reduced, mobile, onClose }) {
     const tools=el("section","tour-panel");
     body.append(tools);
     studio=interiorStudio(cut,renderer,tools,{ac,airline,spec},reduced);
+    const demonstrate=engineeringLab(body,cabin,facts);
     body.append(el("p","k-hint",t("Tap a seat, part or label to explore. Drag to rotate and pinch or scroll to zoom.")));
     $("#k-title").textContent = name;
     $("#k-sub").textContent = [airline?.name, ac.r].filter(Boolean).join(" · ");
@@ -147,6 +149,11 @@ export function createKnowMore({ renderer, reduced, mobile, onClose }) {
     const row = (k, v) => v && d.append(el("dt", "", t(k)), el("dd", "", v));
     row("Length", `${spec.L.toFixed(1)} m`); row("Wingspan", `${spec.span.toFixed(1)} m`); row("Cabin width", facts.cabinWidth && `${facts.cabinWidth.toFixed(2)} m`); row("Range", facts.range && t("about {n} km", { n: num(facts.range) }));
     z.append(d, el("p", "k-note", t(knownType(ac.t) ? "The plane is to scale. Seats, bags and engine insides are simplified." : "We don't have this plane's exact shape yet, so this is a stand-in and the sizes are rough.")));
+    for(const [key,id] of Object.entries({engine:"engine",hot:"engine",tips:"wing",flaps:"wing",gear:"gear",fuel:"fuel",tail:"tail",screens:"instruments",windows:"air",f:"seats",j:"seats",w:"seats",y:"seats"})){
+      const card=cards.get(key); if(!card || (id==="seats" && cabin.kind==="cargo")) continue;
+      const demo=el("button","tour-action","Try in engineering lab");
+      demo.onclick=()=>demonstrate(id);card.append(demo);
+    }
     return { cabin, facts, ck };
   }
   async function open(info) {

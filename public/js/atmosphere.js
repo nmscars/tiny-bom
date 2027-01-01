@@ -98,7 +98,12 @@ export function surface(mat, kind) {
         float film = uWet * (0.55 + 0.45 * smoothstep(0.3,0.7,texture2D(uNoise,vGround*0.018).r));
         float grazing = pow(1.0 - clamp(abs(dot(normalize(vViewPosition), normal)),0.0,1.0),3.0);
         outgoingLight *= 1.0 - 0.36 * film;
-        outgoingLight += vec3(0.13,0.17,0.21) * film * grazing;
+        // Pool water in shallow patches. Use the lit surface as a daylight
+        // proxy so the reflected sky fades with dusk and runway lighting.
+        float pools = smoothstep(0.57,0.88,uWet) * smoothstep(0.56,0.73,texture2D(uNoise,vGround*0.003).r);
+        float daylight = clamp(dot(outgoingLight,vec3(0.7,1.4,0.5)),0.025,1.0);
+        outgoingLight += vec3(0.13,0.17,0.21) * film * grazing * daylight;
+        outgoingLight = mix(outgoingLight,vec3(0.48,0.64,0.78)*daylight,pools*(0.13+0.67*grazing));
         #include <opaque_fragment>`);
     }
   };

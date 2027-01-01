@@ -621,3 +621,17 @@ button.k-chip { pointer-events: auto; cursor: pointer; box-shadow: 0 0 0 1px var
   #ride .tour-line select {flex-basis:100px}
   #ride #r-center {order:3}
 }
+
+#k-body .eng-lab { margin:10px 0; padding:12px; border:1px solid #35566b; border-radius:12px; background:#101d2a; color:#e4eff7; }
+.eng-lab summary { cursor:pointer; color:#80def6; font-weight:650; }
+.eng-lab select { width:100%; margin:12px 0 4px; padding:9px; background:#203549; border:1px solid #44637a; border-radius:7px; color:inherit; font:inherit; }
+.eng-lab svg { display:block; width:100%; max-height:205px; margin:6px auto; font:12px system-ui; background:radial-gradient(ellipse,#203549,#0d1824); border-radius:8px; }
+.eng-lab output { float:right; color:#ffc175; font-variant-numeric:tabular-nums; }
+.eng-lab input { width:100%; margin:0; height:34px; accent-color:#60d8f7; }
+.eng-lab small { color:#a2bacd; }
+.eng-lab p { margin:0 0 5px; }
+.eng-flow { stroke-dasharray:5 7; }
+@media (prefers-reduced-motion:no-preference) {
+  .eng-flow { animation:eng-stream .8s linear infinite; }
+  @keyframes eng-stream { to { stroke-dashoffset:-24; } }
+}
