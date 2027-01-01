@@ -635,3 +635,29 @@ button.k-chip { pointer-events: auto; cursor: pointer; box-shadow: 0 0 0 1px var
   .eng-flow { animation:eng-stream .8s linear infinite; }
   @keyframes eng-stream { to { stroke-dashoffset:-24; } }
 }
+
+body.photographing > :not(#stage,#photo-panel,script,style) { visibility:hidden !important; }
+#photo-panel { position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; border:0; padding:0; margin:0; background:transparent; color:#f3f7fb; font:13px/1.45 system-ui; }
+#photo-panel::backdrop { background:transparent; }
+#photo-panel[open] { display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding: max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom)); }
+#photo-panel :is(header,section) { width:min(660px,100%); background:rgba(10,21,35,.93); border:1px solid #ffffff29; border-radius:15px; padding:10px 13px; box-shadow:0 5px 24px #03132130; }
+#photo-panel header,.photo-row { display:flex; align-items:center; gap:7px; }
+#photo-panel :is(button,select) { color:inherit; background:#22374d; border:1px solid #ffffff20; border-radius:8px; padding:8px; font:inherit; min-width:0; cursor:pointer; }
+#photo-panel select { flex:1; }
+#photo-panel #photo-save { color:#172331; background:#ffca70; font-weight:bold; }
+#photo-panel :disabled { opacity:.5; }
+#photo-panel section { max-height:46dvh; overflow:auto; }
+.photo-row { flex-wrap:wrap; justify-content:space-between; }
+#photo-panel section select { flex:1 1 119px; }
+.photo-dials { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:9px 0; }
+.photo-dials label { min-width:0; }
+#photo-panel input { accent-color:#ffca70; }
+.photo-dials input { display:block; width:100%; height:24px; margin:0; }
+#photo-panel small,#photo-status,#photo-count { color:#ffcf83; }
+#photo-panel details { border-top:1px solid #ffffff22; padding-top:6px; margin-top:6px; }
+#photo-panel summary { cursor:pointer; }
+#photo-hint { display:block; }
+#photo-rows { max-height:20vh; overflow:auto; padding-left:24px; }
+#photo-rows li { padding:4px 0; }
+.photo-frame { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:38px; height:28px; border:1px solid #ffffff91; border-radius:4px; pointer-events:none; }
+@media(max-width:520px){#photo-panel header small{display:none} #photo-panel .photo-row button{flex:1 1 40%} #photo-panel section{font-size:12px}}
