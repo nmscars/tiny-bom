@@ -134,7 +134,7 @@
 
   <section id="know" role="dialog" aria-modal="true" aria-labelledby="k-title" hidden>
     <div id="k-stage"></div>
-    <div id="k-labels" aria-hidden="true"></div>
+    <div id="k-labels"></div>
     <p id="k-wait" data-i18n>Opening it up…</p>
     <div id="k-stops">
       <button data-know="whole"><span data-i18n>Whole</span></button>
@@ -169,13 +169,17 @@
       <small id="r-note"></small>
     </div>
     <div id="r-window" class="r-row" hidden>
+      <button id="r-cockpit">Cockpit</button>
+      <button id="r-center" hidden>Centre view</button>
+      <span id="r-seat-controls">
       <button id="r-side"></button>
       <span data-i18n>Front</span>
       <input id="r-slide" type="range" min="0" max="100" value="42" aria-label="Move your seat forward or back" />
-      <span data-i18n>Back</span>
+      <span data-i18n>Back</span></span>
       <button class="btn-sound" id="r-sound2" aria-pressed="false"><span data-i18n>Sound</span></button>
       <button id="r-leave"><span data-i18n>Leave seat</span></button>
     </div>
+    <small id="r-deck-note" hidden>Simulated instruments · Drag to look around · GS in knots · Height above airport in feet</small>
     <small id="r-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="https://www.adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL)</small>
   </section>
 
