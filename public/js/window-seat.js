@@ -1,3 +1,4 @@
+import { createFlightDeck } from "./flight-deck.js";
 import * as THREE from "three";
 
 // The view from a passenger's window: the camera rides along just outside the
@@ -6,7 +7,12 @@ import * as THREE from "three";
 export function createWindowSeat({ camera, controls, dom, phone = false }) {
   const s = { on: false, get: null, side: -1, row: 0.42, yaw: 0, pitch: 0, saved: null };
   const eye = new THREE.Vector3(), aim = new THREE.Vector3(), up = new THREE.Vector3(), q = new THREE.Quaternion();
-  let drag = null;
+  let drag = null, deck = null, riding = null;
+  function cockpit(active) {
+    deck?.dispose(); deck = null; riding = null;
+    s.yaw = s.pitch = 0; drag = null;
+    if (active && s.on) deck = createFlightDeck();
+  }
 
   const down = (e) => { if (s.on) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: s.yaw, pitch: s.pitch }; } };
   const move = (e) => {
@@ -40,6 +46,18 @@ export function createWindowSeat({ camera, controls, dom, phone = false }) {
 
   return {
     get on() { return s.on; },
+    get cockpit() { return !!deck; },
+    set cockpit(value) { cockpit(value); },
+    recenter() { s.pitch = s.yaw = 0; drag = null; },
+    render(renderer, scene, night = false) {
+      if (!deck || !riding) return renderer.render(scene, camera);
+      const visible = riding.model.visible;
+      try {
+        riding.model.visible = false;
+        renderer.render(scene, camera);
+      } finally { riding.model.visible = visible; }
+      deck.render(renderer, camera, riding, s, night);
+    },
     get side() { return s.side; },
     set side(v) { s.side = v; s.yaw = 0; },
     set row(v) { s.row = THREE.MathUtils.clamp(v, 0, 1); },
@@ -54,6 +72,7 @@ export function createWindowSeat({ camera, controls, dom, phone = false }) {
     },
     leave() {
       if (!s.on) return;
+      cockpit(false);
       s.on = false; controls.enabled = true; drag = null;
       camera.fov = s.saved.fov; camera.near = s.saved.near; camera.up.set(0, 1, 0); camera.clearViewOffset(); camera.updateProjectionMatrix();
     },
@@ -61,14 +80,25 @@ export function createWindowSeat({ camera, controls, dom, phone = false }) {
     update() {
       const p = s.get();
       if (!p) return false;
-      place(p);
+      if (deck) {
+        riding = p;
+        const r = p.bodyR || 2;
+        // Left seat, slightly behind the windscreen. Match the raised 747 flight deck.
+        const height = (p.doorY ?? 3.6) + (p.ac?.t?.startsWith("B74") ? 3.7 : 1.34);
+        eye.set((p.len || 38) * .5 - 1.52 * r, height, -Math.min(.61, r * .34));
+        const tilt = s.pitch - .16;
+        aim.set(Math.cos(s.yaw)*Math.cos(tilt), Math.sin(tilt), Math.sin(s.yaw)*Math.cos(tilt)).add(eye);
+        p.group.updateMatrixWorld(true);
+        eye.applyMatrix4(p.model.matrixWorld); aim.applyMatrix4(p.model.matrixWorld);
+        up.set(0,1,0).applyQuaternion(p.model.getWorldQuaternion(q));
+      } else place(p);
       camera.position.copy(eye); camera.up.copy(up); camera.lookAt(aim);
       controls.target.copy(eye).add(aim.sub(eye).multiplyScalar(220));
-      const fov = window.innerWidth < window.innerHeight ? 78 : 58, near = phone ? 1.1 : 0.5;
+      const fov = deck ? (camera.aspect < 1 ? 84 : 68) : window.innerWidth < window.innerHeight ? 78 : 58, near = phone ? 1.1 : 0.5;
       if (camera.fov !== fov || camera.near !== near) { camera.fov = fov; camera.near = near; camera.clearViewOffset(); camera.updateProjectionMatrix(); }
       // tall phone screens: raise the picture so the controls don't sit over the wing
       const w = window.innerWidth, h = window.innerHeight;
-      if (w < h) camera.setViewOffset(w, h, 0, Math.round(h * 0.11), w, h); else if (camera.view?.enabled) camera.clearViewOffset();
+      if (!deck && w < h) camera.setViewOffset(w, h, 0, Math.round(h * 0.11), w, h); else if (camera.view?.enabled) camera.clearViewOffset();
       return true;
     },
   };
