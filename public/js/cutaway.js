@@ -247,7 +247,7 @@ function buildModel(ac, airline, keep) {
   const cabinFront = raised ? Math.min(f.xNose + f.noseLen * 0.25, xf - 1) : wallX - 0.05, cabinBack = xAft + (small ? 0.4 : 1.2);
   const dummy = new THREE.Object3D(), info = { classes: [], hold: null };
   const inside = [];                                                // hidden while the plane is whole
-  const instanced = (geo, m, list, name) => { if (!list.length) return; keep(geo); const q = new THREE.InstancedMesh(geo, m, list.length); list.forEach((p, i) => { dummy.position.set(p[0], p[1], p[2]); dummy.scale.set(p[3] ?? 1, p[4] ?? 1, p[5] ?? 1); dummy.updateMatrix(); q.setMatrixAt(i, dummy.matrix); }); q.castShadow = q.receiveShadow = true; piece(name).add(q); inside.push(q); return q; };
+  const instanced = (geo, m, list, name) => { if (!list.length) return; keep(geo); const q = keep(new THREE.InstancedMesh(geo, m, list.length)); list.forEach((p, i) => { dummy.position.set(p[0], p[1], p[2]); dummy.scale.set(p[3] ?? 1, p[4] ?? 1, p[5] ?? 1); dummy.updateMatrix(); q.setMatrixAt(i, dummy.matrix); }); q.castShadow = q.receiveShadow = true; piece(name).add(q); inside.push(q); return q; };
   const block = (x, w, y, name, h = 1.95, mid2 = 0.3) => {         // galley or toilet: a unit either side of the aisle
     const half = halfAt(x, y + 0.9); if (half < 0.6) return;
     const hh = Math.min(h, sect(x).cy + sect(x).rTop * 0.85 - y);
@@ -472,6 +472,12 @@ export function createCutaway({ renderer, stage, labels, reduced = false, mobile
     while (node && !node.userData.topic) node=node.parent;
     if (!node) return;
     let topic=node.userData.topic;
+    if (topic==="screens" && hit.uv) {
+      const pixel=hit.uv.x*1024;
+      if (pixel>=350 && pixel<516) topic="power";
+      else if (pixel>=516 && pixel<690) topic="gear";
+      else if (pixel>=176 && pixel<858) topic="navigation";
+    }
     if (topic==="cockpit" && view==="cockpit") {
       const p=model.ck.worldToLocal(hit.point.clone());
       const points=Object.entries(model.ck.userData.points);
