@@ -1,3 +1,4 @@
+import { cabinControls } from "./cabin-room.js";
 import { standClear } from "./turnaround.js";
 import { createRouteMap } from "./route-map.js";
 import { pickPinned, pinIsOver, readFlightNo } from "./my-flight.js";
@@ -1928,7 +1929,7 @@ $("#btn-know").addEventListener("click", async () => {
       if (/[?&]debug/.test(location.search)) window.__know = know;
     }
     controls.enabled = false; controls.autoRotate = false; $("#btn-turn").classList.remove("on"); knowFrom = performance.now();
-    await know.open({ ac, airline: airlineFor(ac.flight), name: typeName(ac.t), spec: specFor(ac) });
+    await know.open({ ac: {...ac,freighter:p.freighter}, airline: airlineFor(p.airline ? p.airline+"0" : ac.flight), name: typeName(ac.t), spec: specFor(ac) });
   } catch (e) { if (ask === knowAsk) knowFailed(e); }
 });
 $("#k-close").addEventListener("click", () => { if (!know?.on) shutKnow(); });
@@ -2079,6 +2080,41 @@ const replayFor = (p) => (p && !p.heli ? replay.find({ hex: p.ac?.hex || p.hex, 
 // Only offered once there is a finished landing, or a take-off, to show.
 const replayable = (p) => !!replayFor(p) && !(p.mover?.phase === "approach");
 
+const refreshTour=cabinControls($("#r-tour"),seat.state,seat.layout,()=>{
+  $("#r-slide").value=Math.round(seat.row*100);
+  $("#r-seat-controls").hidden=seat.cockpit || seat.state.mode!=="window";
+});
+let spoken=null;
+function stopSpeech(){
+  if(spoken && window.speechSynthesis) window.speechSynthesis.cancel();
+  spoken=null; $("#r-caption").hidden=true;
+}
+function cabinAnnouncement(atc) {
+  const p=seat.plane(); if(!p)return;
+  stopSpeech();
+  const phase=p.mover?.phase, ground=p.onGround;
+  const line=atc ? (ground ? "Mumbai Ground, traffic in sight. Standing by for taxi." :
+    "Mumbai Approach, field in sight. Monitoring traffic.") :
+    (phase==="takeoff" ? "Cabin crew, please take your seats for departure." :
+    phase==="approach" ? "We are approaching Mumbai. Please stow your tray table and fasten your seat belt." :
+    ground ? "This is your captain. Please remain seated while we are moving on the ground." :
+      "This is your captain speaking. Welcome aboard. We hope you enjoy the view.");
+  $("#r-caption").hidden=false;
+  $("#r-caption").textContent="Simulation · "+line;
+  if(sound.on && window.speechSynthesis && window.SpeechSynthesisUtterance) {
+    const voice=new SpeechSynthesisUtterance(line);
+    voice.lang="en-IN";voice.rate=atc?1.16:.94;voice.pitch=atc?1.08:.9;
+    voice.onend=()=>{if(spoken===voice) spoken=null;};
+    spoken=voice; window.speechSynthesis.speak(voice);
+  }
+}
+$("#r-pa").onclick=()=>cabinAnnouncement(false);
+$("#r-atc").onclick=()=>cabinAnnouncement(true);
+$("#r-instruments").onclick=()=>{seat.state.yaw=.45;seat.state.pitch=-.48;};
+$("#r-wipers").onclick=()=>{
+  seat.state.wipers=seat.state.wipers===false;
+  $("#r-wipers").setAttribute("aria-pressed",String(seat.state.wipers));
+};
 function showRide() {
   const on = rideOpen();
   document.body.classList.toggle("riding", on);
@@ -2088,8 +2124,13 @@ function showRide() {
   $("#r-replay").hidden = !replay.state.active;
   $("#r-window").hidden = !seat.on;
   $("#r-cockpit").textContent = t(seat.cockpit ? "Window seat" : "Cockpit");
-  $("#r-center").hidden = !seat.cockpit;
-  $("#r-seat-controls").hidden = seat.cockpit;
+  $("#r-center").hidden = !seat.on;
+  $("#r-cabin-menu").hidden = !seat.on || seat.cockpit || !seat.layout()?.blocks.length;
+  $("#r-radio").hidden=!seat.on;
+  if (!seat.on) { stopSpeech(); $("#r-cabin-menu").open=false; }
+  $("#r-instruments").hidden=$("#r-wipers").hidden=!seat.cockpit;
+  if(seat.on)refreshTour();
+  $("#r-seat-controls").hidden = seat.cockpit || seat.state.mode!=="window";
   $("#r-deck-note").hidden = !seat.cockpit;
   $("#r-sound2").hidden = replay.state.active;
   $("#r-auto").setAttribute("aria-pressed", director.on);
@@ -2221,6 +2262,7 @@ renderer.domElement.addEventListener("pointerdown", () => { if (director.on) tak
 renderer.domElement.addEventListener("wheel", () => { if (director.on) takeOver(); }, { passive: true });
 document.querySelectorAll(".btn-sound").forEach((b) => b.addEventListener("click", () => {
   if (!sound.toggle()) return toast(t("This browser can't play sound here."));
+  if(!sound.on) stopSpeech();
   document.querySelectorAll(".btn-sound").forEach((q) => { q.classList.toggle("on", sound.on); q.setAttribute("aria-pressed", sound.on); });
 }));
 $("#r-share").addEventListener("click", async () => {
@@ -2254,7 +2296,7 @@ $("#r-close").addEventListener("click", closeRide);
 $("#r-cockpit").addEventListener("click", () => { seat.cockpit = !seat.cockpit; showRide(); });
 $("#r-center").addEventListener("click", () => seat.recenter());
 $("#r-side").addEventListener("click", () => { seat.side = -seat.side; showRide(); });
-$("#r-slide").addEventListener("input", (e) => { seat.row = e.target.value / 100; });
+$("#r-slide").addEventListener("input", (e) => { seat.row = e.target.value / 100; refreshTour(); });
 $("#r-play").addEventListener("click", () => { const s = replay.state; if (!s.playing && s.t >= s.seq.dur - 0.1) jump(0); s.playing = !s.playing; ride._at = 0; });
 $("#r-rate").addEventListener("click", () => { const s = replay.state, all = ["auto", 1, 2, 4, 8]; s.rate = all[(all.indexOf(s.rate) + 1) % all.length]; ride._at = 0; });
 $("#r-time").addEventListener("input", (e) => { ride._drag = true; jump((e.target.value / 1000) * replay.state.seq.dur); });
@@ -2544,7 +2586,7 @@ function frame(now) {
   if (!seat.on && Math.abs(near - camera.near) > camera.near * 0.15) { camera.near = near; camera.updateProjectionMatrix(); }
   // Shadows creep along slowly: phones refresh them every third picture.
   if (isMobileDevice) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = shadowTurn++ % 3 === 0; }
-  seat.render(renderer, scene, nightMode);
+  seat.render(renderer, scene, nightMode, weather.state.rain, reduceMotion);
   updateLabels();
   drawCompass();
   requestAnimationFrame(frame);
