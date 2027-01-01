@@ -49,6 +49,18 @@ export function scheduledTurnaround({ arrivedAt, departsAt, now = Date.now(), sp
   });
   if (departsAt) {
     const ready = departsAt - 5 * MIN;
+    // Fit all four services between the scheduled arrival and the five-minute
+    // ready window, even on a short turn. Long stops retain idle time.
+    if(arrivedAt && arrivedAt<ready && ready-arrivedAt<105*f*MIN && now<ready){
+      const window=ready-arrivedAt;
+      const endBags=arrivedAt+window*30/105;
+      const endFuel=arrivedAt+window*55/105;
+      const endMeals=arrivedAt+window*75/105;
+      if(now<endBags)return snap("baggage","Unloading baggage","baggage",arrivedAt,endBags);
+      if(now<endFuel)return snap("fuel","Refuelling","fuel",endBags,endFuel);
+      if(now<endMeals)return snap("catering","Catering","catering",endFuel,endMeals);
+      return snap("boarding","Boarding","bus",endMeals,ready);
+    }
     const boarding = ready - 30 * f * MIN;
     const catering = boarding - 20 * f * MIN;
     const fuel = catering - 25 * f * MIN;
