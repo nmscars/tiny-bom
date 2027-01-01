@@ -595,3 +595,29 @@ button.k-chip { pointer-events: auto; cursor: pointer; box-shadow: 0 0 0 1px var
 .k-recline label { display:block; font-size:13px; font-weight:600; }
 .k-recline output { float:right; color:var(--amber); font-weight:500; }
 .k-recline input { display:block; width:100%; height:30px; margin:0; accent-color:var(--amber); }
+
+/* Interior tools live in the existing ride tray and aircraft inspector. */
+.tour-line { display:flex; align-items:center; flex-wrap:wrap; gap:7px; margin:8px 0; }
+.tour-line button,.tour-line select,.tour-action {
+  font:600 12px var(--body); background:var(--hover); color:var(--ink); border:1px solid var(--line);
+  border-radius:8px; padding:7px 9px; min-height:34px; max-width:100%; cursor:pointer;
+}
+.tour-line select { background:#1a2331; flex:1 1 112px; }
+.tour-line button[aria-pressed=true],.tour-action:hover,.tour-line button:hover { background:var(--amber);color:var(--on-amber); }
+.tour-line label { display:flex; align-items:center;gap:7px; flex:1 1 125px; font-size:12px; }
+.tour-line input[type=range] { flex:1; min-width:54px; width:70px; accent-color:var(--amber); }
+.tour-line [hidden],.tour-line[hidden],.tour-controls[hidden] { display:none; }
+.tour-note,#r-caption { display:block; color:var(--muted); font:12px/1.4 var(--body); }
+#r-cabin-menu summary { cursor:pointer; color:var(--amber); font-size:13px; padding:8px 0 2px; }
+#r-radio button { font-size:11px; min-height:28px; padding:5px 8px; }
+#k-body .tour-action { margin:6px 6px 4px 0; }
+#k-body .tour-line { line-height:1.4; }
+#k-body .tour-line select { min-width:112px; }
+#k-body .tour-panel { padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:#131e2c; }
+#k-body .tour-panel h3 { margin:2px 0; font-size:14px; }
+#ride:has(#r-cabin-menu[open]:not([hidden])) { max-height:54dvh; }
+@media (max-width:660px) {
+  #ride .tour-line {gap:5px}
+  #ride .tour-line select {flex-basis:100px}
+  #ride #r-center {order:3}
+}
