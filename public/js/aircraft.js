@@ -1343,7 +1343,7 @@ function drawFin(liv, mirror = false) {
   g.fillRect(0, 0, S, S);
   const r = rand(7);
   // Custom fins return their base paint for the exposed edge.
-  const painted = !liv.specialScheme && liv.fin.art && drawFleetFin(g, liv.fin.art);
+  const painted = liv.fin.paint?.(g) || !liv.specialScheme && liv.fin.art && drawFleetFin(g, liv.fin.art);
   if (!painted) switch (liv.fin.style) {
     case "solid": { break; }
     case "indigo": {
@@ -3279,14 +3279,14 @@ function material(key, make) {
   return matCache.get(key);
 }
 
-export function buildAircraft(ac, airline) {
+export function buildAircraft(ac, airline, displayPaint = null) {
   const typeCode = typeOf(ac.t);
   let aircraft = typeCode === ac.t ? ac : { ...ac, t: typeCode };
   const spec = specFor(aircraft);
   // Qatar's freighters fly as QR 8xxx and carry "Qatar Cargo" titles
   const cargoQatar = airline?.code === "QTR" && /^QTR8\d{3}/.test(String(aircraft.flight || "").trim());
   if (cargoQatar && !aircraft.liveryVariant) aircraft = { ...aircraft, liveryVariant: "cargo" };
-  const liv = liveryFor(airline, aircraft.r, aircraft.liveryVariant || null);
+  const liv = displayPaint || liveryFor(airline, aircraft.r, aircraft.liveryVariant || null);
   const typeKey = spec.heli ? `HELI:${typeCode || aircraft.category || "unknown"}` : (TYPE_SPECS[typeCode] ? typeCode : "cat" + (aircraft.category || "A3"));
   const t = template(spec, liv, typeKey);
   const group = new THREE.Group();

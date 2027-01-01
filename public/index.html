@@ -114,6 +114,8 @@
       <button id="btn-seat" title="See what a passenger at the window sees"><span data-i18n>Window seat</span></button>
       <button id="btn-know" title="Cut this plane open: seats, cockpit, engines and more"><span data-i18n>Know more</span></button>
       <button id="btn-replay" title="Watch this plane's landing or take-off again" hidden><span data-i18n>Replay</span></button>
+      <button data-aviation="intel">Flight insights</button>
+      <button data-aviation="compare">Compare</button>
       <button id="photo-open">Photograph</button>
       <button id="btn-share" title="Copy a link that opens Tiny BOM on this plane"><span data-i18n>Share</span></button>
       <button id="btn-alert" title="Get a chime and a message when this flight lands and reaches its gate" hidden>Alert</button>
@@ -192,6 +194,8 @@
   </section>
 
   <nav class="views" aria-label="Camera views">
+    <button data-aviation="compare">Compare aircraft</button>
+    <button data-aviation="history">Time Machine</button>
     <button data-view="overview"><span data-i18n>Whole airport</span></button>
     <button data-view="t2"><span data-i18n>Explore Terminal 2</span></button>
     <button data-view="t1"><span data-i18n>Terminal 1</span></button>
@@ -231,6 +235,64 @@
 
   <div id="toast" role="status" aria-live="polite" hidden></div>
 
+  <dialog id="ax-panel" aria-label="Aircraft explorer">
+    <header>
+      <nav aria-label="Aircraft tools">
+        <button data-explore="compare">Compare</button>
+        <button data-explore="history">Time Machine</button>
+        <button data-explore="intel">Flight insights</button>
+      </nav>
+      <button id="ax-close" aria-label="Close aircraft explorer">×</button>
+    </header>
+    <div id="ax-body">
+      <section data-section="compare" class="ax-pair">
+        <div><select id="ax-left" aria-label="First aircraft"></select><select id="ax-first" aria-label="First cabin layout"></select></div>
+        <div><select id="ax-right" aria-label="Second aircraft"></select><select id="ax-second" aria-label="Second cabin layout"></select></div>
+      </section>
+      <section data-section="history" hidden>
+        <select id="ax-year" aria-label="Select a year"></select>
+        <h2 id="ax-era-name"></h2>
+        <small>SIMULATION · Reconstructed aircraft, paint and terminal scenery</small>
+      </section>
+      <canvas id="ax-canvas" aria-label="3D aircraft display"></canvas>
+      <section data-section="compare">
+        <h3 id="ax-gap"></h3>
+        <div class="ax-settings">
+          <label>Viewing angle <input id="ax-tilt" type="range" min="12" max="89" value="78"></label>
+          <label>Fuel price <output id="ax-price" for="ax-cost"></output><input id="ax-cost" type="range" min=".4" max="1.8" step=".05" value=".8"></label>
+        </div>
+        <p>Both models share one scale. Each grid square is 10 m across. Cabin layouts are examples. Engine ratings are rounded examples for one engine. Fuel price is adjustable and excludes all other operating costs.</p>
+        <table id="ax-numbers" aria-label="Aircraft comparison"></table>
+      </section>
+      <section data-section="history" hidden>
+        <div class="ax-controls"><button id="ax-play">Play taxi</button><input aria-label="Taxi progress" id="ax-timeline" type="range" min="0" max="100"></div>
+        <div id="ax-era-info"></div>
+        <p>Times are local to each airport. The timeline controls a simulated taxi, independent of live flights. Scheduled times and actual movements may differ.</p>
+      </section>
+      <section data-section="intel" hidden>
+        <label>Airframe record <select id="ax-lookup" aria-label="Airframe record"></select></label>
+        <h2 id="ax-identity"></h2>
+        <canvas id="ax-map" aria-label="Estimated progress on the shortest route"></canvas>
+        <table id="ax-report" aria-label="Flight and airframe details"></table>
+        <div id="ax-source"></div>
+        <details class="ax-import">
+          <summary>Use your own fleet records</summary>
+          <p>Choose a JSON array matching the example. Files stay in this tab until reload. Supplied records take precedence for matching registrations and types.</p>
+          <a id="ax-example" download="airframes.json">Download example JSON</a>
+          <input id="ax-file" aria-label="Fleet records JSON" type="file" accept="application/json,.json">
+          <button id="ax-reset">Clear imported records</button>
+          <p id="ax-feedback" role="status"></p>
+        </details>
+        <p>Times in IST · Refreshes every 10 seconds. Local visit counts cover up to 90 days of recorded arrivals seen on this browser’s board, capped at 3,000 across all aircraft. Revisions compare updated and scheduled board times. Landing offsets compare runway time to scheduled arrival. Neither measures actual gate delay.</p>
+        <p>Age starts at first delivery. Individual records require a matching registration and type. The map shows a great-circle route. Model arrival estimates ignore wind, traffic and descent.</p>
+      </section>
+      <details id="ax-notes">
+        <summary>How the estimates work</summary>
+        <p>Fuel uses representative hourly rates, including <a href="https://green-airlines.com/aircraft/" target="_blank" rel="noopener">2025 US fleet examples</a> converted at 0.8 kg/L. An asterisk marks illustrative rates. Cruise speeds are rounded model inputs. Fuel per seat assumes every seat is occupied.</p>
+        <p>Trip fuel equals direct distance divided by cruise speed, multiplied by hourly fuel. This excludes taxi, reserves, flight profile, load and weather. Direct CO₂ uses <a href="https://www.icao.int/sites/default/files/sp-files/environmental-protection/CORSIA/Documents/CORSIA_FAQs_Dec2022.pdf#page=45" target="_blank" rel="noopener">3.16 kg per kg of jet fuel</a>. These figures are for comparison only.</p>
+      </details>
+    </div>
+  </dialog>
   <dialog id="photo-panel" aria-label="Plane spotter camera">
     <header><b>BOM <small>SPOTTER</small></b>
       <select id="photo-plane" aria-label="Aircraft"></select>
