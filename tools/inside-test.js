@@ -241,3 +241,49 @@ console.log("Engineering diagrams, Juhu, highway traffic and monsoon scenery pas
   for(const job of ["fuel","baggage","catering"])assert.ok(jobs.has(job));
   console.log("Spotting, tow clearance, go-around, diversion, runway sequencing and short turns passed");
 }
+
+{
+  const {profile,types,trip,registrationRecord,arrivalEstimate,mergeArrivals,historyFor}=await import("../public/js/flight-insights.js");
+  const {eras}=await import("../public/js/eras.js");
+  const {stage,comparisonLayout}=await import("../public/js/aviation-stage.js");
+  const {records,parseAirframes}=await import("../public/js/airframe-records.js");
+  const imported=parseAirframes(JSON.stringify(records));
+  assert.equal(imported[0].local,true);
+  assert.throws(()=>parseAirframes(JSON.stringify([{...records[0],source:"http://example.com"}])));
+  assert.throws(()=>parseAirframes(JSON.stringify([records[0],records[0]])));
+  assert.throws(()=>parseAirframes(JSON.stringify([{...records[0],delivery:"2022-13"}])));
+  for(const type of types){
+    const stats=profile(type);
+    assert.ok(stats.seats>0 && stats.spec.span>0 && stats.perSeat>0 && stats.facts.range>0,type);
+    const leg=trip(stats,1000);assert.equal(leg.co2,leg.kg*3.16);
+    assert.equal(trip(stats,30000),null);
+  }
+  assert.equal(profile("XXXX"),null);
+  assert.equal(profile("A20N",{code:"IGO"}).seats,186);
+  for(const {registration,type} of records)assert.ok(registrationRecord(registration,type,new Date("2027-01-01")));
+  assert.equal(registrationRecord("VT-JRA","B788"),null);
+  assert.equal(registrationRecord("vtjra","A359",new Date("2025-12-03")).age,"2 y 0 mo");
+  const f={reg:"VT-TVF",dir:"arr",scheduledTime:11,runwayTime:20,label:"UK1"};
+  const seen=mergeArrivals([f],[f,{...f,dir:"dep"},{...f,runwayTime:55},{...f,reg:null}],30);
+  assert.equal(seen.length,1);
+  assert.equal(historyFor("VT-TVF","abc",[{...f,time:20},{...f,reg:"VT-X",hex:"abc",time:20}],30).previous.length,1);
+  assert.equal(arrivalEstimate({from:{},to:{code:"BOM"},here:[],record:f,now:25}).time,20);
+  assert.equal(arrivalEstimate({from:{},to:{},here:[],speed:800,distance:()=>400,now:0}).time,1800000);
+  const a=profile("AT76"),b=profile("A388"),size=comparisonLayout(a.spec,b.spec);
+  assert.ok(Math.abs(size.centres[1]-size.centres[0]-(a.spec.span+b.spec.span)/2-14)<1e-5);
+  globalThis.ResizeObserver=class{observe(){}disconnect(){}};
+  globalThis.cancelAnimationFrame=()=>{};
+  let draws=0;
+  const mock={setPixelRatio(){},setSize(){},dispose(){},render(scene,camera){
+    scene.updateMatrixWorld();camera.updateMatrixWorld();
+    assert.ok(camera.projectionMatrix.elements.every(Number.isFinite));
+    scene.traverse(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite),o.name));
+    draws++;
+  }};
+  const preview=stage({clientWidth:740,clientHeight:330},mock);
+  preview.compare(a,b,78);preview.tilt(18);
+  for(const e of eras){preview.era(e,.5);preview.position(0);preview.position(1);}
+  preview.dispose();
+  assert.equal(draws,14);
+  console.log("Comparison profiles, scale, historical scenes and flight insight calculations passed");
+}
