@@ -468,12 +468,22 @@ export class Airport {
     g.standDist = this.standDist(g, g.len);
   }
 
-  setWind(wind) { this.windRunway = runwayForWind(wind, this.ends); }
+  setWind(wind) {
+    this.windRunway = runwayForWind(wind, this.ends);
+    // A strong opposing wind can supersede an older observed main runway.
+    // Retain explicit board assignments and all routes already in motion.
+    const observed=this.ends.find(e=>e.name===this.lastLanding);
+    this.windOverride=null;
+    if(!observed || !["09","27"].includes(observed.name) || wind?.wdir==null)return;
+    const tail=-wind.wspd*Math.cos((wind.wdir-observed.hdg)*Math.PI/180);
+    if(tail>10 && this.windRunway!==observed.name)this.windOverride=this.windRunway;
+  }
 
   // Best guess at the runway in use when no flight says: a landing seen in the
   // last half hour, then the wind, then the last landing seen, then 27.
   defaultEnd() {
     const by = (n) => n && this.ends.find((e) => e.name === n);
+    if (this.windOverride && by(this.windOverride))return by(this.windOverride);
     if (this.lastLanding && Date.now() - this.lastLandingAt < 30 * 60e3) return by(this.lastLanding);
     return by(this.windRunway) || by(this.lastLanding) || by("27") || this.ends[0];
   }
@@ -491,6 +501,7 @@ export class Airport {
     if (direct) return { name: direct.name, source: "departure board" };
 
     const now = Date.now();
+    if(this.windOverride)return {name:this.windOverride,source:"wind report"};
     const recent = boardList
       .filter((f) => f.dir === "dep" && f.runway && f.timeKind === "runway" && f.time && now >= f.time && now - f.time < 2 * 3600e3)
       .sort((a, b) => b.time - a.time);
@@ -632,6 +643,7 @@ export class Airport {
       this.matchRunway(p2, trackDeg) || this.anyRunway(p2, trackDeg);
     if (!e) return null;
     this.lastLanding = e.name;
+    this.windOverride=null;
     this.lastLandingAt = Date.now();
     const pts = [];
     const vApp = THREE.MathUtils.clamp(speed, 60, 95);
@@ -917,10 +929,8 @@ export class Mover {
     if (this.wait > 0) { this.wait -= dt; this.speed = 0; return; }
     // Pause an arrival at its planned final hold-short point, never mid-approach.
     if (this.arrivalHoldS !== Infinity && !this.arrivalHoldComplete && this.s >= this.arrivalHoldS - 0.05) {
-      this.s = this.arrivalHoldS;
-      this.speed = 0;
-      if (!this.arrivalHold) this.arrivalHoldComplete = true;
-      return;
+      if (this.arrivalHold) { this.speed=0; return; }
+      this.arrivalHoldComplete=true;
     }
     // Hold the aircraft at the runway entry until it is aligned and the
     // runway is available. The pause is part of the motion plan, not a label.
@@ -986,6 +996,7 @@ export class Mover {
   }
 
   get phase() {
+    if (this.plan.divert || (this.plan.attempts && this.s<this.holdingStartS))return "climb";
     if (this.depart) {
       if (this.s >= this.liftoffS) return "climb";
       const i = this.seg();
