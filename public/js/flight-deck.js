@@ -60,6 +60,7 @@ export function buildCockpit(half, control, keep, type="") {
   // instrument panel, with the screens facing the pilots
   add(new THREE.BoxGeometry(0.2, 0.66, w), dark, 0.05, 0.8, 0, -0.16);
   const scr = add(new THREE.PlaneGeometry(w * 0.94, w * 0.94 * 0.1875 * 1.15), keep(new THREE.MeshBasicMaterial({ map: keep(screenTexture()), toneMapped: false })), -0.062, 0.8, 0);
+  scr.userData.topic = "screens";
   g.userData.display = scr.material.map;
   g.userData.profile=profile;
   const instruments={thrust:[],controls:[],lamps:[]};
