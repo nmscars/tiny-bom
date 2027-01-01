@@ -1,3 +1,4 @@
+import {missedPlan,onStrip,departureOrder} from "./operations.js";
 import { updateAircraftWeather, clearAircraftWeather } from "./aircraft-weather.js";
 import { landingEffects, updateLighting } from "./aircraft-lighting.js";
 import { updateEngines } from "./engine-motion.js";
@@ -8,7 +9,7 @@ import { buildServiceVehicles, crewMember, updateServiceVehicles } from "./servi
 import { resolveTaxiwayReservations, taxiwayEdgeKey, taxiwayNodeKey } from "./taxiway-control.js";
 import { aircraftConflict, aircraftFootprintsOverlap } from "./ground-conflict.js";
 import { isImplausibleFixJump } from "./motion-sanity.js";
-import { classifyWakeCategory, hasWakeSeparation, shouldHoldArrival } from "./runway-sequencing.js";
+import { classifyWakeCategory, hasWakeSeparation } from "./runway-sequencing.js";
 import { rankGateCandidates } from "./gate-allocation.js";
 // Little aircraft models and the bookkeeping that moves them smoothly
 // between the (roughly 5-second) position updates.
@@ -235,6 +236,7 @@ export class Plane {
   }
 
   exitEstimate() {
+    this.runwayHoldReason=null;this.runwayHoldInfo=null;this.queueNumber=null;
     if (this.fleet.airport) this.fleet.airport.release(this.hex);
     this.mover = null;
     this.parkedAt = null;
@@ -582,6 +584,11 @@ export class Fleet {
     for (const p of this.planes.values()) p.tick(now, dt, camera, labelsOn);
     // scheduled departures leave the model at 5,000 ft, like live ones
     for (const [hex, p] of this.planes) {
+      if (p.mover?.plan?.divert && p.mover.done) {
+        this.airport?.release(hex);
+        this.remove(hex);
+        continue;
+      }
       if (p.departing && p.mover && (p.pos.y > 1524 + 25 || p.mover.done)) {
         if (this.onDeparted) this.onDeparted(p);
         this.remove(hex);
@@ -622,18 +629,27 @@ export class Fleet {
       const near = Math.hypot(q.pos.x, q.pos.z) < 9000;
       if (!near) return false;
       if (!q.onGround) return q.pos.y < 350 && (ac.baro_rate ?? ac.geom_rate ?? -1) < 0;
-      return (ac.gs ?? 0) > 40;
+      return onStrip(q,this.airport?.ends) || (ac.gs ?? 0) > 40;
     };
+    const queued=departureOrder(ground);
+    for(const p of ground)p.queueNumber=null;
+    queued.forEach((p,i)=>p.queueNumber=i+1);
     const runwayTraffic = [...this.planes.values()].filter((q) => liveBusy(q) || (q.mover && q.pos.y < 360 &&
-      (q.mover.phase === "lineup" || q.mover.phase === "takeoff" || q.mover.phase === "rollout" ||
+      ((q.mover.phase === "lineup" && q.queueNumber===1) || q.mover.phase === "takeoff" || q.mover.phase === "rollout" ||
        (q.mover.phase === "climb" && q.pos.y < 150) || (q.mover.phase === "approach" && q.pos.y < 350))));
     // Only record wake clearance when an aircraft actually occupies and then vacates
     // the runway. A short-final arrival may block departures, but is not a runway movement.
     const runwayOccupants = [...this.planes.values()].filter((q) =>
       (q.mover && q.pos.y < 360 &&
-        (q.mover.phase === "lineup" || q.mover.phase === "takeoff" || q.mover.phase === "rollout" ||
-         (q.mover.phase === "climb" && q.pos.y < 150))) ||
+        ((q.mover.phase === "lineup" && q.queueNumber===1) || q.mover.phase === "takeoff" || q.mover.phase === "rollout" ||
+         (q.mover.phase === "climb" && q.mover.depart && q.pos.y < 150))) ||
       (!q.mover && q.onGround && q.shown !== false && Math.hypot(q.pos.x, q.pos.z) < 9000 && (q.ac?.gs ?? 0) > 40));
+    for(const q of this.planes.values()){
+      if(q.shown===false || !onStrip(q,this.airport?.ends))continue;
+      if(q.mover?.depart && (q.mover.phase==="taxi" || q.queueNumber>1))continue;
+      if(!runwayTraffic.includes(q))runwayTraffic.push(q);
+      if(!runwayOccupants.includes(q))runwayOccupants.push(q);
+    }
     if (runwayOccupants.length) {
       if (!this.runwayWasBusy) this.runwayLeaderWake = classifyWakeCategory(runwayOccupants[0].ac || {});
       this.runwayWasBusy = true;
@@ -642,17 +658,20 @@ export class Fleet {
       this.runwayWasBusy = false;
       this.runwayLeaderWake = null;
     }
-    const runwayBusy = (me) => runwayTraffic.some((q) => q !== me);
+    const runwayBusy = me => (me.queueNumber>1) || runwayTraffic.some(q=>q!==me);
     const now = Date.now();
-    for (const p of this.planes.values()) {
-      const m = p.mover;
-      if (!m || m.done || m.depart || m.arrivalHoldS === Infinity || m.arrivalHoldS === undefined || m.arrivalHoldComplete) continue;
-      const nearHoldPoint = m.arrivalHoldS - m.s <= 260 && m.arrivalHoldS - m.s >= -0.05;
-      const occupied = runwayBusy(p);
-      const separated = hasWakeSeparation(this.lastRunwayMovement, classifyWakeCategory(p.ac || {}), now);
-      m.arrivalHold = nearHoldPoint && (occupied || !separated);
-      p.runwayHoldReason = m.arrivalHold ? (occupied ? "occupied" : "wake-separation") : null;
-      p.runwayHoldInfo = m.arrivalHold ? { previousMovement: this.lastRunwayMovement, followerCategory: classifyWakeCategory(p.ac || {}) } : null;
+    const finals=[...this.planes.values()].filter(p=>p.shown!==false && p.mover?.phase==="approach" && p.mover.touch>=0)
+      .sort((a,b)=>(a.mover.cum[a.mover.touch]-a.mover.s)-(b.mover.cum[b.mover.touch]-b.mover.s)||String(a.hex).localeCompare(String(b.hex)));
+    for (const [rank,p] of finals.entries()) {
+      const m=p.mover, remaining=m.cum[m.touch]-m.s;
+      if(remaining>2300 || remaining<100)continue;
+      const occupied=rank>0 || runwayTraffic.some(q=>q!==p && !finals.includes(q));
+      const separated=hasWakeSeparation(this.lastRunwayMovement,classifyWakeCategory(p.ac||{}),now);
+      if(!occupied && separated)continue;
+      const plan=missedPlan(m,occupied?"occupied":"wake-separation");
+      if(!plan)continue;
+      p.mover=new Mover(plan);p.plan=plan;p.runwayHoldReason=null;p.runwayHoldInfo=null;
+      if(plan.divert)this.airport?.release(p.hex);
     }
     for (const p of ground) {
       const m = p.mover;
@@ -665,26 +684,14 @@ export class Fleet {
       p.groundHoldReason = null;
       p.groundHoldWith = null;
       if (reservationBlocked.has(p.hex)) noteGroundHold(p, "taxiway-reservation");
-      if (m.depart && m.phase === "lineup" && runwayBusy(p)) {
-        hold = rwyHold = true;
-        p.runwayHoldReason = "occupied";
-      }
-      if (m.depart && m.phase === "lineup" && !runwayBusy(p) &&
-        !hasWakeSeparation(this.lastRunwayMovement, classifyWakeCategory(p.ac || {}), Date.now())) {
-        hold = rwyHold = true;
-        p.runwayHoldReason = "wake-separation";
-        p.runwayHoldInfo = { previousMovement: this.lastRunwayMovement, followerCategory: classifyWakeCategory(p.ac || {}) };
-      }
-      if (m.depart && m.phase === "taxi") {
-        // Stop short of the runway entry while another aircraft occupies it.
-        const i = m.seg();
-        let next = -1;
-        for (let j = i; j < m.v.length; j++) if (m.v[j] >= 30) { next = j; break; }
-        if (next > 0 && m.cum[next - 1] - m.s < 120 && m.cum[next - 1] - m.s > 3 &&
-          (runwayBusy(p) || !hasWakeSeparation(this.lastRunwayMovement, classifyWakeCategory(p.ac || {}), Date.now()))) {
-          hold = rwyHold = true;
-          p.runwayHoldReason = runwayBusy(p) ? "occupied" : "wake-separation";
-          if (p.runwayHoldReason === "wake-separation") p.runwayHoldInfo = { previousMovement: this.lastRunwayMovement, followerCategory: classifyWakeCategory(p.ac || {}) };
+      const entering=m.phase==="lineup" || (m.phase==="taxi" && m.lineupS-m.s<=150);
+      if (m.depart && entering) {
+        const followerCategory=classifyWakeCategory(p.ac||{});
+        const occupied=runwayBusy(p);
+        if(occupied || !hasWakeSeparation(this.lastRunwayMovement,followerCategory,now)){
+          hold=rwyHold=true;
+          p.runwayHoldReason=occupied?"occupied":"wake-separation";
+          if(!occupied)p.runwayHoldInfo={previousMovement:this.lastRunwayMovement,followerCategory};
         }
       }
       // Head-on: two planes about to use the same stretch of taxiway in opposite
@@ -776,8 +783,8 @@ export class Fleet {
         m.step(st);
         m.position(p.pos);
         const ph = m.phase;
-        p.onGround = ph !== "approach" && ph !== "climb";
-        if (m.done && !p.parkedAt) p.parkedAt = now - (sec - t - st) * 1000 / scale;
+        p.onGround = !["approach","holding","climb"].includes(ph);
+        if (m.done && !m.plan?.divert && !p.parkedAt) p.parkedAt = now - (sec - t - st) * 1000 / scale;
       }
       t += st;
       if (!moving) break;

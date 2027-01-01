@@ -114,6 +114,7 @@
       <button id="btn-seat" title="See what a passenger at the window sees"><span data-i18n>Window seat</span></button>
       <button id="btn-know" title="Cut this plane open: seats, cockpit, engines and more"><span data-i18n>Know more</span></button>
       <button id="btn-replay" title="Watch this plane's landing or take-off again" hidden><span data-i18n>Replay</span></button>
+      <button id="photo-open">Photograph</button>
       <button id="btn-share" title="Copy a link that opens Tiny BOM on this plane"><span data-i18n>Share</span></button>
       <button id="btn-alert" title="Get a chime and a message when this flight lands and reaches its gate" hidden>Alert</button>
     </div>
@@ -198,8 +199,10 @@
     <button data-view="crossing"><span data-i18n>Runway crossing</span></button>
     <button data-view="apron"><span data-i18n>Apron</span></button>
     <button data-view="approach"><span data-i18n>Approach</span></button>
+    <button id="photo-launch">Spotter camera</button>
     <button data-view="spotting"><span data-i18n>Spotter</span></button>
     <button data-view="tower"><span data-i18n>Tower</span></button>
+    <button data-view="maintenance">Maintenance tow · Simulation</button>
     <button data-view="canopy"><span>T2 canopy</span></button>
     <button data-view="juhu"><span>Juhu Aerodrome</span></button>
     <button data-view="coast"><span>Coastal approach</span></button>
@@ -228,6 +231,33 @@
 
   <div id="toast" role="status" aria-live="polite" hidden></div>
 
+  <dialog id="photo-panel" aria-label="Plane spotter camera">
+    <header><b>BOM <small>SPOTTER</small></b>
+      <select id="photo-plane" aria-label="Aircraft"></select>
+      <button id="photo-refresh" aria-label="Refresh aircraft">↻</button>
+      <button id="photo-close">Close</button>
+    </header>
+    <div class="photo-frame" aria-hidden="true"></div>
+    <section>
+      <div class="photo-row">
+        <select id="photo-site" aria-label="Mumbai viewpoint"></select>
+        <select id="photo-light" aria-label="Lighting"><option value="current">Current light</option><option value="gold">Golden hour</option><option value="night">Night</option><option value="day">Day</option></select>
+        <button id="photo-log">Log sighting</button><button id="photo-save">Save JPG</button>
+      </div>
+      <div class="photo-dials">
+        <label>Zoom<input id="photo-zoom" type="range" min=".2" max="3" step=".05" value="1"></label>
+        <label>Orbit<input id="photo-angle" type="range" min="-180" max="180" value="0"></label>
+        <label>Lens blur<input id="photo-blur" type="range" min="0" max="10" value="2"></label>
+        <label>Motion blur<input id="photo-motion" type="range" min="0" max="24" value="0"></label>
+      </div>
+      <div class="photo-row"><span id="photo-status" role="status"></span><label><input type="checkbox" id="photo-alerts"> Rare type &amp; livery alerts</label></div>
+      <details><summary id="photo-count">Logbook</summary>
+        <label><input type="checkbox" id="photo-filter"> Selected registration only</label>
+        <p id="photo-recent"></p>
+        <small id="photo-hint"></small><ol id="photo-rows"></ol>
+      </details>
+    </section>
+  </dialog>
   <dialog id="about">
     <button id="about-close" aria-label="Close">×</button>
     <h2 data-i18n>About Tiny BOM</h2>

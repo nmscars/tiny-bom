@@ -1,3 +1,5 @@
+import {queueText} from "./operations.js";
+import {createSpotter} from "./spotter.js";
 import { cabinControls } from "./cabin-room.js";
 import { standClear } from "./turnaround.js";
 import { createRouteMap } from "./route-map.js";
@@ -78,14 +80,14 @@ const sunDir = new THREE.Vector3();
 // Night follows the real sky over Mumbai until someone presses Night/Day themselves.
 const sunTest = new URLSearchParams(location.search).get("sun"); // testing aid, see atmosphere.js
 let nightMode = sunTest ? +sunTest < -4 : isDarkInMumbai();
-let nightChosen = false;
+let nightChosen = false, photoLight=null, previousLight=null;
 setInterval(() => { if (!nightChosen && !sunTest) setNightMode(isDarkInMumbai(skyClock.at ?? Date.now())); }, 60 * 1000); // the light changes through the day
 let airportInfo = null;
 let airportTick = () => {};
 function setNightMode(enabled) {
   nightMode = !!enabled;
   const wxState = weather.apply(null, nightMode); // haze, cloud and rain
-  atmosphere.apply({ night: nightMode, chosen: nightChosen, wx: state.weather, state: wxState }); // sky, sun and sea
+  atmosphere.apply({ golden: photoLight==="gold", night: nightMode, chosen: nightChosen, wx: state.weather, state: wxState }); // sky, sun and sea
   setAircraftNight(nightMode);
   if (airportInfo?.setNight) airportInfo.setNight(nightMode);
   const button = $("#btn-night");
@@ -218,6 +220,7 @@ function setupViews(info) {
     coast: () => flyTo(new THREE.Vector3(-2900, 8, 0), new THREE.Vector3(-3100, 410, 100)),
     highway: () => flyTo(new THREE.Vector3(-2250, 3, -365), new THREE.Vector3(-160, 125, 250)),
     mithi: () => flyTo(new THREE.Vector3(1060, 5, 690), new THREE.Vector3(240, 300, 510)),
+    maintenance: () => flyTo(new THREE.Vector3(-47, 4, 313), new THREE.Vector3(120, 66, -80)),
     canopy: () => flyTo(new THREE.Vector3(700, 23, -1270), new THREE.Vector3(208, 95, -260)),
     apron: () => flyTo(t2.clone().setY(9), new THREE.Vector3(-260, 230, 360)),
     approach: () => {
@@ -1247,7 +1250,12 @@ function howWeKnow(p) {
 
 // The sentence on a plane's card. Short and plain; the rest lives under Details.
 function statusLine(p, route) {
-  if (p.runwayHoldReason) return t(p.departing ? "Waiting its turn for the runway." : "Waiting for the runway to clear.");
+  if(p.mover?.plan?.divert)return "Simulated diversion after two missed approaches.";
+  if(p.mover?.plan?.attempts){
+    if(p.mover.phase==="climb")return "Simulated go-around · "+(p.plan.reason==="occupied"?"Runway occupied":"Wake separation");
+    if(p.mover.phase==="holding")return "Simulated missed approach · Circling back to final";
+  }
+  if(p.runwayHoldReason)return queueText(p,fleet.lastRunwayMovement);
   if (p.groundHoldReason) return t("Paused to let another plane pass.");
   if (!p.mover && !p.scheduled && p.onGround && p.fix && Date.now() - p.fix.t > GROUND_POSITION_STALE_MS) return t("On the ground. Its signal has gone quiet, so this is where we last saw it.");
   const v = { rw: p.plan?.runway ? t("runway {n}", { n: p.plan.runway }) : t("the runway") };
@@ -1292,6 +1300,7 @@ function statusLine(p, route) {
 // arrival / departure / other
 function classify(p) {
   const ac = p.ac || {};
+  if (p.mover?.phase==="climb" && p.mover.plan?.attempts)return p.mover.plan.divert?"other":"arr";
   if (p.mover && p.departing) return ["takeoff", "climb"].includes(p.mover.phase) ? "dep" : "ground";
   if (p.mover) return ["approach", "holding"].includes(p.mover.phase) ? "arr" : "ground";
   if (p.onGround) return "ground";
@@ -2509,6 +2518,19 @@ let lastFollowPos = null;
 let lastFollowHex = null;
 // Phones draw at most 30 frames a second: smooth enough for taxiing planes, and it
 // roughly halves the battery the page uses.
+const spotter=createSpotter({
+  renderer,scene,fleet,toast,getSelected:()=>state.selected,
+  recent:p=>(aircraftRegistry.get(p.hex)?.flights||[]).slice(-8).map(leg=>leg.callsign).filter(Boolean),
+  describe:p=>({reg:p.ac.r||aircraftRegistry.get(p.hex)?.registration||"",flight:flightLabel(p)||"",type:p.ac.t||p.fr24?.type||""}),
+  lighting(mode){
+    if(!previousLight)previousLight={nightMode,nightChosen};
+    photoLight=mode;
+    if(!mode || mode==="current"){
+      nightChosen=previousLight.nightChosen;setNightMode(previousLight.nightMode);
+      if(!mode)previousLight=null;
+    }else{nightChosen=true;setNightMode(mode==="night");}
+  }
+});
 const MIN_FRAME_MS = isMobileDevice ? 1000 / 31 : 0;
 function frame(now) {
   if (document.hidden) { requestAnimationFrame(frame); return; }
@@ -2521,7 +2543,8 @@ function frame(now) {
   // Back from another tab (or the page stalled): the browser paused us, so move the
   // estimated planes on by the time we missed, and jump live ones to where they are now.
   if (real > 1) fleet.fastForward(real - dt);
-  fleet.tick(dt, camera, state.labels);
+  fleet.tick(dt, spotter.active ? spotter.camera : camera, state.labels && !spotter.active);
+  spotter.scan(now);
   const rp = replay.state;
   let replayDt = 0;
   if (rp.active) { replayDt = replay.tick(dt, camera); hideForReplay(); }
@@ -2591,7 +2614,15 @@ function frame(now) {
   if (!seat.on && Math.abs(near - camera.near) > camera.near * 0.15) { camera.near = near; camera.updateProjectionMatrix(); }
   // Shadows creep along slowly: phones refresh them every third picture.
   if (isMobileDevice) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = shadowTurn++ % 3 === 0; }
-  seat.render(renderer, scene, nightMode, weather.state.rain, reduceMotion);
+  if(spotter.active){
+    ring.visible=drop.visible=routeLine.visible=false;
+    try{
+      if(!spotter.render(dt))renderer.render(scene,camera);
+    }catch(error){
+      console.warn("Spotter preview unavailable",error);
+      $("#photo-panel").close();toast("Camera unavailable on this device.");
+    }
+  }else seat.render(renderer, scene, nightMode, weather.state.rain, reduceMotion);
   updateLabels();
   drawCompass();
   requestAnimationFrame(frame);

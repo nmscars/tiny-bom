@@ -321,12 +321,13 @@ export function createAtmosphere(scene, { sun, hemi, ambient }) {
   scene.add(dome);
   const HAZE = { smoke: [0xcfcac0, 0.25], haze: [0xd3d0c8, 0.2], mist: [0xccd2d6, 0.6], fog: [0xc9ced1, 0.85], rain: [0x9aa5ae, 0.8], storm: [0x7d8790, 0.9] };
 
-  function apply({ night, chosen, wx, state }) {
+  function apply({ night, chosen, wx, state, golden=false }) {
     let { el, az } = sunPosition(skyClock.at ?? Date.now());
     if (chosen && night && el > -5) { el = -14; az = 140; }
     if (chosen && !night && el < 3) { el = 32; az = 215; }
     const test = new URLSearchParams(location.search).get("sun"); // testing aid: ?sun=3 puts the sun 3 degrees up
     if (test) { el = +test; az = el < 20 ? 255 : 215; }
+    if(golden){el=5;az=258;}
     const p = paletteAt(el), tint = HAZE[state?.kind], cover = (wx?.cover || 0) / 4;
     const lum = (c) => c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
     if (tint) { // thick air pulls the sky towards its own colour, as bright as the hour allows

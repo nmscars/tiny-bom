@@ -1,3 +1,4 @@
+import {maintenanceTow} from "./maintenance.js";
 // Builds the miniature Mumbai airport from public/data/bom.json.
 // World axes: x = east (metres), y = up, z = south (so north is -z).
 import { buildMumbai } from "./mumbai.js";
@@ -713,6 +714,7 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
       approaches.set(String(name), { group: g, path, rabbit });
     });
   }
+  const tow=maintenanceTow();group.add(tow.group);
   const mumbai = buildMumbai(data, mobile);
   group.add(mumbai.group);
   const pavement = new Set();
@@ -878,6 +880,7 @@ export function buildScene(data, renderer, { mobile = false } = {}) {
   info.bridges = bridges;
 
   const tick = (now, dt, planes = new Map()) => {
+    tow.tick(dt,planes);
     mumbai.tick(now, dt);
     stepRabbit(now);
     // Assign only compatible vehicles to active tasks and require a safe stand approach.

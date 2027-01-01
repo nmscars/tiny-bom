@@ -186,3 +186,58 @@ for(const mobile of [true,false]){
   assert.equal(mesh("Wet edge reflections").material.visible,false);
 }
 console.log("Engineering diagrams, Juhu, highway traffic and monsoon scenery passed");
+
+{
+  const {maintenanceTow}=await import("../public/js/maintenance.js");
+  const {highlight,addEntry}=await import("../public/js/spotter.js");
+  const {missedPlan,departureOrder,onStrip,queueText}=await import("../public/js/operations.js");
+  const {Airport,Mover}=await import("../public/js/ground.js");
+  const {Fleet}=await import("../public/js/planes.js");
+  const {scheduledTurnaround,standTasks}=await import("../public/js/turnaround.js");
+  const tow=maintenanceTow(),jet=tow.group.children[2];
+  const z=jet.position.z;
+  tow.tick(40,new Map());assert.ok(jet.position.z>z);
+  tow.tick(1,new Map([["conflict",{pos:jet.position,onGround:true}]]));assert.equal(jet.visible,false);
+  tow.tick(1,new Map());assert.ok(jet.visible);
+  assert.ok(highlight({ac:{t:"A388"}}));
+  assert.equal(highlight({ac:{t:"A20N"}}),"");
+  assert.ok(highlight({airline:"KLM",ac:{t:"B789",liveryVariant:"classic"}}));
+  const row={hex:"aa",flight:"AB12",time:1000,type:"A320",reg:"VT-AAA"};
+  assert.equal(addEntry([row],{...row,time:3000}).length,1);
+  assert.equal(addEntry([row],{...row,time:63000}).length,2);
+  const base={pts:[{x:-2100,y:110,z:0,v:70},{x:-900,y:60,z:0,v:70,arrivalHold:true},{x:0,y:0,z:0,v:62,touchdown:true},{x:1100,y:0,z:0,v:8}],runway:"09"};
+  const fleet=new Fleet(new THREE.Scene());
+  const aa={hex:"aa",ac:{t:"A320"},mover:new Mover(base),plan:base,pos:new THREE.Vector3(-2100,110,0),onGround:false};
+  const end={thr:new THREE.Vector2(-300,0),dir:new THREE.Vector2(1,0),len:3200,name:"09",hdg:90};
+  const airport=Object.create(Airport.prototype);
+  airport.ends=[end,{...end,hdg:270,name:"27",dir:new THREE.Vector2(-1,0),thr:new THREE.Vector2(2900,0)}];
+  airport.lastLanding="27";airport.lastLandingAt=Date.now();
+  airport.setWind({wdir:90,wspd:18});
+  assert.equal(airport.defaultEnd().name,"09");
+  assert.equal(airport.chooseDepartureRunway("27").name,"27");
+  const live={hex:"bb",ac:{t:"B77W",gs:3},pos:new THREE.Vector3(100,0,0),onGround:true};
+  assert.ok(onStrip(live,airport.ends));
+  fleet.airport=airport;let released=false;airport.release=()=>{released=true;};
+  fleet.planes.set(aa.hex,aa);fleet.planes.set(live.hex,live);
+  fleet.keepApart(.1);
+  assert.equal(aa.mover.phase,"climb");assert.ok(!live.mover);
+  const phases=new Set();
+  for(let i=0;i<900 && aa.mover.cum[aa.mover.touch]-aa.mover.s>2000;i++){
+    aa.mover.step(1);aa.mover.position(aa.pos);phases.add(aa.mover.phase);
+    assert.ok(aa.mover.speed>40 && aa.pos.y>0);
+  }
+  assert.ok(phases.has("holding")&&phases.has("approach"));
+  fleet.keepApart(.1);
+  assert.ok(aa.plan.divert && released);
+  const final=new Mover(base);
+  for(let i=0;i<24;i++){final.step(1);assert.ok(final.speed>50);}
+  assert.deepEqual(departureOrder([90,40].map(s=>({mover:{s,depart:true,lineupS:170}}))).map(q=>q.queueNumber||q.mover.s),[90,40]);
+  assert.match(queueText({ac:{t:"A320"},runwayHoldReason:"wake-separation"},{wakeCategory:"heavy",clearedAt:0},90000),/30 s/);
+  const jobs=new Set();
+  for(let i=0;i<40;i++){
+    const turnaround=scheduledTurnaround({arrivedAt:1000,departsAt:2401000,now:1000+i*60000,span:65});
+    for(const job of standTasks({turnaround},true).wanted)jobs.add(job);
+  }
+  for(const job of ["fuel","baggage","catering"])assert.ok(jobs.has(job));
+  console.log("Spotting, tow clearance, go-around, diversion, runway sequencing and short turns passed");
+}
